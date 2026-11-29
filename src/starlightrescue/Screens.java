@@ -275,8 +275,11 @@ final class Screens {
 
             game.background.draw(g, still ? 0.0 : game.progress());
 
-            if (game.currentState == GamePanel.GameState.MENU) {
-                LobbyBackdrop.draw(g, game.frame);          // the lobby's own background
+            // The lobby and the mode and difficulty choices share the spiral galaxy
+            if (game.currentState == GamePanel.GameState.MENU
+                    || game.currentState == GamePanel.GameState.MODE_SELECT
+                    || game.currentState == GamePanel.GameState.DIFFICULTY_SELECT) {
+                LobbyBackdrop.draw(g, game.frame);
             }
         }
 
@@ -2011,8 +2014,8 @@ final class Screens {
             "adventure", "STORY");
 
         modeCard(g, GamePanel.LEVEL_BUTTON, UI.Icon.TARGET, "Level", UI.GOLD,
-            "One quick sector with a ready-made ship. Pick your difficulty.",
-            new String[]{"Easy, moderate or hard", "Up to two bosses", "Great for a short game"},
+            "Endless rounds that keep getting tougher. Each difficulty has its own ship.",
+            new String[]{"Easy, moderate or hard", "Bosses return every round", "Upgrade between rounds"},
             null, null);
 
         UI.button(g, GamePanel.SELECT_BACK_BUTTON, "BACK", UI.VIOLET, hover(GamePanel.SELECT_BACK_BUTTON), true, game.frame);
