@@ -4525,44 +4525,410 @@ final class Screens {
         modalButtons(g, "CONTINUE", UI.GREEN, "MAIN MENU");
     }
 
+    // ---------- Game over: "SIGNAL LOST" ----------
+
+    private int shardsForDeath = -1;          // which game over the shards below belong to
+    private BufferedImage deadShip;           // the ship as it was when it was destroyed
+    private final List<double[]> shards = new ArrayList<>();   // per shard: centroid x, y, speed x, y, spin, then the 3 corners
+    private double deathX;
+    private double deathY;
+
+    /**
+     * Game over, in four parts. The ship shatters: a flash, glowing pieces spinning away
+     * in slow motion, embers and shockwaves. The signal drains: the frozen battle darkens,
+     * red pulses round the edges, scanlines and static. "SIGNAL LOST" glitches in over a
+     * heartbeat line that goes flat. Then the results slide up, the numbers count up,
+     * and the buttons appear (from GamePanel.GAMEOVER_READY).
+     */
     private void drawGameOver(Graphics2D g) {
 
-        // Fade in, so you can watch your ship explode first
-        if (game.gameOverTimer < 30) {
-            g.setColor(new Color(0, 0, 0, game.gameOverTimer * 5));
+        int t = game.gameOverTimer;
+
+        if (shardsForDeath != game.deaths) {
+            breakShip();
+        }
+
+        drawSignalDrain(g, t);
+        drawShatter(g, t);
+
+        double titleOut = 1.0 - clamp01((t - 96) / 16.0);
+        if (t >= 44 && titleOut > 0) {
+            drawSignalLost(g, t, titleOut);
+        }
+
+        if (t >= 96) {
+            drawGameOverResults(g, t);
+        }
+
+        // The impact flash
+        if (t < 8) {
+            g.setColor(new Color(255, 250, 240, (int) (210 * (1 - t / 8.0))));
             g.fillRect(0, 0, W, H);
+        }
+    }
+
+    /** Takes a picture of the ship where it died and cuts it into triangles. */
+    private void breakShip() {
+
+        shardsForDeath = game.deaths;
+        shards.clear();
+        deathX = game.player.getCenterX();
+        deathY = game.player.getCenterY();
+
+        int iw = 200;
+        int ih = 140;
+        deadShip = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = deadShip.createGraphics();
+        sg.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        sg.translate(iw / 2.0 - deathX, ih / 2.0 - deathY);
+        game.player.setBlinking(false);         // the last hit makes it blink: take the picture with it showing
+        game.player.draw(sg);
+        sg.dispose();
+
+        // Where the ship actually is in the picture
+        int minX = iw, minY = ih, maxX = 0, maxY = 0;
+        for (int y = 0; y < ih; y++) {
+            for (int x = 0; x < iw; x++) {
+                if ((deadShip.getRGB(x, y) >>> 24) > 40) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxX = Math.max(maxX, x);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        if (maxX <= minX || maxY <= minY) {
+            return;                                     // nothing to break (the ship was not drawn)
+        }
+
+        // A grid with jittered corners over the ship, each cell split into two triangles
+        java.util.Random r = new java.util.Random(game.deaths * 7919L + 11);
+        int cols = 5;
+        int rows = 3;
+        double x0 = minX - 1;
+        double y0 = minY - 1;
+        double cw = (maxX - minX + 2) / (double) cols;
+        double ch = (maxY - minY + 2) / (double) rows;
+        double[][][] pt = new double[cols + 1][rows + 1][];
+        for (int i = 0; i <= cols; i++) {
+            for (int j = 0; j <= rows; j++) {
+                boolean edge = (i == 0 || j == 0 || i == cols || j == rows);
+                double jx = edge ? 0 : (r.nextDouble() - 0.5) * cw * 0.6;
+                double jy = edge ? 0 : (r.nextDouble() - 0.5) * ch * 0.6;
+                pt[i][j] = new double[]{x0 + i * cw + jx, y0 + j * ch + jy};
+            }
+        }
+
+        for (int i = 0; i < cols; i++) {
+            for (int j = 0; j < rows; j++) {
+                double[][][] tris = {
+                    {pt[i][j], pt[i + 1][j], pt[i][j + 1]},
+                    {pt[i + 1][j], pt[i + 1][j + 1], pt[i][j + 1]}
+                };
+                for (double[][] tri : tris) {
+                    double cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3;
+                    double cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+                    if (coverage(tri) < 3) {
+                        continue;                       // hardly any of the ship in this piece
+                    }
+                    double dx = cx - iw / 2.0;
+                    double dy = cy - ih / 2.0;
+                    double len = Math.max(1.0, Math.hypot(dx, dy));
+                    double speed = 1.4 + r.nextDouble() * 3.2;
+                    double vx = dx / len * speed + (r.nextDouble() - 0.5) * 1.4;
+                    double vy = dy / len * speed + (r.nextDouble() - 0.5) * 1.4;
+                    double spin = (r.nextDouble() - 0.5) * 0.22;
+                    shards.add(new double[]{cx, cy, vx, vy, spin,
+                                            tri[0][0], tri[0][1], tri[1][0], tri[1][1], tri[2][0], tri[2][1]});
+                }
+            }
+        }
+    }
+
+    /** How many of nine points spread inside a triangle land on the ship. */
+    private int coverage(double[][] tri) {
+
+        int n = 0;
+        double[][] weights = {{1, 1, 1}, {4, 1, 1}, {1, 4, 1}, {1, 1, 4}, {2, 2, 1}, {2, 1, 2}, {1, 2, 2}, {6, 1, 1}, {1, 6, 1}};
+        for (double[] w : weights) {
+            double sum = w[0] + w[1] + w[2];
+            double x = (tri[0][0] * w[0] + tri[1][0] * w[1] + tri[2][0] * w[2]) / sum;
+            double y = (tri[0][1] * w[0] + tri[1][1] * w[1] + tri[2][1] * w[2]) / sum;
+            if (solid(x, y)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private boolean solid(double x, double y) {
+        int ix = (int) x;
+        int iy = (int) y;
+        return ix >= 0 && iy >= 0 && ix < deadShip.getWidth() && iy < deadShip.getHeight()
+            && ((deadShip.getRGB(ix, iy) >>> 24) > 40);
+    }
+
+    /** How far something has drifted after t frames at this speed, slowing as it goes (slow motion). */
+    private static double drift(int t) {
+        double k = 0.955;
+        return (1 - Math.pow(k, t)) / (1 - k);
+    }
+
+    /** The ship coming apart: glowing pieces, embers and two shockwaves. */
+    private void drawShatter(Graphics2D g, int t) {
+
+        if (t > 96) {
             return;
         }
 
+        // Shockwaves
+        double w1 = clamp01(t / 40.0);
+        if (w1 < 1) {
+            int r1 = (int) (12 + 230 * ease(w1));
+            g.setStroke(new BasicStroke((float) (6 * (1 - w1) + 1)));
+            g.setColor(new Color(255, 200, 140, (int) (220 * (1 - w1))));
+            g.drawOval((int) deathX - r1, (int) deathY - r1, r1 * 2, r1 * 2);
+        }
+        double w2 = clamp01(t / 28.0);
+        if (w2 < 1) {
+            int r2 = (int) (20 + 330 * ease(w2));
+            g.setStroke(new BasicStroke(1.6f));
+            g.setColor(new Color(200, 230, 255, (int) (160 * (1 - w2))));
+            g.drawOval((int) deathX - r2, (int) deathY - r2, r2 * 2, r2 * 2);
+        }
+        g.setStroke(new BasicStroke(1f));
+
+        // Embers
+        java.util.Random r = new java.util.Random(game.deaths * 31L + 5);
+        double heat = clamp01(1 - t / 55.0);
+        if (heat > 0) {
+            double k = 0.93;
+            double far = (1 - Math.pow(k, t)) / (1 - k);
+            for (int i = 0; i < 46; i++) {
+                double a = r.nextDouble() * Math.PI * 2;
+                double sp = 2 + r.nextDouble() * 6;
+                int ex = (int) (deathX + Math.cos(a) * sp * far);
+                int ey = (int) (deathY + Math.sin(a) * sp * far);
+                Color c = UI.mix(new Color(255, 120, 50), new Color(255, 240, 200), heat);
+                g.setColor(UI.alpha(c, (int) (255 * heat)));
+                int size = 2 + (i % 3 == 0 ? 1 : 0);
+                g.fillRect(ex, ey, size, size);
+            }
+        }
+
+        // The pieces of the ship, spinning away and fading out
+        double fade = 1 - clamp01((t - 50) / 40.0);
+        if (fade <= 0) {
+            return;
+        }
+        double f = drift(t);
+        double glow = clamp01(1 - t / 50.0);
+        for (double[] s : shards) {
+            Graphics2D sg = (Graphics2D) g.create();
+            sg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) fade));
+            sg.translate(deathX + (s[0] - deadShip.getWidth() / 2.0) + s[2] * f,
+                         deathY + (s[1] - deadShip.getHeight() / 2.0) + s[3] * f);
+            sg.rotate(s[4] * f);
+            sg.translate(-s[0], -s[1]);
+            java.awt.geom.Path2D tri = new java.awt.geom.Path2D.Double();
+            tri.moveTo(s[5], s[6]);
+            tri.lineTo(s[7], s[8]);
+            tri.lineTo(s[9], s[10]);
+            tri.closePath();
+            Graphics2D clip = (Graphics2D) sg.create();
+            clip.clip(tri);
+            clip.drawImage(deadShip, 0, 0, null);
+            clip.dispose();
+            if (glow > 0) {
+                sg.setStroke(new BasicStroke(1.4f));
+                sg.setColor(new Color(255, 170, 70, (int) (220 * glow)));
+                sg.draw(tri);
+            }
+            sg.dispose();
+        }
+    }
+
+    /** The signal draining away: the battle darkens, red pulses round the edges, scanlines and static. */
+    private void drawSignalDrain(Graphics2D g, int t) {
+
+        double dark = ease(clamp01((t - 6) / 64.0));
+        g.setColor(new Color(8, 10, 20, (int) (165 * dark)));
+        g.fillRect(0, 0, W, H);
+
+        double red = clamp01((t - 10) / 40.0);
+        if (red > 0) {
+            int a = (int) ((70 + 35 * Math.sin(t * 0.12)) * red);
+            g.setPaint(new RadialGradientPaint(new Point2D.Float(W / 2f, H / 2f), 520, new float[]{0.45f, 1f},
+                new Color[]{new Color(200, 20, 40, 0), new Color(200, 20, 40, a)}));
+            g.fillRect(0, 0, W, H);
+        }
+
+        double lines = clamp01((t - 20) / 30.0);
+        if (lines > 0) {
+            g.setColor(new Color(0, 0, 0, (int) (45 * lines)));
+            for (int y = 0; y < H; y += 3) {
+                g.fillRect(0, y, W, 1);
+            }
+        }
+
+        // Static: a burst now and then, with a torn band across the screen
+        if (t > 28 && t % 37 < 3) {
+            java.util.Random r = new java.util.Random(t * 131L);
+            for (int i = 0; i < 380; i++) {
+                int v = 120 + r.nextInt(135);
+                g.setColor(new Color(v, v, v, 70 + r.nextInt(90)));
+                g.fillRect(r.nextInt(W), r.nextInt(H), 2, 1);
+            }
+            int band = r.nextInt(H - 40);
+            g.setColor(new Color(255, 255, 255, 26));
+            g.fillRect(0, band, W, 8 + r.nextInt(18));
+        }
+    }
+
+    /** "SIGNAL LOST": glitching letters with a red and cyan split, and a heartbeat line that goes flat. */
+    private void drawSignalLost(Graphics2D g, int t, double alpha) {
+
+        String text = "SIGNAL LOST";
+        double appear = clamp01((t - 46) / 18.0);
+        double glitch = Math.max(1.0 - clamp01((t - 46) / 26.0) * 0.8, (t % 41 < 3) ? 1.0 : 0.0);
+        double split = 1.5 + 8 * glitch;
+
+        g.setFont(UI.bold(62f));
+        float tracking = 10f;
+        int total = UI.trackedWidth(g, text, tracking);
+        java.awt.FontMetrics fm = g.getFontMetrics();
+        int baseline = 286;
+
+        // Which letters show: they flicker in one by one
+        boolean[] on = new boolean[text.length()];
+        for (int i = 0; i < text.length(); i++) {
+            double h = ((i * 73 + t * 31) % 100) / 100.0;
+            on[i] = appear >= 1.0 || h < appear;
+        }
+
+        Color[] passes = {new Color(255, 40, 70), new Color(40, 220, 255), Color.WHITE};
+        double[] shift = {-split, split, 0};
+        int[] passAlpha = {150, 150, 255};
+        for (int pass = 0; pass < 3; pass++) {
+            float x = W / 2f - total / 2f;
+            g.setColor(UI.alpha(passes[pass], (int) (passAlpha[pass] * alpha)));
+            for (int i = 0; i < text.length(); i++) {
+                String ch = String.valueOf(text.charAt(i));
+                if (on[i]) {
+                    g.drawString(ch, (float) (x + shift[pass]), baseline);
+                }
+                x += fm.stringWidth(ch) + tracking;
+            }
+        }
+
+        // When the glitch is strong, a few bands of the title tear sideways
+        if (glitch > 0.6) {
+            java.util.Random r = new java.util.Random(t * 17L);
+            for (int band = 0; band < 3; band++) {
+                int by = baseline - 52 + r.nextInt(52);
+                int bh = 4 + r.nextInt(8);
+                int dx = (r.nextInt(25) - 12);
+                Graphics2D bg = (Graphics2D) g.create();
+                bg.clipRect(0, by, W, bh);
+                bg.translate(dx, 0);
+                bg.setColor(new Color(255, 255, 255, (int) (230 * alpha)));
+                float x = W / 2f - total / 2f;
+                for (int i = 0; i < text.length(); i++) {
+                    String ch = String.valueOf(text.charAt(i));
+                    if (on[i]) {
+                        bg.drawString(ch, x, baseline);
+                    }
+                    x += fm.stringWidth(ch) + tracking;
+                }
+                bg.dispose();
+            }
+        }
+
+        // The heartbeat line: it draws across, beats once, then goes flat
+        double head = clamp01((t - 50) / 40.0);
+        int lx0 = 120;
+        int lx1 = 680;
+        int ly = 330;
+        int hx = (int) (lx0 + (lx1 - lx0) * head);
+        java.awt.geom.Path2D line = new java.awt.geom.Path2D.Double();
+        line.moveTo(lx0, ly);
+        for (int x = lx0 + 4; x <= hx; x += 4) {
+            double y = ly;
+            double beat = x - 330;
+            if (beat > 0 && beat < 44) {
+                double[] shape = {0, -6, 4, -30, 26, -10, 0, 0, 0, 0, 0, 0};
+                y = ly + shape[(int) (beat / 4)];
+            }
+            line.lineTo(x, y);
+        }
+        g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(255, 70, 90, (int) (210 * alpha)));
+        g.draw(line);
+        g.setStroke(new BasicStroke(1f));
+        if (head < 1) {
+            g.setPaint(new RadialGradientPaint(new Point2D.Float(hx, ly), 10, new float[]{0f, 1f},
+                new Color[]{new Color(255, 200, 210, (int) (255 * alpha)), new Color(255, 70, 90, 0)}));
+            g.fillOval(hx - 10, ly - 10, 20, 20);
+        }
+
+        g.setFont(UI.plain(14f));
+        g.setColor(new Color(220, 226, 245, (int) (220 * alpha * appear)));
+        UI.center(g, "Ship destroyed  ·  " + runName(), W / 2, 372);
+    }
+
+    /** The results panel sliding up, its numbers counting up, then the buttons. */
+    private void drawGameOverResults(Graphics2D g, int t) {
+
+        double in = ease(clamp01((t - 96) / 26.0));
+        Graphics2D pg = (Graphics2D) g.create();
+        pg.translate(0, (int) (70 * (1 - in)));
+        pg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) in));
+
         String subtitle;
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
-            subtitle = "Bosses destroyed: " + game.hardcoreBossesDefeated;
+            subtitle = "Ship destroyed  ·  bosses destroyed: " + game.hardcoreBossesDefeated;
         } else if (game.endlessLevel()) {
             int best = Math.max(game.levelRound + 1, game.bestFor(game.scoreKey() + "_round"));
             subtitle = runName() + "  ·  reached round " + (game.levelRound + 1) + "  (best " + best + ")";
         } else {
-            subtitle = runName();
+            subtitle = "Ship destroyed  ·  " + runName();
         }
 
-        modalFrame(g, UI.RED, "Ship destroyed", subtitle);
+        modalFrame(pg, UI.RED, "Signal lost", subtitle);
 
-        statLine(g, "Score", fmt(game.score), Color.WHITE, 248);
-        statLine(g, "Best", fmt(game.bestFor(game.scoreKey())), UI.GOLD, 282);
-        statLine(g, "Credits earned", "+" + fmt(game.creditsEarned), UI.GOLD, 316);
-        statLine(g, "Time", time(runTicks()), Color.WHITE, 350);
+        double count = ease(clamp01((t - 106) / 36.0));
+        statLine(pg, "Score", fmt((int) Math.round(game.score * count)), Color.WHITE, 248);
+        statLine(pg, "Best", fmt(game.bestFor(game.scoreKey())), UI.GOLD, 282);
+        statLine(pg, "Credits earned", "+" + fmt((int) Math.round(game.creditsEarned * count)), UI.GOLD, 316);
+        statLine(pg, "Time", time(runTicks()), Color.WHITE, 350);
 
-        g.setFont(UI.plain(12f));
-        g.setColor(UI.MUTED);
-        UI.center(g, "You keep every credit you earned. Spend them in the hangar.", W / 2, 394);
+        pg.setFont(UI.plain(12f));
+        pg.setColor(UI.MUTED);
+        UI.center(pg, "You keep every credit you earned. Spend them in the hangar.", W / 2, 394);
 
-        if (game.newHighScore) {
-            g.setFont(UI.bold(11f));
-            int bw = UI.width(g, "NEW BEST SCORE") + 12;
-            UI.badge(g, "NEW BEST SCORE", W / 2 - bw / 2, 404, UI.GOLD);
+        // A new best score pops in once the score has finished counting
+        if (game.newHighScore && t >= 142) {
+            double pop = clamp01((t - 142) / 10.0);
+            double scale = 1.0 + 0.35 * Math.sin(Math.PI * pop) * (1 - pop) + (pop < 1 ? 0 : 0);
+            pg.setFont(UI.bold(11f));
+            int bw = UI.width(pg, "NEW BEST SCORE") + 12;
+            Graphics2D bg = (Graphics2D) pg.create();
+            bg.translate(W / 2.0, 413);
+            bg.scale(scale, scale);
+            bg.translate(-W / 2.0, -413);
+            UI.badge(bg, "NEW BEST SCORE", W / 2 - bw / 2, 404, UI.GOLD);
+            bg.dispose();
         }
 
-        boolean adventure = game.selectedMode == GamePanel.GameMode.ADVENTURE && game.mission != null;
-        modalButtons(g, adventure ? "RETRY MISSION" : "PLAY AGAIN", UI.RED, "MAIN MENU");
+        double buttons = clamp01((t - 112) / 10.0);
+        if (buttons > 0) {
+            Graphics2D btn = (Graphics2D) pg.create();
+            btn.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (in * buttons)));
+            boolean adventure = game.selectedMode == GamePanel.GameMode.ADVENTURE && game.mission != null;
+            modalButtons(btn, adventure ? "RETRY MISSION" : "PLAY AGAIN", UI.RED, "MAIN MENU");
+            btn.dispose();
+        }
+        pg.dispose();
     }
 
     // ===============================================================

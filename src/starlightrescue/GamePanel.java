@@ -367,6 +367,12 @@ public class GamePanel extends JPanel {
     int pickupTimer = 0;
     int shakeTimer = 0;
     int gameOverTimer = 0;
+    int deaths = 0;                     // counts each game over (the screen breaks each new ship apart once)
+
+    // The game-over animation: the ship shatters, the signal drains away, "SIGNAL LOST"
+    // glitches in, then the results slide up. The buttons work from GAMEOVER_READY on;
+    // before that, Enter, R or a click skips straight to them.
+    static final int GAMEOVER_READY = 120;
 
     // Upgrades and money.
     //   hangar   = your wallet and your ship. It is SAVED to disk.
@@ -2104,8 +2110,12 @@ public class GamePanel extends JPanel {
 
         // R = reload (playing), repair (hangar), retry (game over)
         bind("pressed R", () -> {
-            if (currentState == GameState.GAME_OVER && gameOverTimer >= 30) {
-                retry();
+            if (currentState == GameState.GAME_OVER) {
+                if (gameOverReady()) {
+                    retry();
+                } else {
+                    skipGameOverAnimation();
+                }
             } else if (currentState == GameState.PLAYING) {
                 startManualReload();
             } else if (currentState == GameState.UPGRADE && !hangarFromMenu) {
@@ -2252,7 +2262,11 @@ public class GamePanel extends JPanel {
                 break;
 
             case GAME_OVER:
-                retry();
+                if (gameOverReady()) {
+                    retry();
+                } else {
+                    skipGameOverAnimation();
+                }
                 break;
 
             case VICTORY:
@@ -2613,9 +2627,11 @@ public class GamePanel extends JPanel {
                 break;
 
             case GAME_OVER:
-                if (gameOverTimer >= 30 && MODAL_PRIMARY.contains(x, y)) {
+                if (!gameOverReady()) {
+                    skipGameOverAnimation();        // a click during the animation skips to the results
+                } else if (MODAL_PRIMARY.contains(x, y)) {
                     retry();
-                } else if (gameOverTimer >= 30 && MODAL_SECONDARY.contains(x, y)) {
+                } else if (MODAL_SECONDARY.contains(x, y)) {
                     returnToMenu();
                 }
                 break;
@@ -4698,6 +4714,7 @@ public class GamePanel extends JPanel {
         lives = 0;
         shooting = false;
         gameOverTimer = 0;
+        deaths++;
         shakeTimer = 24;
 
         explosions.add(new Explosion(player.getCenterX(), player.getCenterY(), 2.5));
@@ -4707,6 +4724,19 @@ public class GamePanel extends JPanel {
 
         recordScore();
         currentState = GameState.GAME_OVER;
+    }
+
+    /** True once the game-over animation has reached the results and their buttons. */
+    boolean gameOverReady() {
+        return gameOverTimer >= GAMEOVER_READY;
+    }
+
+    /** Enter, R or a click during the game-over animation: straight to the results. */
+    void skipGameOverAnimation() {
+
+        if (gameOverTimer < GAMEOVER_READY) {
+            gameOverTimer = GAMEOVER_READY;
+        }
     }
 
     // ---------- Bosses ----------
