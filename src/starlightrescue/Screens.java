@@ -4508,24 +4508,378 @@ final class Screens {
 
         boolean level = game.selectedMode == GamePanel.GameMode.LEVEL;
 
-        modalFrame(g, UI.GREEN, level ? "Level complete" : "Mission complete", runName());
+        ResultStat[] stats = {
+            new ResultStat(UI.Icon.TARGET, UI.CYAN, "Aliens", game.aliensDestroyed, false, ""),
+            new ResultStat(UI.Icon.SKULL, UI.MAGENTA, "Bosses", game.bossesDestroyed, false, ""),
+            new ResultStat(UI.Icon.COIN, UI.GOLD, "Credits earned", game.creditsEarned, false, "+"),
+            new ResultStat(UI.Icon.CLOCK, UI.BLUE, "Mission time", game.missionTicks, true, "")
+        };
 
-        g.setFont(UI.bold(15f));
-        g.setColor(UI.GREEN);
-        UI.center(g, capitalizeWords(game.missionSummary), W / 2, 228);
+        drawResults(g, game.completeTimer, UI.GREEN, level ? "Level complete" : "Mission complete", runName(),
+                    UI.Icon.STAR, UI.GREEN, capitalizeWords(game.missionSummary), -1,
+                    stats, "CONTINUE", 0, false);
+    }
 
-        statLine(g, "Aliens destroyed", String.valueOf(game.aliensDestroyed), Color.WHITE, 266);
-        statLine(g, "Credits earned", "+" + fmt(game.creditsEarned), UI.GOLD, 300);
-        statLine(g, "Score", fmt(game.score), Color.WHITE, 334);
-        statLine(g, "Time", time(game.missionTicks), Color.WHITE, 368);
+    // ---------- The results after a game (game over, mission complete) ----------
 
-        if (game.newHighScore) {
-            g.setFont(UI.bold(11f));
-            int bw = UI.width(g, "NEW BEST SCORE") + 12;
-            UI.badge(g, "NEW BEST SCORE", W / 2 - bw / 2, 390, UI.GOLD);
+    /** One number on the results: an icon, the number (it counts up), and what it is. */
+    private static final class ResultStat {
+
+        final UI.Icon icon;
+        final Color color;
+        final String label;
+        final int value;
+        final boolean isTime;       // a number of ticks, shown as m:ss
+        final String prefix;
+        final String text;          // shown as it is instead of a number (or null)
+
+        ResultStat(UI.Icon icon, Color color, String label, int value, boolean isTime, String prefix) {
+            this.icon = icon;
+            this.color = color;
+            this.label = label;
+            this.value = value;
+            this.isTime = isTime;
+            this.prefix = prefix;
+            this.text = null;
         }
 
-        modalButtons(g, "CONTINUE", UI.GREEN, "MAIN MENU");
+        ResultStat(UI.Icon icon, Color color, String label, String text) {
+            this.icon = icon;
+            this.color = color;
+            this.label = label;
+            this.value = 0;
+            this.isTime = false;
+            this.prefix = "";
+            this.text = text;
+        }
+
+        /** The number part of the way through counting up (k from 0 to 1). */
+        String shown(double k) {
+            if (text != null) {
+                return text;
+            }
+            int v = (int) Math.round(value * k);
+            return isTime ? time(v) : prefix + fmt(v);
+        }
+    }
+
+    private static final int RESULTS_X = 110;
+    private static final int RESULTS_Y = 40;
+    private static final int RESULTS_W = 580;
+    private static final int RESULTS_H = 500;
+
+    /** How much bigger than normal something popping in is (overshoots a little, then settles). */
+    private static double pop(double a) {
+        double c = 1.7;
+        double x = a - 1;
+        return 1 + (c + 1) * x * x * x + c * x * x;
+    }
+
+    /**
+     * The results after a game. The panel slides up over the dimmed battle, the score
+     * counts up, a line about how far you got appears, the four stat tiles pop in one
+     * after another with their numbers counting, the pilot's XP bar fills, and the
+     * buttons appear (from buttonsFrom). t = ticks since the results began.
+     * chipBar is how full the little bar in that line is (below 0 = no bar).
+     */
+    private void drawResults(Graphics2D g0, int t, Color accent, String title, String subtitle,
+                             UI.Icon chipIcon, Color chipColor, String chip, double chipBar,
+                             ResultStat[] stats, String primary, int buttonsFrom, boolean gameOver) {
+
+        double in = ease(clamp01(t / 26.0));
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) in));
+
+        g.setColor(new Color(4, 6, 18, 175));
+        g.fillRect(0, 0, W, H);
+
+        g.translate(0, (int) Math.round(64 * (1 - in)));
+
+        int x = RESULTS_X;
+        int y = RESULTS_Y;
+        UI.glass(g, x, y, RESULTS_W, RESULTS_H, 26, accent);
+
+        // A bright line along the top, fading out at both ends
+        g.setPaint(new java.awt.LinearGradientPaint(x + 24, y, x + RESULTS_W - 24, y, new float[]{0f, 0.5f, 1f},
+            new Color[]{UI.alpha(accent, 0), accent, UI.alpha(accent, 0)}));
+        g.fillRect(x + 24, y, RESULTS_W - 48, 3);
+
+        // The title and what was played
+        g.setFont(UI.bold(30f));
+        UI.title(g, title.toUpperCase(), W / 2, y + 54, 4f, Color.WHITE, UI.mix(accent, Color.WHITE, 0.35), 0);
+
+        UI.fit(g, subtitle, false, 14f, RESULTS_W - 60);
+        g.setColor(UI.MUTED);
+        UI.center(g, subtitle, W / 2, y + 80);
+
+        // The score, counting up
+        double count = ease(clamp01((t - 8) / 36.0));
+        g.setFont(UI.bold(11f));
+        g.setColor(UI.MUTED);
+        UI.tracked(g, "FINAL SCORE", W / 2, y + 112, 3f);
+
+        g.setFont(UI.bold(46f));
+        UI.fit(g, fmt((int) Math.round(game.score * count)), true, 46f, RESULTS_W - 80);
+        UI.title(g, fmt((int) Math.round(game.score * count)), W / 2, y + 160, 1f,
+                 Color.WHITE, UI.mix(UI.GOLD, Color.WHITE, 0.45), 4);
+
+        if (gameOver) {
+            drawResultsBest(g, t, y + 188);
+        } else {
+            drawResultsLives(g, t, y + 188);
+        }
+
+        // How far you got, in one line (with a little bar)
+        double chipIn = clamp01((t - 14) / 10.0);
+        if (chip != null && !chip.isEmpty() && chipIn > 0) {
+            drawResultsChip(g, chipIn, chipIcon, chipColor, chip, chipBar, y + 204);
+        }
+
+        // The stat tiles, one after another
+        int tw = 128;
+        int gap = 12;
+        int tx = W / 2 - (stats.length * tw + (stats.length - 1) * gap) / 2;
+        for (int i = 0; i < stats.length; i++) {
+            double appear = clamp01((t - 16 - 5 * i) / 12.0);
+            double k = ease(clamp01((t - 18 - 5 * i) / 24.0));
+            drawResultTile(g, tx + i * (tw + gap), y + 246, tw, 94, stats[i], appear, k);
+        }
+
+        // The pilot's level: the XP bar fills, with the XP this run beside it
+        drawResultsPilot(g, t, y + 352);
+
+        // The buttons
+        double buttons = clamp01((t - buttonsFrom) / 10.0);
+        if (buttons > 0) {
+            Graphics2D b = (Graphics2D) g.create();
+            b.translate(0, -(int) Math.round(64 * (1 - in)));     // the buttons are clicked where they are
+            b.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (in * buttons)));
+            UI.button(b, GamePanel.RESULTS_PRIMARY, primary, accent, hover(GamePanel.RESULTS_PRIMARY), true, game.frame);
+            UI.button(b, GamePanel.RESULTS_SECONDARY, "MAIN MENU", UI.VIOLET, hover(GamePanel.RESULTS_SECONDARY), true, game.frame);
+            b.dispose();
+        }
+
+        g.dispose();
+    }
+
+    /** Under the score after a game over: your best, or NEW BEST SCORE popping in once the score has counted up. */
+    private void drawResultsBest(Graphics2D g, int t, int baseline) {
+
+        double a = clamp01((t - 40) / 10.0);
+        if (a <= 0) {
+            return;
+        }
+
+        if (game.newHighScore) {
+            double scale = pop(a);
+            Graphics2D bg = (Graphics2D) g.create();
+            bg.translate(W / 2.0, baseline - 5);
+            bg.scale(scale, scale);
+            bg.translate(-W / 2.0, -(baseline - 5));
+            bg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) a));
+            bg.setFont(UI.bold(10f));
+            int bw = UI.width(bg, "NEW BEST SCORE") + 12;
+            UI.badge(bg, "NEW BEST SCORE", W / 2 - bw / 2, baseline - 13, UI.GOLD);
+
+            // Sparkles twinkling either side of it
+            int[][] spots = {{-14, -6}, {-26, 3}, {-38, -3}};
+            for (int i = 0; i < spots.length * 2; i++) {
+                int side = (i < spots.length) ? -1 : 1;
+                int[] sp = spots[i % spots.length];
+                double twinkle = 0.5 + 0.5 * Math.sin(game.frame * 0.13 + i * 1.7);
+                int sx = W / 2 + side * (bw / 2 - sp[0]);
+                int sy = baseline - 5 + sp[1];
+                UI.icon(bg, UI.Icon.STAR, sx, sy, (int) Math.round(5 + 4 * twinkle),
+                        UI.alpha(UI.GOLD, (int) (110 + 140 * twinkle)));
+            }
+            bg.dispose();
+            return;
+        }
+
+        String label = "PERSONAL BEST  ";
+        String value = fmt(game.bestFor(game.scoreKey()));
+        g.setFont(UI.bold(10f));
+        int lw = UI.trackedWidth(g, label, 1.5f);
+        g.setFont(UI.bold(13f));
+        int vw = UI.width(g, value);
+        int left = W / 2 - (lw + vw) / 2;
+
+        Graphics2D lg = (Graphics2D) g.create();
+        lg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+            (float) (a * ((AlphaComposite) g.getComposite()).getAlpha())));
+        lg.setFont(UI.bold(10f));
+        lg.setColor(UI.MUTED);
+        UI.trackedLeft(lg, label, left, baseline, 1.5f);
+        lg.setFont(UI.bold(13f));
+        lg.setColor(UI.GOLD);
+        lg.drawString(value, left + lw, baseline);
+        lg.dispose();
+    }
+
+    /** Under the score after a mission: the lives you came home with. */
+    private void drawResultsLives(Graphics2D g, int t, int baseline) {
+
+        double a = clamp01((t - 10) / 10.0);
+        if (a <= 0) {
+            return;
+        }
+
+        int n = GamePanel.MAX_LIVES;
+        int step = 22;
+        g.setFont(UI.bold(10f));
+        int lw = UI.trackedWidth(g, "LIVES LEFT", 1.5f) + 12;
+        int left = W / 2 - (lw + n * step) / 2;
+
+        Graphics2D lg = (Graphics2D) g.create();
+        lg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+            (float) (a * ((AlphaComposite) g.getComposite()).getAlpha())));
+        lg.setColor(UI.MUTED);
+        UI.trackedLeft(lg, "LIVES LEFT", left, baseline, 1.5f);
+        for (int i = 0; i < n; i++) {
+            boolean full = i < game.lives;
+            UI.icon(lg, UI.Icon.HEART, left + lw + i * step + 8, baseline - 4, 15, full ? UI.RED : new Color(70, 52, 78));
+        }
+        lg.dispose();
+    }
+
+    /** The line about how far you got: a rounded pill with an icon, the words, and maybe a little bar. */
+    private void drawResultsChip(Graphics2D g, double a, UI.Icon icon, Color c, String text, double bar, int y) {
+
+        Graphics2D cg = (Graphics2D) g.create();
+        cg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+            (float) (a * ((AlphaComposite) g.getComposite()).getAlpha())));
+        cg.translate(0, (int) Math.round(8 * (1 - ease(a))));
+
+        cg.setFont(UI.bold(12.5f));
+        int textW = Math.min(UI.width(cg, text), 380);
+        int barW = (bar >= 0) ? 96 : 0;
+        int w = 40 + textW + (barW > 0 ? barW + 14 : 0) + 16;
+        int h = 28;
+        int x = W / 2 - w / 2;
+
+        cg.setColor(UI.alpha(c, 30));
+        cg.fillRoundRect(x, y, w, h, h, h);
+        cg.setStroke(new BasicStroke(1.2f));
+        cg.setColor(UI.alpha(c, 140));
+        cg.drawRoundRect(x, y, w, h, h, h);
+
+        UI.icon(cg, icon, x + 20, y + h / 2, 13, c);
+        UI.fit(cg, text, true, 12.5f, 380);
+        cg.setColor(UI.TEXT);
+        cg.drawString(text, x + 36, y + 19);
+
+        if (barW > 0) {
+            UI.bar(cg, x + 36 + textW + 14, y + 11, barW, 6, bar * ease(a), UI.mix(c, UI.DARK, 0.3), c, null);
+        }
+        cg.dispose();
+    }
+
+    /** One stat tile: it pops in (appear 0 to 1) and its number counts up (k 0 to 1). */
+    private void drawResultTile(Graphics2D g, int x, int y, int w, int h, ResultStat stat, double appear, double k) {
+
+        if (appear <= 0) {
+            return;
+        }
+
+        Graphics2D tg = (Graphics2D) g.create();
+        double scale = 0.82 + 0.18 * pop(appear);
+        tg.translate(x + w / 2.0, y + h / 2.0);
+        tg.scale(scale, scale);
+        tg.translate(-(x + w / 2.0), -(y + h / 2.0));
+        tg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+            (float) (appear * ((AlphaComposite) g.getComposite()).getAlpha())));
+
+        tg.setPaint(new GradientPaint(x, y, new Color(22, 30, 64, 220), x, y + h, new Color(8, 12, 30, 230)));
+        tg.fillRoundRect(x, y, w, h, 18, 18);
+        tg.setStroke(new BasicStroke(1.2f));
+        tg.setColor(UI.alpha(stat.color, 90));
+        tg.drawRoundRect(x, y, w, h, 18, 18);
+        tg.setPaint(new GradientPaint(x + 14, y, UI.alpha(stat.color, 0), x + w / 2f, y, stat.color, true));
+        tg.fillRect(x + 14, y, w - 28, 2);
+
+        // The icon in a soft glowing circle
+        int cx = x + w / 2;
+        tg.setColor(UI.alpha(stat.color, 36));
+        tg.fillOval(cx - 17, y + 12, 34, 34);
+        tg.setColor(UI.alpha(stat.color, 90));
+        tg.drawOval(cx - 17, y + 12, 34, 34);
+        UI.icon(tg, stat.icon, cx, y + 29, 17, stat.color);
+
+        String value = stat.shown(k);
+        UI.fit(tg, value, true, 21f, w - 14);
+        tg.setColor(k >= 1 ? Color.WHITE : UI.TEXT);
+        UI.center(tg, value, cx, y + 70);
+
+        tg.setFont(UI.bold(9.5f));
+        tg.setColor(UI.MUTED);
+        String label = stat.label.toUpperCase();
+        float tracking = UI.trackedWidth(tg, label, 1.4f) <= w - 12 ? 1.4f : 0.4f;
+        UI.tracked(tg, label, cx, y + 86, tracking);
+        tg.dispose();
+    }
+
+    /** The pilot's level after a game: the XP bar filling up, the quest for the next level, and the XP this run. */
+    private void drawResultsPilot(Graphics2D g, int t, int y) {
+
+        double a = clamp01((t - 30) / 10.0);
+        if (a <= 0) {
+            return;
+        }
+
+        Upgrades pilot = game.hangar;
+        Graphics2D pg = (Graphics2D) g.create();
+        pg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+            (float) (a * ((AlphaComposite) g.getComposite()).getAlpha())));
+
+        int x = 126;
+        int w = 548;
+        int h = 58;
+        pg.setColor(new Color(8, 12, 30, 170));
+        pg.fillRoundRect(x, y, w, h, 18, 18);
+        pg.setStroke(new BasicStroke(1f));
+        pg.setColor(UI.alpha(UI.GOLD, 60));
+        pg.drawRoundRect(x, y, w, h, 18, 18);
+
+        // The level
+        UI.icon(pg, UI.Icon.STAR, x + 26, y + h / 2, 22, UI.GOLD);
+        pg.setFont(UI.bold(9.5f));
+        pg.setColor(UI.MUTED);
+        UI.trackedLeft(pg, "PILOT", x + 46, y + 23, 1.5f);
+        pg.setFont(UI.bold(18f));
+        pg.setColor(UI.GOLD);
+        pg.drawString("LV " + pilot.playerLevel(), x + 46, y + 44);
+
+        // The bar, filling up
+        double fill = ease(clamp01((t - 34) / 30.0));
+        int barX = x + 118;
+        int barW = 300;
+        boolean waiting = pilot.xpFull() && !pilot.questDone();
+        Color c1 = waiting ? UI.ORANGE : new Color(255, 170, 40);
+        Color c2 = waiting ? new Color(255, 110, 50) : UI.GOLD;
+        UI.bar(pg, barX, y + 16, barW, 9, pilot.levelProgress() * fill, c1, c2, null);
+
+        Quest quest = pilot.currentQuest();
+        String line;
+        if (quest == null) {
+            line = "Every level reached";
+        } else if (pilot.questDone()) {
+            line = "Quest done: " + quest.text;
+        } else {
+            line = "Next level: " + quest.text + "  " + pilot.getQuestProgress() + "/" + quest.target;
+        }
+        UI.fit(pg, line, false, 11f, barW);
+        pg.setColor(quest != null && pilot.questDone() ? UI.GREEN : UI.TEXT);
+        pg.drawString(line, barX, y + 44);
+
+        // The XP this run
+        double k = ease(clamp01((t - 34) / 30.0));
+        pg.setFont(UI.bold(17f));
+        pg.setColor(UI.GOLD);
+        UI.right(pg, "+" + fmt((int) Math.round(game.xpEarned * k)) + " XP", x + w - 18, y + 28);
+        pg.setFont(UI.plain(11f));
+        pg.setColor(UI.MUTED);
+        UI.right(pg, "this run", x + w - 18, y + 45);
+        pg.dispose();
     }
 
     // ---------- Game over: "SIGNAL LOST" ----------
@@ -4879,59 +5233,61 @@ final class Screens {
         UI.center(g, "Ship destroyed  ·  " + runName(), W / 2, 372);
     }
 
-    /** The results panel sliding up, its numbers counting up, then the buttons. */
+    /** The results, once "SIGNAL LOST" makes way for them (see drawResults). */
     private void drawGameOverResults(Graphics2D g, int t) {
 
-        double in = ease(clamp01((t - 96) / 26.0));
-        Graphics2D pg = (Graphics2D) g.create();
-        pg.translate(0, (int) (70 * (1 - in)));
-        pg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) in));
+        // How far you got
+        UI.Icon icon;
+        Color color;
+        String chip;
+        double bar = -1;
 
-        String subtitle;
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
-            subtitle = "Ship destroyed  ·  bosses destroyed: " + game.hardcoreBossesDefeated;
+            icon = UI.Icon.BOLT;
+            color = UI.ORANGE;
+            chip = "Threat level " + game.threatLevel() + " of 8 reached";
+            bar = game.threatLevel() / 8.0;
         } else if (game.endlessLevel()) {
             int best = Math.max(game.levelRound + 1, game.bestFor(game.scoreKey() + "_round"));
-            subtitle = runName() + "  ·  reached round " + (game.levelRound + 1) + "  (best " + best + ")";
+            icon = UI.Icon.STAR;
+            color = UI.GOLD;
+            chip = "Reached round " + (game.levelRound + 1) + "  \u00b7  best round " + best;
+        } else if (game.boss != null) {
+            Boss boss = game.boss;
+            int left = (int) Math.ceil(100.0 * boss.getHealth() / Math.max(1, boss.getMaxHealth()));
+            icon = UI.Icon.SKULL;
+            color = UI.RED;
+            chip = capitalizeWords(boss.getName()) + " had " + left + "% health left";
+            bar = left / 100.0;
+        } else if (game.mission != null && game.mission.objective == Mission.Objective.SURVIVE) {
+            icon = UI.Icon.CLOCK;
+            color = UI.CYAN;
+            chip = "Held on for " + (game.missionTicks / GamePanel.TICKS_PER_SECOND) + "s of " + game.mission.target + "s";
+            bar = game.progress();
+        } else if (game.missionTarget > 0) {
+            icon = UI.Icon.TARGET;
+            color = UI.CYAN;
+            chip = "Mission progress  " + Math.min(game.enemiesDefeated, game.missionTarget) + " / " + game.missionTarget + " aliens";
+            bar = game.progress();
         } else {
-            subtitle = "Ship destroyed  ·  " + runName();
+            icon = UI.Icon.TARGET;
+            color = UI.CYAN;
+            chip = "";
         }
 
-        modalFrame(pg, UI.RED, "Signal lost", subtitle);
+        int bosses = (game.selectedMode == GamePanel.GameMode.HARDCORE)
+            ? Math.max(game.hardcoreBossesDefeated, game.bossesDestroyed) : game.bossesDestroyed;
 
-        double count = ease(clamp01((t - 106) / 36.0));
-        statLine(pg, "Score", fmt((int) Math.round(game.score * count)), Color.WHITE, 248);
-        statLine(pg, "Best", fmt(game.bestFor(game.scoreKey())), UI.GOLD, 282);
-        statLine(pg, "Credits earned", "+" + fmt((int) Math.round(game.creditsEarned * count)), UI.GOLD, 316);
-        statLine(pg, "Time", time(runTicks()), Color.WHITE, 350);
+        ResultStat[] stats = {
+            new ResultStat(UI.Icon.TARGET, UI.CYAN, "Aliens", game.aliensDestroyed, false, ""),
+            new ResultStat(UI.Icon.SKULL, UI.MAGENTA, "Bosses", bosses, false, ""),
+            new ResultStat(UI.Icon.COIN, UI.GOLD, "Credits kept", game.creditsEarned, false, "+"),
+            new ResultStat(UI.Icon.CLOCK, UI.BLUE, "Time survived", runTicks(), true, "")
+        };
 
-        pg.setFont(UI.plain(12f));
-        pg.setColor(UI.MUTED);
-        UI.center(pg, "You keep every credit you earned. Spend them in the hangar.", W / 2, 394);
-
-        // A new best score pops in once the score has finished counting
-        if (game.newHighScore && t >= 142) {
-            double pop = clamp01((t - 142) / 10.0);
-            double scale = 1.0 + 0.35 * Math.sin(Math.PI * pop) * (1 - pop) + (pop < 1 ? 0 : 0);
-            pg.setFont(UI.bold(11f));
-            int bw = UI.width(pg, "NEW BEST SCORE") + 12;
-            Graphics2D bg = (Graphics2D) pg.create();
-            bg.translate(W / 2.0, 413);
-            bg.scale(scale, scale);
-            bg.translate(-W / 2.0, -413);
-            UI.badge(bg, "NEW BEST SCORE", W / 2 - bw / 2, 404, UI.GOLD);
-            bg.dispose();
-        }
-
-        double buttons = clamp01((t - 112) / 10.0);
-        if (buttons > 0) {
-            Graphics2D btn = (Graphics2D) pg.create();
-            btn.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (in * buttons)));
-            boolean adventure = game.selectedMode == GamePanel.GameMode.ADVENTURE && game.mission != null;
-            modalButtons(btn, adventure ? "RETRY MISSION" : "PLAY AGAIN", UI.RED, "MAIN MENU");
-            btn.dispose();
-        }
-        pg.dispose();
+        boolean adventure = game.selectedMode == GamePanel.GameMode.ADVENTURE && game.mission != null;
+        drawResults(g, t - 96, UI.RED, "Signal lost", "Ship destroyed  \u00b7  " + runName(),
+                    icon, color, chip, bar, stats, adventure ? "RETRY MISSION" : "PLAY AGAIN", 16, true);
     }
 
     // ===============================================================
@@ -4950,17 +5306,22 @@ final class Screens {
         g.setColor(new Color(244, 240, 230));
         UI.center(g, "You brought her home.", W / 2, 200);
 
-        UI.glass(g, 230, 236, 340, 170, 20, UI.GOLD);
+        UI.glass(g, 110, 232, 580, 150, 24, UI.GOLD);
 
-        statLine(g, "Final score", fmt(game.score), Color.WHITE, 276);
-        statLine(g, "Best adventure", fmt(game.bestFor("adventure")), UI.GOLD, 312);
-        statLine(g, "Wallet", fmt(game.hangar.getCredits()), UI.GOLD, 348);
-        statLine(g, "Ship class", capitalize(game.hangar.getShipClass()), UI.CYAN, 384);
+        ResultStat[] stats = {
+            new ResultStat(UI.Icon.STAR, UI.GOLD, "Final score", game.score, false, ""),
+            new ResultStat(UI.Icon.STAR, UI.CYAN, "Best adventure", game.bestFor("adventure"), false, ""),
+            new ResultStat(UI.Icon.COIN, UI.GOLD, "Wallet", game.hangar.getCredits(), false, ""),
+            new ResultStat(UI.Icon.SHIP, UI.VIOLET, "Ship class", capitalize(game.hangar.getShipClass()))
+        };
+        for (int i = 0; i < stats.length; i++) {
+            drawResultTile(g, 126 + i * 140, 248, 128, 94, stats[i], 1, 1);
+        }
 
         if (game.newHighScore) {
-            g.setFont(UI.bold(11f));
+            g.setFont(UI.bold(10f));
             int bw = UI.width(g, "NEW BEST SCORE") + 12;
-            UI.badge(g, "NEW BEST SCORE", W / 2 - bw / 2, 418, UI.GOLD);
+            UI.badge(g, "NEW BEST SCORE", W / 2 - bw / 2, 356, UI.GOLD);
         }
 
         g.setFont(UI.plain(13f));

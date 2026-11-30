@@ -267,6 +267,8 @@ public class GamePanel extends JPanel {
     // Pop-up windows (pause, mission complete, game over, the end)
     static final Rectangle MODAL_PRIMARY = new Rectangle(215, 432, 180, 46);
     static final Rectangle MODAL_SECONDARY = new Rectangle(405, 432, 180, 46);
+    static final Rectangle RESULTS_PRIMARY = new Rectangle(215, 474, 180, 46);     // the results after a game
+    static final Rectangle RESULTS_SECONDARY = new Rectangle(405, 474, 180, 46);
     static final Rectangle VICTORY_BUTTON = new Rectangle(310, 480, 180, 46);
 
     // In-game quick shop (bottom bar): rapid fire, shield, repair kit, ammo.
@@ -482,6 +484,9 @@ public class GamePanel extends JPanel {
     // Money earned in this run, and the quick shop that works during play
     int creditsEarned = 0;
     int aliensDestroyed = 0;
+    int bossesDestroyed = 0;            // in this run (for the results)
+    int xpEarned = 0;                   // the same
+    int completeTimer = 0;              // ticks since MISSION COMPLETE came up (its results animate in)
     int quickBuyCooldown = 0;
     final int[] quickFlash = new int[QUICK_SLOTS.length];
     final int[] quickBought = new int[QUICK_SLOTS.length];     // how many of each item were bought this mission
@@ -653,6 +658,8 @@ public class GamePanel extends JPanel {
                 updateWarp();
             } else if (currentState == GameState.GAME_OVER) {
                 gameOverTimer++;
+            } else if (currentState == GameState.MISSION_COMPLETE) {
+                completeTimer++;
             }
 
             if (upgradeMessageTimer > 0) {
@@ -793,6 +800,8 @@ public class GamePanel extends JPanel {
         floatingTexts.clear();
         creditsEarned = 0;
         aliensDestroyed = 0;
+        bossesDestroyed = 0;
+        xpEarned = 0;
         quickBuyCooldown = 0;
         java.util.Arrays.fill(quickBought, 0);
         asteroidTimer = 0;
@@ -1250,6 +1259,8 @@ public class GamePanel extends JPanel {
         floatingTexts.clear();
         creditsEarned = 0;
         aliensDestroyed = 0;
+        bossesDestroyed = 0;
+        xpEarned = 0;
         java.util.Arrays.fill(quickBought, 0);
         guardianCount = 0;
         boostCooldown = 0;
@@ -1903,6 +1914,7 @@ public class GamePanel extends JPanel {
 
         boolean wasFull = hangar.xpFull();
         hangar.addXp(amount);
+        xpEarned += amount;
 
         if (!checkLevelUp() && !wasFull && hangar.xpFull()) {
 
@@ -2619,9 +2631,9 @@ public class GamePanel extends JPanel {
                 break;
 
             case MISSION_COMPLETE:
-                if (MODAL_PRIMARY.contains(x, y)) {
+                if (RESULTS_PRIMARY.contains(x, y)) {
                     continueAfterMission();
-                } else if (MODAL_SECONDARY.contains(x, y)) {
+                } else if (RESULTS_SECONDARY.contains(x, y)) {
                     returnToMenu();
                 }
                 break;
@@ -2629,9 +2641,9 @@ public class GamePanel extends JPanel {
             case GAME_OVER:
                 if (!gameOverReady()) {
                     skipGameOverAnimation();        // a click during the animation skips to the results
-                } else if (MODAL_PRIMARY.contains(x, y)) {
+                } else if (RESULTS_PRIMARY.contains(x, y)) {
                     retry();
-                } else if (MODAL_SECONDARY.contains(x, y)) {
+                } else if (RESULTS_SECONDARY.contains(x, y)) {
                     returnToMenu();
                 }
                 break;
@@ -2702,7 +2714,7 @@ public class GamePanel extends JPanel {
                 return new Rectangle[]{MODAL_PRIMARY, MODAL_SECONDARY, PAUSE_QUESTS_BUTTON};
             case MISSION_COMPLETE:
             case GAME_OVER:
-                return new Rectangle[]{MODAL_PRIMARY, MODAL_SECONDARY};
+                return new Rectangle[]{RESULTS_PRIMARY, RESULTS_SECONDARY};
             case VICTORY:
                 return new Rectangle[]{VICTORY_BUTTON};
             default:
@@ -5173,6 +5185,7 @@ public class GamePanel extends JPanel {
         earn(bossReward, b.x + b.width / 2.0, b.y + b.height / 2.0);
         String defeatedName = boss.getName();
         boss = null;
+        bossesDestroyed++;
         unlock(Achievement.BOSS_BREAKER);
         gainXp(150);
         questEvent(Quest.Goal.BOSSES, 1);
@@ -5296,6 +5309,7 @@ public class GamePanel extends JPanel {
 
         sound.play(SoundManager.Sfx.MISSION_COMPLETE);
         gainXp(80);
+        completeTimer = 0;
 
         if (!lifeLostThisMission) {
             unlock(Achievement.UNTOUCHABLE);

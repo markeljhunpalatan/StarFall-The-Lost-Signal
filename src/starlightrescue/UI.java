@@ -473,7 +473,7 @@ final class UI {
     // ---------------------------------------------------------------
     enum Icon {
         HEART, COIN, BOLT, SHIELD, REPAIR, AMMO, CANNON, ENGINE, ARMOR, WRENCH,
-        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR
+        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR, CLOCK
     }
 
     static void icon(Graphics2D g0, Icon icon, int cx, int cy, int size, Color c) {
@@ -627,6 +627,16 @@ final class UI {
                 g.fillPolygon(poly(u, 0, -1, 0.24, -0.32, 0.95, -0.3, 0.38, 0.12, 0.59, 0.81,
                                    0, 0.4, -0.59, 0.81, -0.38, 0.12, -0.95, -0.3, -0.24, -0.32));
                 break;
+
+            case CLOCK: {
+                g.setStroke(new BasicStroke(Math.max(1.6f, (float) u * 0.2f),
+                                            BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Ellipse2D.Double(-u * 0.92, -u * 0.92, u * 1.84, u * 1.84));
+                g.draw(new java.awt.geom.Line2D.Double(0, 0, 0, -u * 0.55));
+                g.draw(new java.awt.geom.Line2D.Double(0, 0, u * 0.42, u * 0.2));
+                g.fill(new Ellipse2D.Double(-u * 0.14, -u * 0.14, u * 0.28, u * 0.28));
+                break;
+            }
 
             default:   // ROCK
                 g.fillPolygon(poly(u, 0, -0.2, -0.95, 0.7, -0.7, 0.98, 0.1, 0.5, 0.85, -0.5, 0.9, -0.95, 0.15));
