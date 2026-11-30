@@ -1536,6 +1536,61 @@ final class SoundSynth {
         return finish(b, 0.42);
     }
 
+    /** When the bridge arrives in the lobby: the flash of the hyperspace jump (GamePanel.LAUNCH_FLASH). */
+    static final double BRIDGE_ARRIVAL = 74.0 / 60.0;
+
+    /**
+     * THE BRIDGE from the intro theme (Deep Space, in D) into the lobby's (Starlight Lounge,
+     * which opens on Fmaj9), played as the ship jumps to hyperspace. Airy voices on A and E,
+     * notes the two themes share, swell up with a rush of air and rising sparkles while the
+     * intro fades away. At the flash they land on a soft low thump and a bell chord, with
+     * the Fmaj9 the lounge begins on held underneath as the lounge fades in.
+     */
+    static short[] launchBridge() {
+
+        double arrive = BRIDGE_ARRIVAL;
+        float[] b = buf(5.0);
+        float[] warm = wavetable(new double[]{1.0, 0.45, 0.2, 0.08});
+
+        // The swell: airy voices growing towards the flash
+        for (int n : new int[]{57, 64, 69, 76}) {
+            held(b, 0.0, arrive + 0.3, hz(n), oo(n), 0.10, arrive - 0.1, 0.35, 3, 10, 0.002);
+        }
+
+        // A rush of air: noise that grows louder and brighter, then stops at the flash
+        int count = (int) (arrive * RATE);
+        double y = 0;
+        for (int i = 0; i < count; i++) {
+            double t = (double) i / count;
+            double bright = 0.02 + 0.45 * t * t;
+            y += bright * ((RNG.nextDouble() * 2.0 - 1.0) - y);
+            double end = Math.min(1.0, (count - i) / (0.03 * RATE));
+            b[i] += (float) (y * Math.pow(t, 2.6) * end * 0.5);
+        }
+
+        // Sparkles rising into the flash
+        int[] sparkle = {76, 81, 88, 93};
+        for (int i = 0; i < sparkle.length; i++) {
+            bell(b, arrive - 0.62 + i * 0.15, sparkle[i], 0.035 + 0.01 * i);
+        }
+
+        // The arrival: a soft low thump, then a bell chord (the lounge's first chord, high up)
+        tone(b, arrive, 1.6, 110, hz(41), Wave.SINE, 0.3, 0.006, 2.2);
+        int[] chord = {81, 84, 88, 91};
+        for (int i = 0; i < chord.length; i++) {
+            bell(b, arrive + 0.03 * i, chord[i], 0.07);
+        }
+
+        // ...and the lounge's Fmaj9, held softly underneath while the lounge fades in
+        for (int n : new int[]{53, 57, 60, 64, 67}) {
+            held(b, arrive, 2.6, hz(n), warm, 0.05, 0.25, 1.6, 3, 7, 0.0);
+        }
+
+        hall(b, 0.8);
+        level(b, 1.3);
+        return finish(b, 0.36);
+    }
+
     /** A big tom drum: a deep pitched thump with a short noise hit. */
     private static void tom(float[] b, double t, double freq, double vol) {
 

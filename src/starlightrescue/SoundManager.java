@@ -26,6 +26,7 @@ import java.util.Map;
  * built-in sound with the same name, for example:
  *   shoot.wav  explode.wav  big_explode.wav  hit.wav  pickup.wav  upgrade.wav
  *   music_menu.wav  music_game.wav  music_boss.wav   (full list = Sfx / Track below)
+ *   music_bridge.wav  (the bridge from the intro theme into the lobby's)
  */
 public final class SoundManager {
 
@@ -70,13 +71,47 @@ public final class SoundManager {
         final Sfx sfx;            // null for music
         int pos = 0;
 
+        // Fading (music only): the gain moves towards its target by "step" each sample.
+        // A voice can also wait a while before it starts (delay, in samples).
+        float gain = 1f;
+        float target = 1f;
+        float step = 0f;
+        int delay = 0;
+
         Voice(short[] data, float volume, boolean loop, Sfx sfx) {
             this.data = data;
             this.volume = volume;
             this.loop = loop;
             this.sfx = sfx;
         }
+
+        /** Fades in from silence over this many seconds, after waiting this long. */
+        void fadeIn(double after, double seconds) {
+            delay = (int) (after * SoundSynth.RATE);
+            gain = 0f;
+            target = 1f;
+            step = (float) (1.0 / Math.max(1, seconds * SoundSynth.RATE));
+        }
+
+        /** Fades out over this many seconds (or keeps a faster fade that has already begun). */
+        void fadeOut(double seconds) {
+            float s = (float) (1.0 / Math.max(1, seconds * SoundSynth.RATE));
+            if (target > 0f || s > step) {
+                step = s;
+            }
+            target = 0f;
+        }
+
+        /** Faded right out (or never started): it can go. */
+        boolean silent() {
+            return target == 0f && (gain == 0f || delay > 0);
+        }
     }
+
+    // How a change of music sounds (see transitionMusic): the old track fades out over
+    // DEFAULT_FADE_OUT seconds while the new one comes straight in.
+    private static final double DEFAULT_FADE_OUT = 0.45;
+    private static final double DEFAULT_FADE_IN = 0.06;
 
     private final List<Voice> voices = new ArrayList<>();
     private final short[][] sfxData = new short[Sfx.values().length][];
@@ -92,6 +127,12 @@ public final class SoundManager {
     private volatile boolean musicOn = true;
     private volatile Track wantedTrack = Track.NONE;
     private Track playingTrack = Track.NONE;
+    private short[] bridgeData;           // the bridge from the intro theme into the lobby's
+
+    // How the next change of music fades (set by transitionMusic, back to normal after it)
+    private double nextFadeOut = DEFAULT_FADE_OUT;
+    private double nextStartAfter = 0;
+    private double nextFadeIn = DEFAULT_FADE_IN;
 
     private SourceDataLine line;
 
@@ -220,7 +261,10 @@ public final class SoundManager {
         }
     }
 
-    /** Switches the background music (does nothing if that track is already playing). */
+    /**
+     * Switches the background music (does nothing if that track is already playing).
+     * The old track fades out quickly under the new one, so there is never a hard cut.
+     */
     public void setMusic(Track track) {
 
         if (track == wantedTrack) {
@@ -229,6 +273,40 @@ public final class SoundManager {
 
         wantedTrack = track;
         applyMusic();
+    }
+
+    /**
+     * Switches the music slowly: the old track fades out over fadeOut seconds, and the
+     * new one starts startAfter seconds from now, fading in over fadeIn seconds.
+     */
+    public void transitionMusic(Track track, double fadeOut, double startAfter, double fadeIn) {
+
+        synchronized (voices) {
+            nextFadeOut = fadeOut;
+            nextStartAfter = startAfter;
+            nextFadeIn = fadeIn;
+            wantedTrack = track;
+            applyMusic();
+            nextFadeOut = DEFAULT_FADE_OUT;
+            nextStartAfter = 0;
+            nextFadeIn = DEFAULT_FADE_IN;
+        }
+    }
+
+    /**
+     * The bridge from the intro theme into the lobby's, played with the jump to
+     * hyperspace (see SoundSynth.launchBridge). It is part of the music: it only plays
+     * while the music is on, and it fades out if the music changes again.
+     */
+    public void playBridge() {
+
+        if (!available || !musicOn || bridgeData == null || bridgeData.length == 0) {
+            return;
+        }
+
+        synchronized (voices) {
+            voices.add(new Voice(bridgeData, MUSIC_VOLUME, false, null));
+        }
     }
 
     public void setSoundOn(boolean on) {
@@ -276,13 +354,21 @@ public final class SoundManager {
                 return;
             }
 
-            voices.removeIf(v -> v.sfx == null);
+            // The music that was playing fades out (a track still waiting to start just goes)
+            for (Voice v : voices) {
+                if (v.sfx == null) {
+                    v.fadeOut(nextFadeOut);
+                }
+            }
+            voices.removeIf(v -> v.sfx == null && v.silent());
             playingTrack = want;
 
             short[] data = musicData[want.ordinal()];
 
             if (want != Track.NONE && data != null && data.length > 0) {
-                voices.add(new Voice(data, MUSIC_VOLUME, true, null));
+                Voice v = new Voice(data, MUSIC_VOLUME, true, null);
+                v.fadeIn(nextStartAfter, nextFadeIn);
+                voices.add(v);
             }
         }
     }
@@ -301,6 +387,13 @@ public final class SoundManager {
                 Voice v = it.next();
                 int i = 0;
 
+                // Still waiting to start
+                if (v.delay > 0) {
+                    int wait = Math.min(v.delay, out.length);
+                    v.delay -= wait;
+                    i = wait;
+                }
+
                 while (i < out.length) {
 
                     if (v.pos >= v.data.length) {
@@ -311,10 +404,17 @@ public final class SoundManager {
                         }
                     }
 
-                    sum[i++] += v.data[v.pos++] * v.volume;
+                    if (v.gain != v.target) {
+                        v.gain = (v.gain < v.target) ? Math.min(v.target, v.gain + v.step)
+                                                     : Math.max(v.target, v.gain - v.step);
+                    }
+
+                    // A smooth S-shaped fade: it starts and ends gently
+                    float fade = (v.gain >= 1f) ? 1f : v.gain * v.gain * (3f - 2f * v.gain);
+                    sum[i++] += v.data[v.pos++] * v.volume * fade;
                 }
 
-                if (!v.loop && v.pos >= v.data.length) {
+                if ((!v.loop && v.pos >= v.data.length) || v.silent()) {
                     it.remove();
                 }
             }
@@ -396,6 +496,8 @@ public final class SoundManager {
                                                        SoundSynth.music(track));
             }
         }
+
+        bridgeData = loadSound("music_bridge", SoundSynth.launchBridge());
     }
 
     /** Uses resources/sounds/<name>.wav if it exists, otherwise the built-in sound. */

@@ -745,7 +745,7 @@ public class GamePanel extends JPanel {
                 break;
 
             case LAUNCH:
-                track = (launchTimer < LAUNCH_FLASH) ? SoundManager.Track.INTRO : SoundManager.Track.MENU;
+                track = SoundManager.Track.MENU;      // already on its way in (see startLaunch)
                 break;
 
             case STORY:
@@ -996,6 +996,12 @@ public class GamePanel extends JPanel {
         launchTimer = 0;
         launchFrame = frame;
         currentState = GameState.LAUNCH;
+
+        // The music goes with the ship: the intro theme drifts away as it jumps, a bridge
+        // swells up into the flash, and the lobby's theme fades in as the galaxy forms
+        double flash = LAUNCH_FLASH / (double) TICKS_PER_SECOND;
+        sound.transitionMusic(SoundManager.Track.MENU, 1.4, flash, 2.8);
+        sound.playBridge();
     }
 
     void updateLaunch() {
