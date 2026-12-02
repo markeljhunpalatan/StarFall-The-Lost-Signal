@@ -603,6 +603,8 @@ public class GamePanel extends JPanel {
             profiles.put(mode, new Upgrades());
         }
 
+        bay.setSound(sound::play);              // the hangar's robot arms are heard at work
+
         for (Difficulty difficulty : Difficulty.values()) {
             levelProfiles.put(difficulty, Mission.LEVELS[difficulty.ordinal()].newLevelShip());
         }

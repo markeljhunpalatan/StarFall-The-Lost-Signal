@@ -190,6 +190,60 @@ final class SoundSynth {
                 tone(b, 1.20, 0.75, hz(43), hz(36), Wave.SINE, 0.8, 0.01, 0.7);
                 return finish(b, 0.45);
 
+            // ----- The hangar's robot arms (see HangarBay) -----
+
+            case BAY_SERVO:                         // an arm's motor whirring as it reaches out
+                b = buf(0.42);
+                tone(b, 0, 0.42, 170, 400, Wave.SAW, 0.5, 0.03, 0.6);
+                tone(b, 0, 0.42, 340, 800, Wave.SINE, 0.15, 0.03, 0.6);
+                smooth(b, 0.25f);
+                return finish(b, 0.12);
+
+            case BAY_RETRACT:                       // ...and winding back
+                b = buf(0.36);
+                tone(b, 0, 0.36, 380, 150, Wave.SAW, 0.5, 0.02, 0.8);
+                tone(b, 0, 0.36, 760, 300, Wave.SINE, 0.12, 0.02, 0.8);
+                smooth(b, 0.25f);
+                return finish(b, 0.10);
+
+            case BAY_WELD:                          // welding a new part on: an electric hum, a hiss, and crackles
+                b = buf(1.0);
+                tone(b, 0, 1.0, 120, 120, Wave.SQUARE, 0.12, 0.02, 0.3);
+                noise(b, 0, 1.0, 0.25, 0.4, 0.9, 0.9);
+                for (double t = 0.0; t < 0.95; t += 0.015 + RNG.nextDouble() * 0.05) {
+                    noise(b, t, 0.012 + RNG.nextDouble() * 0.02, 0.6 + RNG.nextDouble() * 0.4, 3.0, 1.0, 0.6);
+                }
+                return finish(b, 0.16);
+
+            case BAY_RATCHET: {                     // unbolting a part: a ratchet, faster and faster
+                b = buf(0.9);
+                double t = 0;
+                double gap = 0.11;
+                while (t < 0.85) {
+                    noise(b, t, 0.02, 0.9, 2.5, 1.0, 0.7);
+                    tone(b, t, 0.03, 1800, 1200, Wave.SQUARE, 0.25, 0.001, 2.0);
+                    t += gap;
+                    gap = Math.max(0.05, gap * 0.9);
+                }
+                smooth(b, 0.6f);
+                return finish(b, 0.14);
+            }
+
+            case BAY_CLUNK:                         // the part locks in place: a thump, ringing metal, a little ding
+                b = buf(0.7);
+                tone(b, 0, 0.25, 140, 60, Wave.SINE, 1.0, 0.002, 2.0);
+                noise(b, 0, 0.05, 0.6, 2.0, 0.5, 0.3);
+                tone(b, 0.01, 0.6, 830, 830, Wave.SINE, 0.25, 0.002, 2.5);
+                tone(b, 0.01, 0.5, 1247, 1247, Wave.SINE, 0.15, 0.002, 3.0);
+                tone(b, 0.08, 0.55, hz(84), hz(84), Wave.SINE, 0.22, 0.003, 2.0);
+                return finish(b, 0.28);
+
+            case BAY_ZAP:                           // an idle arm touching something up
+                b = buf(0.12);
+                noise(b, 0, 0.1, 1.0, 2.0, 1.0, 0.8);
+                tone(b, 0, 0.08, 2400, 900, Wave.SQUARE, 0.2, 0.001, 2.0);
+                return finish(b, 0.05);
+
             case VICTORY:
                 b = buf(3.4);
                 int[] notes = {72, 76, 79, 84, 79, 84, 88, 91};

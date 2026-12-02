@@ -33,7 +33,9 @@ public final class SoundManager {
     public enum Sfx {
         SHOOT, EMPTY, RELOAD_START, RELOAD_DONE, EXPLODE, BIG_EXPLODE, HIT, SHIELD_BREAK,
         PICKUP, UPGRADE, WARNING, BOSS_HIT, CLICK, COIN, ALERT, CHARGE, LASER, MISSILE, BOOST,
-        TELEPORT, REFUND, UNDO, MISSION_COMPLETE, GAME_OVER, VICTORY
+        TELEPORT, REFUND, UNDO, MISSION_COMPLETE, GAME_OVER, VICTORY,
+        // The hangar's robot arms at work (see HangarBay)
+        BAY_SERVO, BAY_RETRACT, BAY_WELD, BAY_RATCHET, BAY_CLUNK, BAY_ZAP
     }
 
     // INTRO plays on the title screen; OPENING on the story pages, the wormhole flight and the ending;

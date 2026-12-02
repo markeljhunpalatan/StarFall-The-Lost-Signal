@@ -14,6 +14,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Random;
 
 /**
@@ -77,6 +78,7 @@ final class HangarBay {
     private int fittedFlash = 0;
     private final double[] fittedAt = new double[2];
     private int touchUpTimer = 160;
+    private Consumer<SoundManager.Sfx> sound = s -> { };          // plays the arms' sounds (see setSound)
 
     private final List<double[]> sparks = new ArrayList<>();       // x, y, vx, vy, life
     private final Random random = new Random();
@@ -110,6 +112,14 @@ final class HangarBay {
     // ---------------------------------------------------------------
     // ORDERS
     // ---------------------------------------------------------------
+
+    /**
+     * Where the arms' sounds go: an arm whirs out, welds (or unbolts) the part, it locks
+     * in with a clunk, and the arm winds back. Idle touch-ups give a small zap.
+     */
+    void setSound(Consumer<SoundManager.Sfx> player) {
+        sound = (player == null) ? s -> { } : player;
+    }
 
     void install(int track, String name) {
         add(new Job(Kind.INSTALL, track, name));
@@ -193,6 +203,7 @@ final class HangarBay {
 
             jobTick++;
             boolean working = jobTick > REACH_TICKS && jobTick <= REACH_TICKS + WORK_TICKS;
+            playJobSound();
 
             // Welding sparks (installs) or a few cutter sparks (removals); repairs spark from both arms
             if (working) {
@@ -231,6 +242,9 @@ final class HangarBay {
                 double[][] tips = tips();
                 spark(tips[1][0], tips[1][1]);
             }
+            if (touchUpTimer == 13) {
+                sound.accept(SoundManager.Sfx.BAY_ZAP);
+            }
         }
 
         for (int i = sparks.size() - 1; i >= 0; i--) {
@@ -242,6 +256,21 @@ final class HangarBay {
             if (s[4] <= 0) {
                 sparks.remove(i);
             }
+        }
+    }
+
+    /** The sound of each step of the current job, on the tick it starts. */
+    private void playJobSound() {
+
+        if (jobTick == 1) {
+            sound.accept(SoundManager.Sfx.BAY_SERVO);                       // the arm reaches out
+        } else if (jobTick == REACH_TICKS + 1) {
+            sound.accept(job.kind == Kind.REMOVE ? SoundManager.Sfx.BAY_RATCHET   // unbolting
+                                                 : SoundManager.Sfx.BAY_WELD);    // welding (or patching)
+        } else if (jobTick == REACH_TICKS + WORK_TICKS) {
+            sound.accept(SoundManager.Sfx.BAY_CLUNK);                       // it locks in (or comes free)
+        } else if (jobTick == REACH_TICKS + WORK_TICKS + 4) {
+            sound.accept(SoundManager.Sfx.BAY_RETRACT);                     // the arm winds back
         }
     }
 
