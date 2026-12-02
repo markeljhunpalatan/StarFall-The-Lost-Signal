@@ -65,6 +65,12 @@ public class Mission {
     double dasherAt = 2.0;
     double exploderAt = 2.0;
 
+    /**
+     * The newer invaders (see Enemy.INVADERS) and how far through the mission each joins
+     * in (0.0 - 1.0). In an endless Level, every round brings them in half a round sooner.
+     */
+    final java.util.Map<Enemy.Type, Double> invaders = new java.util.EnumMap<>(Enemy.Type.class);
+
     // Space hazards: ticks between asteroids / meteor showers (0 = none), and when they start
     int asteroidEvery = 0;
     int meteorEvery = 0;
@@ -119,6 +125,14 @@ public class Mission {
         this.diverAt = diverAt;
         this.looperAt = looperAt;
         this.dasherAt = dasherAt;
+        return this;
+    }
+
+    /** Newer invaders that join in from this point of the mission (see invaders). */
+    Mission invaders(double at, Enemy.Type... types) {
+        for (Enemy.Type type : types) {
+            invaders.put(type, at);
+        }
         return this;
     }
 
@@ -209,6 +223,8 @@ public class Mission {
             .moves(0.75, 2.0, 2.0)
             .hazards(520, 0, 0.35)
             .exploders(0.3)
+            .invaders(0.25, Enemy.Type.TROOPER)
+            .invaders(0.55, Enemy.Type.JELLY)
             .speed(1.0, 0.30)
             .radio(0.0, "COMMAND", "Pilot, unknown ships are closing on Earth. Weapons free!")
             .radio(0.5, "COMMAND", "They keep coming! Hold the line - Earth is counting on you.")
@@ -221,6 +237,9 @@ public class Mission {
             .enemies(0.15, 0.55)
             .moves(0.30, 0.60, 2.0)
             .exploders(0.45)
+            .invaders(0.0, Enemy.Type.TROOPER, Enemy.Type.JELLY)
+            .invaders(0.25, Enemy.Type.SAUCER)
+            .invaders(0.5, Enemy.Type.PHANTOM)
             .hazards(300, 1100, 0.15)
             .speed(1.05, 0.35)
             .radio(0.0, "COMMAND", "The survivors are fleeing into deep space. Stay on their tail.")
@@ -239,6 +258,11 @@ public class Mission {
             .enemies(0.0, 0.0)
             .moves(0.05, 0.15, 0.3)
             .exploders(0.2)
+            .invaders(0.0, Enemy.Type.TROOPER, Enemy.Type.JELLY, Enemy.Type.SAUCER)
+            .invaders(0.1, Enemy.Type.PHANTOM)
+            .invaders(0.25, Enemy.Type.SPINNER)
+            .invaders(0.45, Enemy.Type.WATCHER)
+            .invaders(0.65, Enemy.Type.MEDIC)
             .hazards(420, 0, 0.1)
             .speed(1.2, 0.40)
             .fierce(1.4, 2.2)
@@ -256,6 +280,9 @@ public class Mission {
             .enemies(0.0, 0.0)
             .moves(0.0, 0.05, 0.15)
             .exploders(0.3)
+            .invaders(0.0, Enemy.Type.TROOPER, Enemy.Type.JELLY, Enemy.Type.SAUCER, Enemy.Type.PHANTOM, Enemy.Type.SPINNER, Enemy.Type.WATCHER)
+            .invaders(0.15, Enemy.Type.MEDIC)
+            .invaders(0.3, Enemy.Type.CARRIER)
             .hazards(230, 560, 0.0)
             .speed(1.3, 0.50)
             .fierce(1.6, 2.4)
@@ -283,6 +310,14 @@ public class Mission {
                     Objective.KILLS, 12, 110)
             .enemies(0.5, 2.0)
             .moves(2.0, 2.0, 2.0)
+            .invaders(0.3, Enemy.Type.TROOPER)
+            .invaders(0.6, Enemy.Type.JELLY)
+            .invaders(1.0, Enemy.Type.SAUCER)
+            .invaders(1.3, Enemy.Type.PHANTOM)
+            .invaders(1.6, Enemy.Type.SPINNER)
+            .invaders(2.0, Enemy.Type.WATCHER)
+            .invaders(2.4, Enemy.Type.MEDIC)
+            .invaders(2.8, Enemy.Type.CARRIER)
             .hazards(600, 0, 0.3)
             .speed(0.9, 0.25)
             .loadout(2, 2, 1, 1)
@@ -297,6 +332,14 @@ public class Mission {
             .enemies(0.25, 0.6)
             .moves(0.45, 0.75, 2.0)
             .exploders(0.5)
+            .invaders(0.0, Enemy.Type.TROOPER)
+            .invaders(0.2, Enemy.Type.JELLY)
+            .invaders(0.4, Enemy.Type.SAUCER)
+            .invaders(0.7, Enemy.Type.PHANTOM)
+            .invaders(1.0, Enemy.Type.SPINNER)
+            .invaders(1.3, Enemy.Type.WATCHER)
+            .invaders(1.7, Enemy.Type.MEDIC)
+            .invaders(2.0, Enemy.Type.CARRIER)
             .hazards(360, 0, 0.2)
             .speed(1.0, 0.35)
             .loadout(2, 2, 1, 1)
@@ -310,6 +353,13 @@ public class Mission {
             .enemies(0.0, 0.3)
             .moves(0.15, 0.35, 0.55)
             .exploders(0.25)
+            .invaders(0.0, Enemy.Type.TROOPER, Enemy.Type.JELLY)
+            .invaders(0.15, Enemy.Type.SAUCER)
+            .invaders(0.3, Enemy.Type.PHANTOM)
+            .invaders(0.5, Enemy.Type.SPINNER)
+            .invaders(0.7, Enemy.Type.WATCHER)
+            .invaders(1.0, Enemy.Type.MEDIC)
+            .invaders(1.2, Enemy.Type.CARRIER)
             .hazards(280, 800, 0.1)
             .speed(1.1, 0.45)
             .loadout(3, 3, 2, 1)

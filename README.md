@@ -75,6 +75,7 @@ In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switc
 
 ### Enemies and bosses
 - Seven alien types: Scout, Zig-zag, Gunner, Diver, Looper, Dasher and Exploder, plus asteroids and meteors.
+- Eight newer invaders, each with its own health, movement and skill: Jet Trooper (jetpack hops, three-shot bursts), Space Jelly (swims in pulses, splits into jellets), Saucer Rider (hovers, fires spreads), Phantom (fades out so shots pass through), Top Spinner (shots glance off while it spins), Watcher (aims a red line, then a fast bolt), Brain Jar (heals nearby aliens) and Drone Carrier (launches drones). Missions, Hardcore and the Levels bring them in as they go on.
 - Seven bosses: Alien Vanguard, Deep-Space Warship, Alien Mothership, Dreadnought, Hive Queen, Mecha-Stone Golem and Undead Executioner. Bosses scale to your ship (a stronger ship faces a tougher boss with more abilities) and bring escorts.
 - Aliens get faster and shoot more as a mission goes on, and every mission ends with a final wave.
 

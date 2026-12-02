@@ -2604,7 +2604,7 @@ final class Screens {
         g.setFont(UI.bold(28f));
         UI.title(g, "How to play", W / 2, 54, 1.5f, Color.WHITE, new Color(200, 220, 255), 0);
 
-        String[] tabs = {"Controls", "Enemies", "Ship and shop"};
+        String[] tabs = {"Controls", "Enemies", "More aliens", "Ship and shop"};
 
         for (int i = 0; i < tabs.length; i++) {
 
@@ -2627,7 +2627,8 @@ final class Screens {
 
         switch (game.helpPage) {
             case 1:  drawHelpEnemies(g); break;
-            case 2:  drawHelpShip(g); break;
+            case 2:  drawHelpInvaders(g); break;
+            case 3:  drawHelpShip(g); break;
             default: drawHelpControls(g); break;
         }
 
@@ -2677,6 +2678,86 @@ final class Screens {
         paragraph(g, "Destroy aliens to earn credits and dodge everything they throw at you. Spend your "
                    + "credits in the hangar to make your ship stronger. Your wallet and upgrades are saved, "
                    + "so every game helps the next one.", 70, 474, 660, 21);
+    }
+
+    /** The newer invaders: what each one does, and how to beat them. */
+    private void drawHelpInvaders(Graphics2D g) {
+
+        Enemy.Type[] types = Enemy.INVADERS;
+        String[] names = {"Jet trooper", "Space jelly", "Saucer rider", "Phantom", "Top spinner", "Watcher",
+                          "Brain jar", "Carrier"};
+        String[] notes = {
+            "Hops on a jetpack. Fires bursts of three.",
+            "Swims in pulses. Splits into two jellets.",
+            "Hovers and fires a spread of three.",
+            "Fades out (shots pass through), then fires.",
+            "Shots glance off while it spins.",
+            "Aims a red line, then fires a fast bolt.",
+            "Heals the aliens around it.",
+            "Parks and launches drones. Very tough."
+        };
+
+        for (int i = 0; i <= types.length; i++) {
+
+            int x = 64 + (i % 3) * 232;
+            int y = 128 + (i / 3) * 72;
+
+            // The ninth spot: the small ones they make
+            boolean minis = (i == types.length);
+            Graphics2D ag = (Graphics2D) g.create();
+            if (minis) {
+                drawSample(ag, Enemy.Type.JELLET, x + 20, y + 40);
+                drawSample(ag, Enemy.Type.DRONE, x + 46, y + 40);
+            } else {
+                drawSample(ag, types[i], x + 32, y + 40);
+            }
+            ag.dispose();
+
+            String name = minis ? "Jellets, drones" : names[i];
+            int rank = minis ? 1 : Enemy.rankOf(types[i]);
+            g.setFont(UI.bold(15f));
+            g.setColor(Color.WHITE);
+            g.drawString(name, x + 66, y + 36);
+            int nameWidth = UI.width(g, name);
+
+            g.setFont(UI.bold(9f));
+            g.setColor(rank == 1 ? UI.GREEN : (rank == 2 ? UI.ORANGE : UI.VIOLET));
+            g.drawString(rank == 1 ? "DRONE" : (rank == 2 ? "FIGHTER" : "ELITE"), x + 66 + nameWidth + 8, y + 36);
+
+            g.setFont(UI.plain(12f));
+            g.setColor(UI.alpha(UI.TEXT, 210));
+            paragraph(g, minis ? "Small and fast. One hit each." : notes[i], x + 66, y + 54, 150, 16);
+        }
+
+        g.setColor(UI.alpha(Color.WHITE, 26));
+        g.fillRect(64, 352, 672, 1);
+
+        helpHeading(g, "How to beat them", 70, 382);
+        String[] tips = {
+            "Take out a Brain jar first, or the aliens round it keep healing.",
+            "A Watcher's red line shows where its bolt will go: get off it.",
+            "Hit a Top spinner when it slows down and wobbles.",
+            "Shots pass through a faded Phantom: wait for it to come back.",
+            "Shoot a Space jelly from far away, then pick off its jellets.",
+            "A Carrier only launches six drones, then flies away."
+        };
+        g.setFont(UI.plain(12f));
+        for (int i = 0; i < tips.length; i++) {
+            int tx = 70 + (i % 2) * 336;
+            int ty = 406 + (i / 2) * 34;
+            g.setColor(UI.GOLD);
+            g.fillRect(tx, ty - 7, 4, 4);
+            g.setColor(UI.alpha(UI.TEXT, 220));
+            paragraph(g, tips[i], tx + 12, ty, 310, 16);
+        }
+    }
+
+    /** One of the sample aliens, centred on (cx, cy). */
+    private void drawSample(Graphics2D g, Enemy.Type type, int cx, int cy) {
+        int[] size = Enemy.sizeOf(type);
+        Enemy sample = sampleAliens[type.ordinal()];
+        sample.placeAt(cx - size[0] / 2.0, cy - size[1] / 2.0);
+        sample.draw(g);
     }
 
     private void drawHelpEnemies(Graphics2D g) {

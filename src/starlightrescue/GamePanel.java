@@ -228,9 +228,10 @@ public class GamePanel extends JPanel {
         }
     }
 
-    // How to play: three tabs and a back button
+    // How to play: four tabs and a back button
     static final Rectangle[] HELP_TABS = {
-        new Rectangle(160, 76, 150, 34), new Rectangle(325, 76, 150, 34), new Rectangle(490, 76, 150, 34)
+        new Rectangle(160, 76, 111, 34), new Rectangle(283, 76, 111, 34),
+        new Rectangle(406, 76, 111, 34), new Rectangle(529, 76, 111, 34)
     };
     static final Rectangle HELP_BACK_BUTTON = new Rectangle(320, 546, 160, 40);
 
@@ -340,6 +341,7 @@ public class GamePanel extends JPanel {
 
     final ArrayList<Bullet> bullets = new ArrayList<>();
     final ArrayList<Enemy> enemies = new ArrayList<>();
+    final ArrayList<Enemy> pendingAliens = new ArrayList<>();   // made this tick (jellets, drones): they join in next tick
     final ArrayList<BossBullet> enemyBullets = new ArrayList<>();
     final ArrayList<PowerUp> powerUps = new ArrayList<>();
     final ArrayList<Explosion> explosions = new ArrayList<>();
@@ -772,6 +774,7 @@ public class GamePanel extends JPanel {
 
         bullets.clear();
         enemies.clear();
+        pendingAliens.clear();
         enemyBullets.clear();
         powerUps.clear();
         explosions.clear();
@@ -1258,6 +1261,7 @@ public class GamePanel extends JPanel {
         player = new Player();
         bullets.clear();
         enemies.clear();
+        pendingAliens.clear();
         enemyBullets.clear();
         powerUps.clear();
         hazards.clear();
@@ -1707,6 +1711,7 @@ public class GamePanel extends JPanel {
 
         bullets.clear();
         enemies.clear();
+        pendingAliens.clear();
         enemyBullets.clear();
         powerUps.clear();
         hazards.clear();
@@ -2065,7 +2070,7 @@ public class GamePanel extends JPanel {
                 if (currentState == GameState.PLAYING) {
                     player.setMovingRight(true);
                 } else if (currentState == GameState.INSTRUCTIONS) {
-                    helpPage = Math.min(2, helpPage + 1);
+                    helpPage = Math.min(HELP_TABS.length - 1, helpPage + 1);
                 } else if (currentState == GameState.PROGRESS) {
                     showProgressShip(progressShip + 1);
                 } else if (currentState == GameState.MENU) {
@@ -2177,7 +2182,7 @@ public class GamePanel extends JPanel {
                     buyUpgrade(slot);
                 } else if (currentState == GameState.PLAYING) {
                     quickBuy(slot);
-                } else if (currentState == GameState.INSTRUCTIONS && slot < 3) {
+                } else if (currentState == GameState.INSTRUCTIONS && slot < HELP_TABS.length) {
                     helpPage = slot;
                 }
             });
@@ -2689,7 +2694,7 @@ public class GamePanel extends JPanel {
                 return new Rectangle[]{SPAWN_SEGMENTS[0], SPAWN_SEGMENTS[1], SPAWN_SEGMENTS[2],
                                        SOUND_BUTTON, MUSIC_BUTTON, RESET_BUTTON, BACK_BUTTON};
             case INSTRUCTIONS:
-                return new Rectangle[]{HELP_TABS[0], HELP_TABS[1], HELP_TABS[2], HELP_BACK_BUTTON};
+                return new Rectangle[]{HELP_TABS[0], HELP_TABS[1], HELP_TABS[2], HELP_TABS[3], HELP_BACK_BUTTON};
             case UPGRADE: {
                 ArrayList<Rectangle> list = new ArrayList<>();
                 for (int i = 0; i < Upgrades.TRACKS; i++) {
@@ -3028,11 +3033,26 @@ public class GamePanel extends JPanel {
             spawnCooldown = spawnInterval();
         }
 
+        // ----- Aliens made last tick (a jelly's jellets, a carrier's drones) join in -----
+        if (!pendingAliens.isEmpty()) {
+            enemies.addAll(pendingAliens);
+            pendingAliens.clear();
+        }
+
         // ----- Enemies move, smart ones dodge, armed ones shoot -----
         for (int i = enemies.size() - 1; i >= 0; i--) {
 
             Enemy enemy = enemies.get(i);
             enemy.update(player.getCenterY());
+
+            // A carrier launches drones; a medic's healing pulse mends the aliens around it
+            for (Enemy drone : enemy.takeSpawns()) {
+                strengthen(drone);
+                pendingAliens.add(drone);
+            }
+            if (enemy.takeHealPulse()) {
+                healAround(enemy);
+            }
 
             if (enemy.isEvasive()) {
                 enemy.evade(bullets);
@@ -4167,15 +4187,105 @@ public class GamePanel extends JPanel {
         }
     }
 
+    // ---------- The newer invaders ----------
+
+    /** In Hardcore, when each newer invader joins in (see progress), in the order of Enemy.INVADERS. */
+    static final double[] HARDCORE_INVADERS_AT = {0.05, 0.12, 0.2, 0.3, 0.4, 0.5, 0.62, 0.75};
+
+    /** The newer invaders that can turn up right now (each mission brings them in as it goes on). */
+    java.util.List<Enemy.Type> invadersNow() {
+
+        java.util.List<Enemy.Type> list = new ArrayList<>();
+
+        if (selectedMode == GameMode.HARDCORE) {
+            double p = progress();
+            for (int i = 0; i < Enemy.INVADERS.length; i++) {
+                if (p >= HARDCORE_INVADERS_AT[i]) {
+                    list.add(Enemy.INVADERS[i]);
+                }
+            }
+        } else if (mission != null) {
+            // In an endless Level, every round brings them in half a round sooner
+            double p = endlessLevel() ? roundProgress() + 0.5 * levelRound : progress();
+            for (Enemy.Type type : Enemy.INVADERS) {
+                Double at = mission.invaders.get(type);
+                if (at != null && p >= at) {
+                    list.add(type);
+                }
+            }
+        }
+
+        return list;
+    }
+
+    /** One of these invaders, picked at random: the elites (medic, carrier) turn up less often. */
+    Enemy.Type pickInvader(java.util.List<Enemy.Type> invaders) {
+
+        int total = 0;
+        for (Enemy.Type type : invaders) {
+            total += invaderWeight(type);
+        }
+        int roll = random.nextInt(Math.max(1, total));
+        for (Enemy.Type type : invaders) {
+            roll -= invaderWeight(type);
+            if (roll < 0) {
+                return type;
+            }
+        }
+        return invaders.get(0);
+    }
+
+    static int invaderWeight(Enemy.Type type) {
+        switch (type) {
+            case TROOPER:
+            case JELLY:
+                return 3;
+            case MEDIC:
+            case CARRIER:
+                return 1;
+            default:
+                return 2;
+        }
+    }
+
+    /** A medic's healing pulse: every other alien near it gets back a quarter of its health. */
+    void healAround(Enemy medic) {
+
+        for (Enemy other : enemies) {
+            if (other != medic && distance(other.getCenterX(), other.getCenterY(), medic.getCenterX(), medic.getCenterY())
+                                  <= Enemy.HEAL_RADIUS) {
+                other.heal(Math.max(4, other.getMaxHealth() / 4));
+            }
+        }
+    }
+
+    /** A jelly splits into two jellets: they fly apart, then home in on you. */
+    void splitJelly(Enemy jelly) {
+
+        for (int side = -1; side <= 1; side += 2) {
+            Enemy jellet = makeAlien(Enemy.Type.JELLET);
+            jellet.placeAt(jelly.getCenterX() - 12, jelly.getCenterY() - 9 + side * 8);
+            jellet.kick(side * 2.6);
+            pendingAliens.add(jellet);
+        }
+    }
+
     Enemy createEnemy() {
 
         double p = progress();
         int roll = random.nextInt(100);
         Enemy.Type type = Enemy.Type.SCOUT;
 
+        // The newer invaders take a share of the spawns once the mission has brought them in:
+        // the more kinds there are, the bigger the share (up to 40%)
+        java.util.List<Enemy.Type> invaders = invadersNow();
+        boolean invader = !invaders.isEmpty() && random.nextDouble() < Math.min(0.4, 0.12 + 0.04 * invaders.size());
+
         // Exploding aliens take a slice of the scout rolls (80 - 91, about 12%) once the mission reaches them
         // The newest (nastiest) types are checked first
-        if (p >= exploderAt && roll >= 80 && roll < 92) {
+        if (invader) {
+            type = pickInvader(invaders);
+        } else if (p >= exploderAt && roll >= 80 && roll < 92) {
             type = Enemy.Type.EXPLODER;
         } else if (p >= dasherAt && roll < 10) {
             type = Enemy.Type.DASHER;
@@ -4208,7 +4318,9 @@ public class GamePanel extends JPanel {
 
         score += enemy.getScore();
         earn(enemy.getScore(), enemy.getCenterX(), enemy.getCenterY());
-        enemiesDefeated++;
+        if (!enemy.isMini()) {
+            enemiesDefeated++;          // the small ones a jelly or a carrier makes don't count towards the target
+        }
         aliensDestroyed++;
         gainXp(enemy.getRank() * 5);
         questEvent(Quest.Goal.ALIENS, 1);
@@ -4221,8 +4333,13 @@ public class GamePanel extends JPanel {
             unlock(Achievement.ACE_PILOT);
         }
 
-        if (selectedMode == GameMode.HARDCORE && boss == null && bossDeathTimer == 0) {
+        if (selectedMode == GameMode.HARDCORE && boss == null && bossDeathTimer == 0 && !enemy.isMini()) {
             enemiesSinceBoss++;
+        }
+
+        // A jelly splits into two jellets
+        if (enemy.getType() == Enemy.Type.JELLY) {
+            splitJelly(enemy);
         }
 
         // Sometimes an alien drops a power-up (never more than one every 5 seconds)
@@ -5099,6 +5216,7 @@ public class GamePanel extends JPanel {
             explosions.add(new Explosion(enemy.getCenterX(), enemy.getCenterY(), 1.0));
         }
         enemies.clear();
+        pendingAliens.clear();
 
         // ...and it brings its own allies: more of them, and tougher ones, against a stronger ship
         int escorts = bossEscorts(bossPower);
@@ -5149,6 +5267,7 @@ public class GamePanel extends JPanel {
             explosions.add(new Explosion(enemy.getCenterX(), enemy.getCenterY(), 1.0));
         }
         enemies.clear();
+        pendingAliens.clear();
 
         for (Guardian guard : guardians) {
             explosions.add(new Explosion(guard.getCenterX(), guard.getCenterY(), 1.2));
