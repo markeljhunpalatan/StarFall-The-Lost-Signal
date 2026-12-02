@@ -2905,7 +2905,7 @@ public class GamePanel extends JPanel {
         updateShipParts();
 
         player.setBlinking(damageCooldown > 0);
-        player.setShielded(shieldTimer > 0 || overdriveTimer > 0);
+        player.setShield(shieldTimer, overdriveTimer > 0);
 
         if (selectedMode == GameMode.HARDCORE) {
 
@@ -4819,9 +4819,10 @@ public class GamePanel extends JPanel {
 
     void hitPlayer() {
 
-        // A shield soaks up one hit
+        // A shield soaks up one hit, and shatters
         if (shieldTimer > 0) {
             shieldTimer = 0;
+            player.breakShield();
             damageCooldown = 45;
             shakeTimer = 8;
             sound.play(SoundManager.Sfx.SHIELD_BREAK);

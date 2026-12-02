@@ -70,7 +70,10 @@ public class Player {
     private boolean movingRight;
 
     private boolean blinking;   // flickers while the ship is briefly invulnerable
-    private boolean shielded;   // draws the shield bubble
+    private boolean shielded;   // draws the shield (see ShieldArt)
+    private int shieldLeft = 0;          // how long a timed shield has left (it flickers near the end)
+    private boolean goldShield = false;  // overdrive's shield is gold
+    private int breakAge = -1;           // counts up while a broken shield's pieces fly (-1 = not breaking)
     private int tick = 0;       // animation counter
 
     private int boostTimer = 0;
@@ -211,6 +214,9 @@ public class Player {
     public void update() {
 
         tick++;
+        if (breakAge >= 0 && ++breakAge >= ShieldArt.BREAK_TICKS) {
+            breakAge = -1;
+        }
         previousY = y;
 
         // Ease toward the keys held: a quick tap nudges the ship, holding the key
@@ -405,15 +411,14 @@ public class Player {
         drawNanoSparkles(g2);
         drawDamage(g2);
 
-        // Shield bubble
+        // The shield: a pixel force field round the ship, and its pieces flying when it breaks
+        int shipW = (int) Math.round(Math.max(width, hull.drawWidth));
+        int shipH = (int) Math.round(Math.max(height, hull.height * hull.scale));
         if (shielded) {
-
-            g2.setColor(new Color(80, 220, 255, 55));
-            g2.fillOval(x - 12, y - 12, width + 24, height + 24);
-
-            g2.setStroke(new BasicStroke(2f));
-            g2.setColor(new Color(150, 240, 255, 130 + (int) (Math.sin(tick * 0.2) * 60)));
-            g2.drawOval(x - 12, y - 12, width + 24, height + 24);
+            ShieldArt.draw(g2, x + width / 2, y + height / 2, shipW, shipH, tick, shieldLeft, goldShield);
+        }
+        if (breakAge >= 0) {
+            ShieldArt.drawBreak(g2, x + width / 2, y + height / 2, shipW, shipH, breakAge, false);
         }
 
         g2.dispose();
@@ -657,6 +662,21 @@ public class Player {
 
         this.blinking = blinking;
 
+    }
+
+    /**
+     * The shield's state each tick: how long a timed shield has left (0 = none), and
+     * whether overdrive is on (its shield is gold and never flickers).
+     */
+    public void setShield(int ticksLeft, boolean overdrive) {
+        shieldLeft = Math.max(0, ticksLeft);
+        goldShield = overdrive;
+        shielded = ticksLeft > 0 || overdrive;
+    }
+
+    /** The shield has stopped a hit: it shatters. */
+    public void breakShield() {
+        breakAge = 0;
     }
 
     public void setShielded(boolean shielded) {
