@@ -5451,32 +5451,34 @@ public class GamePanel extends JPanel {
     // 5. DRAWING  (everything you can see is drawn by Screens.java)
     // ===============================================================
 
+    private transient BufferedImage frameImage;   // the picture each frame is drawn on (see paintComponent)
+
     @Override
     protected void paintComponent(Graphics g) {
 
         super.paintComponent(g);
 
-        Graphics2D g2 = (Graphics2D) g.create();
-
-        g2.setRenderingHint(
-            RenderingHints.KEY_ANTIALIASING,
-            RenderingHints.VALUE_ANTIALIAS_ON
-        );
-
-        g2.setRenderingHint(
-            RenderingHints.KEY_TEXT_ANTIALIASING,
-            RenderingHints.VALUE_TEXT_ANTIALIAS_ON
-        );
-
-        // The 800 x 600 picture is scaled to fit the window, centred, with black bars
+        // The game is drawn on a picture the size it fills in the window, then copied to the
+        // window in one go. Drawing every alien, glow and explosion straight onto the window
+        // is slow (on a Mac it dropped to about 15 frames a second with 100 aliens); this way
+        // it stays at 60. The 800 x 600 game is scaled to fit, centred, with black bars.
         double scale = pictureScale();
-        g2.translate(pictureX(), pictureY());
-        g2.scale(scale, scale);
-        g2.setClip(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        int width = Math.max(1, (int) Math.round(SCREEN_WIDTH * scale));
+        int height = Math.max(1, (int) Math.round(SCREEN_HEIGHT * scale));
 
-        screens.paint(g2);
+        if (frameImage == null || frameImage.getWidth() != width || frameImage.getHeight() != height) {
+            frameImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        }
 
-        g2.dispose();
+        Graphics2D fg = frameImage.createGraphics();
+        fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        fg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        fg.scale(scale, scale);
+        fg.setClip(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        screens.paint(fg);
+        fg.dispose();
+
+        g.drawImage(frameImage, pictureX(), pictureY(), null);
 
         // (The Toolkit.sync() call that used to be here made every frame wait for the
         // window system. Swing already repaints on its own, so it is not needed.)

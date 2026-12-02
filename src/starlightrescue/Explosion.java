@@ -4,16 +4,41 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.util.Random;
 
-/** A burst of particles. Create one wherever something blows up. */
+/**
+ * A burst of particles. Create one wherever something blows up.
+ *
+ * The debris is small square chunks, and every colour it can fade through is made
+ * once, up front, so even a screen full of explosions (a boss arriving wipes out
+ * every alien at once) draws quickly and makes no garbage.
+ */
 public class Explosion {
 
     private static final Random RANDOM = new Random();
+
+    /** The debris colours: pale yellow, orange and red. */
+    private static final int[][] DEBRIS = {{255, 240, 150}, {255, 160, 40}, {240, 70, 30}};
+
+    /** How many steps a particle fades out in. */
+    private static final int FADE_STEPS = 16;
+
+    /** Each debris colour at every step of fading out: FADES[colour][step], step 0 = gone. */
+    private static final Color[][] FADES = new Color[DEBRIS.length][FADE_STEPS + 1];
+
+    static {
+        for (int c = 0; c < DEBRIS.length; c++) {
+            for (int step = 0; step <= FADE_STEPS; step++) {
+                FADES[c][step] = new Color(DEBRIS[c][0], DEBRIS[c][1], DEBRIS[c][2], 255 * step / FADE_STEPS);
+            }
+        }
+    }
+
+    private static final java.awt.BasicStroke RING = new java.awt.BasicStroke(2.5f);
 
     private static class Particle {
         double x, y, vx, vy;
         int life, maxLife;
         float size;
-        Color color;
+        int color;                // which of DEBRIS
     }
 
     private final Particle[] particles;
@@ -50,14 +75,7 @@ public class Explosion {
             p.life = p.maxLife;
             p.size = (float) ((2 + RANDOM.nextDouble() * 4) * Math.sqrt(scale));
 
-            int pick = RANDOM.nextInt(3);
-            if (pick == 0) {
-                p.color = new Color(255, 240, 150);
-            } else if (pick == 1) {
-                p.color = new Color(255, 160, 40);
-            } else {
-                p.color = new Color(240, 70, 30);
-            }
+            p.color = RANDOM.nextInt(DEBRIS.length);
 
             longest = Math.max(longest, p.maxLife);
             particles[i] = p;
@@ -90,7 +108,7 @@ public class Explosion {
         // Shockwave ring
         if (age < 16) {
             double r = flashRadius * (0.6 + age / 5.0);
-            g2.setStroke(new java.awt.BasicStroke(2.5f));
+            g2.setStroke(RING);
             g2.setColor(new Color(255, 200, 120, clamp(200 - age * 13)));
             g2.drawOval((int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2));
         }
@@ -103,13 +121,13 @@ public class Explosion {
             g2.fillOval((int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2));
         }
 
+        // The debris: square chunks that shrink and fade as they fly
         for (Particle p : particles) {
             if (p.life > 0) {
-                int alpha = clamp((int) (255.0 * p.life / p.maxLife));
+                int step = Math.max(1, FADE_STEPS * p.life / p.maxLife);
                 int size = Math.max(1, Math.round(p.size * p.life / p.maxLife));
-                g2.setColor(new Color(p.color.getRed(), p.color.getGreen(),
-                                      p.color.getBlue(), alpha));
-                g2.fillOval((int) p.x - size / 2, (int) p.y - size / 2, size, size);
+                g2.setColor(FADES[p.color][step]);
+                g2.fillRect((int) p.x - size / 2, (int) p.y - size / 2, size, size);
             }
         }
     }
