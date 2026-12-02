@@ -137,4 +137,130 @@ final class Sprites {
         CACHE.put(key, result);
         return result;
     }
+
+    /**
+     * The hue (0 - 1 round the colour wheel) that most of a picture's vivid pixels share,
+     * counting the more vivid ones more. -1 if the picture has no vivid colour at all.
+     */
+    static float mainHue(BufferedImage picture) {
+
+        if (picture == null) {
+            return -1f;
+        }
+
+        double[] bins = new double[36];
+        double total = 0;
+        for (int y = 0; y < picture.getHeight(); y++) {
+            for (int x = 0; x < picture.getWidth(); x++) {
+                int argb = picture.getRGB(x, y);
+                if ((argb >>> 24) < 128) {
+                    continue;
+                }
+                float[] hsb = Color.RGBtoHSB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, null);
+                if (hsb[1] < 0.25f || hsb[2] < 0.25f) {
+                    continue;
+                }
+                bins[(int) (hsb[0] * 36) % 36] += hsb[1] * hsb[2];
+                total += hsb[1] * hsb[2];
+            }
+        }
+
+        if (total == 0) {
+            return -1f;
+        }
+        int best = 0;
+        for (int i = 1; i < bins.length; i++) {
+            if (bins[i] > bins[best]) {
+                best = i;
+            }
+        }
+        return (best + 0.5f) / bins.length;
+    }
+
+    /** How bright a colour looks to the eye (0 - 255): green looks brightest, blue darkest. */
+    static double luminance(int r, int g, int b) {
+        return 0.299 * r + 0.587 * g + 0.114 * b;
+    }
+
+    /**
+     * A colour lifted towards white until it looks at least as bright as "wanted". Turning
+     * a colour to blue or violet makes it look darker, so shots in those colours would get
+     * lost against space; this keeps them bright enough to see.
+     */
+    static int keepBrightness(int rgb, double wanted) {
+
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        double now = luminance(r, g, b);
+        if (now >= wanted || now >= 254) {
+            return rgb & 0xFFFFFF;
+        }
+        double t = (wanted - now) / (255 - now);
+        r = (int) Math.round(r + (255 - r) * t);
+        g = (int) Math.round(g + (255 - g) * t);
+        b = (int) Math.round(b + (255 - b) * t);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    /** A bright colour of a hue (0 - 1) and saturation that stands out against space, whatever the hue. */
+    static Color vivid(float hue, float saturation) {
+        int rgb = Color.HSBtoRGB(hue, saturation, 1f);
+        return new Color(keepBrightness(rgb, MIN_SHOT_LIGHT));
+    }
+
+    /**
+     * How bright (see luminance) a recoloured shot is kept at least: enough for blue and
+     * violet to stand out against space, not so much that red turns pink.
+     */
+    static final double MIN_SHOT_LIGHT = 125;
+
+    /** Recoloured pictures, by picture and by hue (in whole degrees). */
+    private static final Map<BufferedImage, Map<Integer, BufferedImage>> RECOLOURED = new java.util.IdentityHashMap<>();
+
+    /**
+     * The same picture with its colours turned round the colour wheel so that its main
+     * colour becomes "hue" (0 - 1). Greys, whites and blacks stay as they are, so a shot
+     * keeps its white-hot core and its shape, only in a new colour. Made once, then kept.
+     */
+    static synchronized BufferedImage recoloured(BufferedImage source, float hue) {
+
+        if (source == null || hue < 0) {
+            return source;
+        }
+
+        int degrees = Math.round(hue * 360) % 360;
+        Map<Integer, BufferedImage> byHue = RECOLOURED.computeIfAbsent(source, k -> new HashMap<>());
+        BufferedImage result = byHue.get(degrees);
+        if (result != null) {
+            return result;
+        }
+
+        float from = mainHue(source);
+        float shift = (from < 0) ? 0f : degrees / 360f - from;
+        result = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+
+        for (int y = 0; y < source.getHeight(); y++) {
+            for (int x = 0; x < source.getWidth(); x++) {
+                int argb = source.getRGB(x, y);
+                int alpha = argb >>> 24;
+                if (alpha == 0) {
+                    continue;
+                }
+                int r = (argb >> 16) & 0xFF;
+                int gr = (argb >> 8) & 0xFF;
+                int b = argb & 0xFF;
+                float[] hsb = Color.RGBtoHSB(r, gr, b, null);
+                int rgb = argb & 0xFFFFFF;
+                if (hsb[1] > 0.2f) {
+                    hsb[0] = ((hsb[0] + shift) % 1f + 1f) % 1f;
+                    rgb = keepBrightness(Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]), Math.min(MIN_SHOT_LIGHT, luminance(r, gr, b)));
+                }
+                result.setRGB(x, y, (alpha << 24) | (rgb & 0xFFFFFF));
+            }
+        }
+
+        byHue.put(degrees, result);
+        return result;
+    }
 }

@@ -50,6 +50,8 @@ public enum Weapon {
 
     private BufferedImage[] flightFrames;
     private BufferedImage[] impactFrames;
+    private final java.util.Map<Integer, BufferedImage[]> flightByHue = new java.util.HashMap<>();
+    private final java.util.Map<Integer, BufferedImage[]> impactByHue = new java.util.HashMap<>();
 
     Weapon(String title, String flightPrefix, int flightFirst, int flightLast,
            String impactPrefix, int impactFirst, int impactLast, Color glow,
@@ -106,5 +108,32 @@ public enum Weapon {
         }
 
         return impactFrames;
+    }
+
+    /** The shot's pictures in the colour of the ship that fires it (hue 0 - 1; below 0 = its own colours). */
+    BufferedImage[] flight(float hue) {
+        return (hue < 0) ? flight() : inHue(flight(), hue, flightByHue);
+    }
+
+    /** The impact burst's pictures in a ship's colour (hue 0 - 1; below 0 = its own colours). */
+    BufferedImage[] impact(float hue) {
+        return (hue < 0) ? impact() : inHue(impact(), hue, impactByHue);
+    }
+
+    private static synchronized BufferedImage[] inHue(BufferedImage[] frames, float hue,
+                                                      java.util.Map<Integer, BufferedImage[]> cache) {
+
+        int degrees = Math.round(hue * 360) % 360;
+        BufferedImage[] tinted = cache.get(degrees);
+
+        if (tinted == null) {
+            tinted = new BufferedImage[frames.length];
+            for (int i = 0; i < frames.length; i++) {
+                tinted[i] = Sprites.recoloured(frames[i], hue);
+            }
+            cache.put(degrees, tinted);
+        }
+
+        return tinted;
     }
 }

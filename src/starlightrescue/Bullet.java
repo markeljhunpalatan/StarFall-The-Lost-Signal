@@ -18,6 +18,9 @@ import java.awt.image.BufferedImage;
  * A bullet knows its WEAPON, which decides how it looks and how it flies (see
  * Weapon). Every bullet carries its own DAMAGE, and homing bullets can be steered
  * toward a target each tick with steer().
+ *
+ * The player's shots take the colour of the ship that fires them (see setHue): each
+ * weapon keeps its own shape, but in the ship's colours, so the shots match the ship.
  */
 public class Bullet {
 
@@ -28,6 +31,7 @@ public class Bullet {
     private final int damage;
     private final double phase;   // where a weaving shot starts in its wave
     private int age = 0;          // ticks since it was fired
+    private float hue = -1f;      // the colour of the ship that fired it (0 - 1); below 0 = the weapon's own colours
 
     private Enemy target;                                              // a Nova star's own alien
     private final java.util.Set<Enemy> pierced = new java.util.HashSet<>();   // aliens an Omega orb has gone through
@@ -92,6 +96,15 @@ public class Bullet {
         return age;
     }
 
+    /** Gives the shot the colour of the ship that fired it (a hue, 0 - 1; below 0 = the weapon's own colours). */
+    public void setHue(float hue) {
+        this.hue = hue;
+    }
+
+    public float getHue() {
+        return hue;
+    }
+
     public int getDamage() {
         return damage;
     }
@@ -154,13 +167,13 @@ public class Bullet {
         // The max weapons' shots are drawn in code
         if (weapon == Weapon.OMEGA) {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            drawOmegaOrb(g2, x, y, age);
+            drawOmegaOrb(g2, x, y, age, hue);
             g2.dispose();
             return;
         }
         if (weapon == Weapon.NOVA || weapon == Weapon.NOVA_SHARD) {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            drawNovaStar(g2, x, y, dy, age, weapon == Weapon.NOVA ? 9 : 6);
+            drawNovaStar(g2, x, y, dy, age, weapon == Weapon.NOVA ? 9 : 6, hue);
             g2.dispose();
             return;
         }
@@ -168,12 +181,12 @@ public class Bullet {
         // The Arc cannon's shots are drawn as glowing energy bolts (see drawEnergyBolt)
         if (weapon == Weapon.ARC) {
             g2.translate(x, y);
-            drawEnergyBolt(g2);
+            drawEnergyBolt(g2, hue);
             g2.dispose();
             return;
         }
 
-        BufferedImage[] frames = weapon.flight();
+        BufferedImage[] frames = weapon.flight(hue);
         BufferedImage frame = null;
 
         if (frames.length > 0) {
@@ -190,8 +203,8 @@ public class Bullet {
             int h = (int) Math.round(frame.getHeight() * weapon.size);
             g2.drawImage(frame, (int) Math.round(x - w / 2.0), (int) Math.round(y - h / 2.0), w, h, null);
         } else {
-            // The art is missing: draw a glowing capsule in the weapon's colour instead
-            Color glow = weapon.glow;
+            // The art is missing: draw a glowing capsule in the shot's colour instead
+            Color glow = (hue < 0) ? weapon.glow : Sprites.vivid(hue, 0.6f);
             g2.setColor(new Color(glow.getRed(), glow.getGreen(), glow.getBlue(), 90));
             g2.fillRoundRect((int) x - 5, (int) y - 5, 22, 10, 10, 10);
             g2.setColor(glow);
@@ -210,26 +223,33 @@ public class Bullet {
         g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
     }
 
-    /** An Omega orb: a white-hot golden ball with a glow and a fading trail behind it. */
-    static void drawOmegaOrb(Graphics2D g, double cx, double cy, int age) {
+    /** A shot's colour at a saturation and brightness, or the given colour if it has no ship colour. */
+    private static Color shade(float hue, float saturation, Color otherwise) {
+        return (hue < 0) ? otherwise : Sprites.vivid(hue, saturation);
+    }
 
+    /** An Omega orb: a white-hot ball (golden, or in its ship's colour) with a glow and a fading trail behind it. */
+    static void drawOmegaOrb(Graphics2D g, double cx, double cy, int age, float hue) {
+
+        Color main = shade(hue, 0.72f, OMEGA_GOLD);
         double r = 12 + Math.sin(age * 0.5) * 0.8;
         for (int k = 5; k >= 1; k--) {
-            glow(g, cx - k * 10, cy, r * (1.15 - k * 0.13), OMEGA_GOLD, 115 - k * 18);
+            glow(g, cx - k * 10, cy, r * (1.15 - k * 0.13), main, 115 - k * 18);
         }
-        glow(g, cx, cy, r * 2.3, OMEGA_GOLD, 140);
+        glow(g, cx, cy, r * 2.3, main, 140);
         g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - r * 0.25, cy - r * 0.25), (float) r,
-            new float[]{0f, 0.5f, 1f}, new Color[]{Color.WHITE, new Color(255, 235, 150), new Color(255, 170, 40)}));
+            new float[]{0f, 0.5f, 1f}, new Color[]{Color.WHITE, shade(hue, 0.4f, new Color(255, 235, 150)),
+                                                 shade(hue, 0.85f, new Color(255, 170, 40))}));
         g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
     }
 
-    /** A Nova star: a spinning five-pointed star with a glow and a short streak behind it. */
-    static void drawNovaStar(Graphics2D g, double cx, double cy, double dy, int age, double r) {
+    /** A Nova star: a spinning five-pointed star (golden, or in its ship's colour) with a glow and a short streak behind it. */
+    static void drawNovaStar(Graphics2D g, double cx, double cy, double dy, int age, double r, float hue) {
 
-        Color gold = new Color(255, 215, 90);
+        Color gold = shade(hue, 0.65f, new Color(255, 215, 90));
         g.setStroke(new java.awt.BasicStroke((float) (r * 0.35), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-        g.setPaint(new GradientPaint((float) (cx - 26), (float) (cy - dy * 3), new Color(255, 215, 90, 0),
-                                     (float) cx, (float) cy, new Color(255, 215, 90, 170)));
+        g.setPaint(new GradientPaint((float) (cx - 26), (float) (cy - dy * 3), UI.alpha(gold, 0),
+                                     (float) cx, (float) cy, UI.alpha(gold, 170)));
         g.drawLine((int) (cx - 26), (int) (cy - dy * 3), (int) cx, (int) cy);
 
         glow(g, cx, cy, r * 2.4, gold, 150);
@@ -251,16 +271,34 @@ public class Bullet {
         g.fill(new Ellipse2D.Double(cx - r * 0.25, cy - r * 0.25, r * 0.5, r * 0.5));
     }
 
-    /**
-     * A glowing energy bolt, drawn with its centre at (0, 0): a soft cyan glow, a
-     * short fading tail behind, and a white-hot core.
-     */
-    private static void drawEnergyBolt(Graphics2D g2) {
+    /** The Arc bolt's glow and tail in each ship colour (by whole degrees), made once. */
+    private static final java.util.Map<Integer, java.awt.Paint[]> BOLT_PAINTS = new java.util.HashMap<>();
 
-        g2.setPaint(ENERGY_GLOW);
+    /**
+     * A glowing energy bolt, drawn with its centre at (0, 0): a soft glow (cyan, or its
+     * ship's colour), a short fading tail behind, and a white-hot core.
+     */
+    private static void drawEnergyBolt(Graphics2D g2, float hue) {
+
+        java.awt.Paint glowPaint = ENERGY_GLOW;
+        java.awt.Paint tailPaint = ENERGY_TAIL;
+        if (hue >= 0) {
+            java.awt.Paint[] paints = BOLT_PAINTS.computeIfAbsent(Math.round(hue * 360) % 360, d -> {
+                Color c = Sprites.vivid(d / 360f, 0.65f);
+                Color light = Sprites.vivid(d / 360f, 0.22f);
+                return new java.awt.Paint[]{
+                    new RadialGradientPaint(new Point2D.Double(0, 0), 16f, new float[]{0f, 1f},
+                                            new Color[]{UI.alpha(c, 120), UI.alpha(c, 0)}),
+                    new GradientPaint(-14, 0, UI.alpha(c, 0), 4, 0, light)};
+            });
+            glowPaint = paints[0];
+            tailPaint = paints[1];
+        }
+
+        g2.setPaint(glowPaint);
         g2.fill(new Ellipse2D.Double(-16, -16, 32, 32));
 
-        g2.setPaint(ENERGY_TAIL);
+        g2.setPaint(tailPaint);
         g2.fill(new RoundRectangle2D.Double(-14, -1.5, 18, 3, 3, 3));
 
         g2.setColor(Color.WHITE);

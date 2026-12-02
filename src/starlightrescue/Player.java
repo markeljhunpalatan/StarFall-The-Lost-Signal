@@ -29,7 +29,7 @@ import java.util.Map;
  * the ship bobs and tilts with its movement, and three small lights blink on the hull.
  * The upgrades show on it too:
  *   - ENGINES     : one, two or three exhaust nozzles
- *   - CANNONS     : the muzzle glows in the colour of your current weapon
+ *   - CANNONS     : the muzzle glows in the ship's own colour, like its shots
  *   - CANNONS MAX : a laser emitter under the nose
  *   - ENGINES MK II: a glowing thruster behind the flames
  *   - HULL MK II  : green nano-repair sparkles travelling around the hull
@@ -80,7 +80,6 @@ public class Player {
     private int boostDirection = 0;
 
     // Upgrade levels that decide how the ship looks
-    private int weaponLevel = 1;
     private int engines = 1;
     private int classIndex = 0;
     private int caliber = 0;
@@ -160,6 +159,7 @@ public class Player {
         final double scale;               // hull pixels -> screen pixels
         final double drawWidth;           // how wide it is drawn on screen
         final double drawHeight;
+        final float shotHue;              // the ship's main colour (0 - 1): its shots take it (see Bullet)
 
         private Hull(int model, BufferedImage picture, BufferedImage[] normal, BufferedImage[] turbo, double drawWidth) {
 
@@ -173,6 +173,8 @@ public class Player {
             this.scale = shown / width;
             this.drawWidth = shown;
             this.drawHeight = height * scale;
+            float main = Sprites.mainHue(picture);
+            this.shotHue = (main >= 0) ? main : 0.55f;
         }
 
         /** The look of a ship class, made the first time it is asked for. */
@@ -302,7 +304,6 @@ public class Player {
     /** Copies the ship's upgrade levels so the drawing matches them. */
     public void setLoadout(Upgrades upgrades) {
 
-        weaponLevel = upgrades.getWeaponLevel();
         engines = upgrades.getEngineLevel();
         classIndex = upgrades.getClassIndex();
         caliber = upgrades.getCaliberLevel();
@@ -477,8 +478,8 @@ public class Player {
     /** The muzzle glows in the colour of the current weapon, a little brighter for higher levels. */
     private void drawMuzzle(Graphics2D g2) {
 
-        // Fully upgraded cannons (the max weapons) glow gold; otherwise the weapon's own colour
-        Color colour = laserCannon ? new Color(255, 215, 110) : Weapon.forLevel(weaponLevel).glow;
+        // The muzzle glows in the ship's own colour, like its shots (a little whiter once the cannons are maxed)
+        Color colour = Sprites.vivid(hull.shotHue, laserCannon ? 0.35f : 0.6f);
         int glow = 110 + (int) (Math.sin(tick * 0.3) * 40);
         int size = 6 + caliber * 2;
 
@@ -662,6 +663,14 @@ public class Player {
 
         this.blinking = blinking;
 
+    }
+
+    /**
+     * The colour of this ship's shots: the main colour of its picture, as a hue
+     * (0 - 1 round the colour wheel). Each ship class has its own colours, so its shots do too.
+     */
+    public float getShotHue() {
+        return (hull == null) ? -1f : hull.shotHue;
     }
 
     /**

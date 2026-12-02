@@ -2783,11 +2783,18 @@ public class GamePanel extends JPanel {
         }
     }
 
-    /** A shot has hit something: its impact burst plays, and a fireball splashes the aliens near it. */
+    /** A shot from the player's ship, in the ship's own colour (see Player.getShotHue). */
+    Bullet shipShot(double x, double y, double dy, Weapon weapon, int damage, double phase) {
+        Bullet shot = new Bullet(x, y, dy, weapon, damage, phase);
+        shot.setHue(player.getShotHue());
+        return shot;
+    }
+
+    /** A shot has hit something: its impact burst plays (in the shot's colour), and a fireball splashes the aliens near it. */
     void impact(Bullet bullet) {
 
         Weapon weapon = bullet.getWeapon();
-        BufferedImage[] burst = weapon.impact();
+        BufferedImage[] burst = weapon.impact(bullet.getHue());
 
         if (burst.length > 0) {
             effects.add(new FrameEffect(burst, bullet.getX() + 6, bullet.getY(),
@@ -3298,7 +3305,7 @@ public class GamePanel extends JPanel {
         if (maxed && max == MaxWeapon.OMEGA_CANNON) {
 
             // One big orb that goes through the aliens in its line, then bursts (see the bullet checks)
-            bullets.add(new Bullet(bx, by, 0, Weapon.OMEGA, Weapon.OMEGA.damage + bonus, 0));
+            bullets.add(shipShot(bx, by, 0, Weapon.OMEGA, Weapon.OMEGA.damage + bonus, 0));
             gunSound = ShotSound.Gun.OMEGA;
 
         } else if (maxed && max == MaxWeapon.NOVA_SWARM) {
@@ -3310,25 +3317,25 @@ public class GamePanel extends JPanel {
         } else if (maxed && max == MaxWeapon.STARFALL_LANCE) {
 
             // A quick tap of the lance: a small plasma shot (holding fire charges the lance instead)
-            bullets.add(new Bullet(bx, by, 0, Weapon.PLASMA, Weapon.PLASMA.damage + bonus, 0));
+            bullets.add(shipShot(bx, by, 0, Weapon.PLASMA, Weapon.PLASMA.damage + bonus, 0));
             gunSound = ShotSound.Gun.PLASMA;
 
         } else if (weapon == Weapon.ARC) {
 
             // Two bolts that weave in opposite directions
-            bullets.add(new Bullet(bx, by - 7, 0, weapon, damage, 0));
-            bullets.add(new Bullet(bx, by + 7, 0, weapon, damage, Math.PI));
+            bullets.add(shipShot(bx, by - 7, 0, weapon, damage, 0));
+            bullets.add(shipShot(bx, by + 7, 0, weapon, damage, Math.PI));
 
         } else if (weapon.homing) {
 
             // Three comets fanning out; they steer toward aliens once in flight
-            bullets.add(new Bullet(bx, by - 8, -1.2, weapon, damage, 0));
-            bullets.add(new Bullet(bx, by, 0, weapon, damage, 0));
-            bullets.add(new Bullet(bx, by + 8, 1.2, weapon, damage, 0));
+            bullets.add(shipShot(bx, by - 8, -1.2, weapon, damage, 0));
+            bullets.add(shipShot(bx, by, 0, weapon, damage, 0));
+            bullets.add(shipShot(bx, by + 8, 1.2, weapon, damage, 0));
 
         } else {
 
-            bullets.add(new Bullet(bx, by, 0, weapon, damage, 0));
+            bullets.add(shipShot(bx, by, 0, weapon, damage, 0));
         }
 
         sound.playShot(shotFor(gunSound));
@@ -3380,7 +3387,7 @@ public class GamePanel extends JPanel {
         double[] spread = {-2.6, -1.3, 0, 1.3, 2.6};
 
         for (int i = 0; i < spread.length; i++) {
-            Bullet star = new Bullet(bx, by + spread[i] * 3, spread[i], Weapon.NOVA, damage, 0);
+            Bullet star = shipShot(bx, by + spread[i] * 3, spread[i], Weapon.NOVA, damage, 0);
             if (!targets.isEmpty()) {
                 star.setTarget(targets.get(i % targets.size()));
             }
@@ -3411,7 +3418,7 @@ public class GamePanel extends JPanel {
         List<Enemy> next = nearestAliens(star.getX(), star.getY(), 2, hit);
 
         for (int k = 0; k < 2; k++) {
-            Bullet shard = new Bullet(star.getX() + 8, star.getY(), (k == 0) ? -2.2 : 2.2, Weapon.NOVA_SHARD, damage, 0);
+            Bullet shard = shipShot(star.getX() + 8, star.getY(), (k == 0) ? -2.2 : 2.2, Weapon.NOVA_SHARD, damage, 0);
             if (!next.isEmpty()) {
                 shard.setTarget(next.get(k % next.size()));
             }
