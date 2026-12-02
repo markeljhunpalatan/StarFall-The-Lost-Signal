@@ -1032,7 +1032,7 @@ public class Enemy {
         // Afterimage when a smart alien dodges
         if (dodgeFlash > 0) {
             g2.setColor(new Color(0, 230, 255, dodgeFlash * 14));
-            g2.fillOval(x2(), iy2() + 5 - lastDodge * 9, w, h - 5);
+            UI.pixelOval(g2, x2(), iy2() + 5 - lastDodge * 9, w, h - 5, true);
         }
 
         // A watcher locked on: a flickering red line shows where its bolt will go
@@ -1050,7 +1050,7 @@ public class Enemy {
             int r = (int) (HEAL_RADIUS * grow);
             g2.setStroke(new java.awt.BasicStroke(2f));
             g2.setColor(new Color(90, 255, 150, (int) (170 * (pulse / 34.0))));
-            g2.drawOval(getCenterX() - r, getCenterY() - r, r * 2, r * 2);
+            UI.pixelOval(g2, getCenterX() - r, getCenterY() - r, r * 2, r * 2, false);
         }
 
         // A faded phantom is only a faint shimmer
@@ -1069,7 +1069,7 @@ public class Enemy {
         if (muzzleFlash > 0) {
             int size = 4 + muzzleFlash;
             g2.setColor(new Color(255, 170, 60, 60 + muzzleFlash * 20));
-            g2.fillOval(x2() - size / 2, iy2() + h / 2 - size / 2, size, size);
+            UI.pixelOval(g2, x2() - size / 2, iy2() + h / 2 - size / 2, size, size, true);
         }
 
         // A spinner knocking a shot away: white sparks off its front

@@ -186,14 +186,14 @@ final class Screens {
         if (hover) {
             for (int i = 6; i >= 1; i--) {
                 g.setColor(UI.alpha(accent, 10));
-                g.fillRoundRect(c.x - i * 2, c.y - i * 2, c.width + i * 4, c.height + i * 4, 22 + i * 4, 22 + i * 4);
+                UI.pixelFill(g, c.x - i * 2, c.y - i * 2, c.width + i * 4, c.height + i * 4, 22 + i * 4);
             }
         }
 
         UI.glass(g, c.x, c.y, c.width, c.height, 20, hover ? accent : UI.mix(accent, UI.DARK, 0.45));
 
         g.setPaint(new GradientPaint(c.x, c.y, accent, c.x + c.width, c.y, UI.alpha(accent, 0)));
-        g.fillRoundRect(c.x + 14, c.y, c.width - 28, 3, 3, 3);
+        UI.pixelFill(g, c.x + 14, c.y, c.width - 28, 3, 3);
 
         return c;
     }
@@ -203,11 +203,11 @@ final class Screens {
 
         g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy - radius / 3f), radius * 1.2f,
             new float[]{0f, 1f}, new Color[]{UI.alpha(accent, 110), UI.alpha(accent, 25)}));
-        g.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        UI.pixelOval(g, cx - radius, cy - radius, radius * 2, radius * 2, true);
 
         g.setStroke(new BasicStroke(1.5f));
         g.setColor(UI.alpha(accent, 200));
-        g.drawOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        UI.pixelOval(g, cx - radius, cy - radius, radius * 2, radius * 2, false);
 
         UI.icon(g, icon, cx, cy, (int) (radius * 1.05), Color.WHITE);
     }
@@ -356,29 +356,29 @@ final class Screens {
         for (int i = 0; i < ships; i++) {
             int dx = cx - (ships - 1) * 6 + i * 12;
             g.setColor(i == index ? UI.CYAN : new Color(255, 255, 255, 50));
-            g.fillOval(dx - 3, 194, 6, 6);
+            UI.pixelOval(g, dx - 3, 194, 6, 6, true);
         }
 
         // The hologram stand: a glowing disc, rings that rise, and a beam of light up to the ship
         int py = 334;
         g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, py), 110,
             new float[]{0f, 1f}, new Color[]{UI.alpha(UI.CYAN, 80), UI.alpha(UI.CYAN, 0)}));
-        g.fillOval(cx - 110, py - 26, 220, 52);
+        UI.pixelOval(g, cx - 110, py - 26, 220, 52, true);
 
         g.setPaint(new GradientPaint(cx, py, UI.alpha(UI.CYAN, 70), cx, py - 110, UI.alpha(UI.CYAN, 0)));
         g.fillPolygon(new int[]{cx - 78, cx + 78, cx + 46, cx - 46}, new int[]{py, py, py - 110, py - 110}, 4);
 
         g.setStroke(new BasicStroke(1.6f));
         g.setColor(UI.alpha(UI.CYAN, 200));
-        g.drawOval(cx - 82, py - 14, 164, 28);
+        UI.pixelOval(g, cx - 82, py - 14, 164, 28, false);
         g.setColor(UI.alpha(UI.CYAN, 90));
-        g.drawOval(cx - 64, py - 10, 128, 20);
+        UI.pixelOval(g, cx - 64, py - 10, 128, 20, false);
         for (int i = 0; i < 2; i++) {
             double phase = ((t + i * 45) % 90) / 90.0;
             int rw = (int) (164 - 40 * phase);
             int ry = py - (int) (70 * phase);
             g.setColor(UI.alpha(UI.CYAN, (int) (110 * (1 - phase))));
-            g.drawOval(cx - rw / 2, ry - 8, rw, 16);
+            UI.pixelOval(g, cx - rw / 2, ry - 8, rw, 16, false);
         }
         g.setStroke(new BasicStroke(1f));
 
@@ -406,7 +406,7 @@ final class Screens {
 
         // Level: a badge, then the bar
         g.setPaint(new GradientPaint(40, 418, UI.mix(UI.GOLD, Color.WHITE, 0.25), 40, 454, UI.mix(UI.GOLD, UI.DARK, 0.3)));
-        g.fillOval(40, 418, 36, 36);
+        UI.pixelOval(g, 40, 418, 36, 36, true);
         g.setFont(UI.bold(8f));
         g.setColor(UI.DARK);
         UI.center(g, "LV", 58, 432);
@@ -438,14 +438,14 @@ final class Screens {
             g.setFont(UI.bold(11f));
             UI.right(g, ship.questDone() ? "done" : ship.getQuestProgress() + "/" + quest.target, 288, 476);
             g.setColor(new Color(0, 0, 0, 110));
-            g.fillRoundRect(86, 482, 202, 4, 4, 4);
+            UI.pixelFill(g, 86, 482, 202, 4, 4);
             g.setColor(ship.questDone() ? UI.GREEN : UI.GOLD);
-            g.fillRoundRect(86, 482, (int) Math.round(202 * Math.min(1.0, ship.getQuestProgress() / (double) quest.target)), 4, 4, 4);
+            UI.pixelFill(g, 86, 482, (int) Math.round(202 * Math.min(1.0, ship.getQuestProgress() / (double) quest.target)), 4, 4);
         }
 
         // Credits
         g.setColor(UI.alpha(UI.GOLD, 26));
-        g.fillRoundRect(40, 496, 248, 22, 11, 11);
+        UI.pixelFill(g, 40, 496, 248, 22, 11);
         UI.icon(g, UI.Icon.COIN, 54, 507, 11, UI.GOLD);
         g.setFont(UI.bold(13f));
         g.setColor(UI.GOLD);
@@ -475,9 +475,9 @@ final class Screens {
 
         boolean on = hover(r);
         g.setColor(on ? UI.alpha(UI.CYAN, 90) : new Color(255, 255, 255, 16));
-        g.fillOval(r.x, r.y, r.width, r.height);
+        UI.pixelOval(g, r.x, r.y, r.width, r.height, true);
         g.setColor(UI.alpha(UI.CYAN, on ? 230 : 110));
-        g.drawOval(r.x, r.y, r.width, r.height);
+        UI.pixelOval(g, r.x, r.y, r.width, r.height, false);
 
         int cx = r.x + r.width / 2;
         int cy = r.y + r.height / 2;
@@ -501,10 +501,10 @@ final class Screens {
         int glow = (int) (40 + 30 * Math.sin(t * 0.06)) + (on ? 40 : 0);
         for (int i = 4; i >= 1; i--) {
             g.setColor(UI.alpha(UI.CYAN, glow / (i + 1)));
-            g.fillRoundRect(x - i * 3, y - i * 3, r.width + i * 6, r.height + i * 6, 26 + i * 6, 26 + i * 6);
+            UI.pixelFill(g, x - i * 3, y - i * 3, r.width + i * 6, r.height + i * 6, 26 + i * 6);
         }
 
-        java.awt.Shape panel = new java.awt.geom.RoundRectangle2D.Float(x, y, r.width, r.height, 26, 26);
+        java.awt.Shape panel = UI.pixelShape(x, y, r.width, r.height, 3);
         g.setPaint(new GradientPaint(x, y, new Color(40, 200, 235), x + r.width, y + r.height, new Color(40, 90, 210)));
         g.fill(panel);
 
@@ -528,7 +528,7 @@ final class Screens {
         int pcx = x + 50;
         int pcy = y + r.height / 2;
         g.setColor(new Color(255, 255, 255, 230));
-        g.fillOval(pcx - 26, pcy - 26, 52, 52);
+        UI.pixelOval(g, pcx - 26, pcy - 26, 52, 52, true);
         g.setColor(new Color(30, 110, 200));
         g.fillPolygon(new int[]{pcx - 7, pcx - 7, pcx + 13}, new int[]{pcy - 13, pcy + 13, pcy}, 3);
 
@@ -551,7 +551,7 @@ final class Screens {
         if (on) {
             for (int i = 3; i >= 1; i--) {
                 g.setColor(UI.alpha(accent, 16));
-                g.fillRoundRect(r.x - i * 2, y - i * 2, r.width + i * 4, r.height + i * 4, 22 + i * 4, 22 + i * 4);
+                UI.pixelFill(g, r.x - i * 2, y - i * 2, r.width + i * 4, r.height + i * 4, 22 + i * 4);
             }
         }
         UI.glass(g, r.x, y, r.width, r.height, 18, on ? accent : UI.mix(accent, UI.DARK, 0.4));
@@ -581,7 +581,7 @@ final class Screens {
         if (on) {
             for (int i = 3; i >= 1; i--) {
                 g.setColor(UI.alpha(accent, 16));
-                g.fillRoundRect(r.x - i * 2, y - i * 2, r.width + i * 4, r.height + i * 4, 22 + i * 4, 22 + i * 4);
+                UI.pixelFill(g, r.x - i * 2, y - i * 2, r.width + i * 4, r.height + i * 4, 22 + i * 4);
             }
         }
         UI.glass(g, r.x, y, r.width, r.height, 18, on ? accent : UI.mix(accent, UI.DARK, 0.4));
@@ -609,9 +609,9 @@ final class Screens {
         int h = 102;
 
         g.setColor(new Color(6, 10, 26, 150));
-        g.fillRoundRect(x, y, w, h, 18, 18);
+        UI.pixelFill(g, x, y, w, h, 18);
         g.setColor(new Color(255, 255, 255, 30));
-        g.drawRoundRect(x, y, w, h, 18, 18);
+        UI.pixelDraw(g, x, y, w, h, 18);
 
         g.setFont(UI.bold(9.5f));
         g.setColor(UI.MUTED);
@@ -662,7 +662,7 @@ final class Screens {
         for (int i = 0; i < tiers.length; i++) {
             int ty = y + 60 + i * 13;
             g.setColor(tierColor(tiers[i]));
-            g.fillOval(mx, ty - 4, 8, 8);
+            UI.pixelOval(g, mx, ty - 4, 8, 8, true);
             g.setFont(UI.bold(10.5f));
             g.setColor(UI.TEXT);
             g.drawString(game.achievements.unlockedCount(tiers[i]) + "/" + Achievements.count(tiers[i]), mx + 14, ty + 4);
@@ -815,7 +815,7 @@ final class Screens {
                 int rr = (int) (90 - 70 * ring);
                 v.setStroke(new BasicStroke(2f));
                 v.setColor(UI.alpha(UI.CYAN, (int) (200 * ring)));
-                v.drawOval((int) sx - rr, (int) sy - rr, rr * 2, rr * 2);
+                UI.pixelOval(v, (int) sx - rr, (int) sy - rr, rr * 2, rr * 2, false);
             }
             v.setStroke(new BasicStroke(1f));
         }
@@ -832,7 +832,7 @@ final class Screens {
         double glow = (t < jump) ? t / (double) jump : 1.0;
         v.setPaint(new RadialGradientPaint(new Point2D.Float((float) (sx - 24 * scale), (float) sy), (float) (26 * scale),
             new float[]{0f, 1f}, new Color[]{new Color(180, 230, 255, (int) (220 * glow)), new Color(80, 160, 255, 0)}));
-        v.fillOval((int) (sx - 50 * scale), (int) (sy - 26 * scale), (int) (52 * scale), (int) (52 * scale));
+        UI.pixelOval(v, (int) (sx - 50 * scale), (int) (sy - 26 * scale), (int) (52 * scale), (int) (52 * scale), true);
 
         if (sx < W + 140) {
             drawShipAt(v, sx, sy, scale * stretch, scale);
@@ -906,7 +906,7 @@ final class Screens {
                 int rh = (int) (28 + 24 * pulse);
                 g.setStroke(new BasicStroke(2.5f));
                 g.setColor(UI.alpha(UI.CYAN, (int) (230 * (1 - pulse))));
-                g.drawOval(164 - rw / 2, 334 - rh / 2, rw, rh);
+                UI.pixelOval(g, 164 - rw / 2, 334 - rh / 2, rw, rh, false);
                 g.setStroke(new BasicStroke(1f));
             }
         }
@@ -1021,9 +1021,9 @@ final class Screens {
                                          (float) (hx - dx * tail), (float) (hy - dy * tail), new Color(255, 210, 140, 0)));
             g.drawLine((int) hx, (int) hy, (int) (hx - dx * tail), (int) (hy - dy * tail));
             g.setColor(new Color(255, 250, 230, fade));
-            g.fillOval((int) hx - 2, (int) hy - 2, 5, 5);
+            UI.pixelOval(g, (int) hx - 2, (int) hy - 2, 5, 5, true);
             g.setColor(new Color(255, 230, 170, fade / 4));
-            g.fillOval((int) hx - 6, (int) hy - 6, 13, 13);
+            UI.pixelOval(g, (int) hx - 6, (int) hy - 6, 13, 13, true);
         }
         g.setStroke(new BasicStroke(1f));
     }
@@ -1032,7 +1032,7 @@ final class Screens {
     private static void introGlow(Graphics2D g, int cx, int cy, int r, Color c, int alpha) {
         g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), r, new float[]{0f, 1f},
             new Color[]{UI.alpha(c, Math.max(0, Math.min(255, alpha))), UI.alpha(c, 0)}));
-        g.fillOval(cx - r, cy - r, r * 2, r * 2);
+        UI.pixelOval(g, cx - r, cy - r, r * 2, r * 2, true);
     }
 
     /** The edge of the Earth across the bottom, at night, with the sun rising behind it. */
@@ -1051,11 +1051,11 @@ final class Screens {
         g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), r + 46,
             new float[]{0f, (float) r / (r + 46) - 0.004f, (float) r / (r + 46) + 0.012f, 1f},
             new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 0), new Color(110, 190, 255, 95), new Color(110, 190, 255, 0)}));
-        g.fillOval(cx - r - 46, cy - r - 46, (r + 46) * 2, (r + 46) * 2);
+        UI.pixelOval(g, cx - r - 46, cy - r - 46, (r + 46) * 2, (r + 46) * 2, true);
 
         // The night side of the planet
         g.setPaint(new GradientPaint(0, 404, new Color(16, 26, 54), 0, 600, new Color(4, 6, 16)));
-        g.fillOval(cx - r, cy - r, r * 2, r * 2);
+        UI.pixelOval(g, cx - r, cy - r, r * 2, r * 2, true);
 
         // City lights scattered on the night side
         for (int i = 0; i < 70; i++) {
@@ -1077,13 +1077,13 @@ final class Screens {
             new float[]{0f, 0.3f, 0.5f, 0.7f, 1f},
             new Color[]{new Color(110, 190, 255, 0), new Color(130, 200, 255, 170), new Color(255, 236, 190, 255),
                         new Color(130, 200, 255, 170), new Color(110, 190, 255, 0)}));
-        g.drawOval(cx - r, cy - r, r * 2, r * 2);
+        UI.pixelOval(g, cx - r, cy - r, r * 2, r * 2, false);
         g.setStroke(new BasicStroke(1f));
 
         // The sun's first light: a bright point on the edge, and a long thin flare across the screen
         g.setPaint(new java.awt.LinearGradientPaint(0, 0, W, 0, new float[]{0f, 0.5f, 1f},
             new Color[]{new Color(255, 230, 180, 0), new Color(255, 245, 220, (int) (200 * pulse)), new Color(255, 230, 180, 0)}));
-        g.fillOval(0, 401, W, 6);
+        UI.pixelOval(g, 0, 401, W, 6, true);
         g.setPaint(new GradientPaint(cx, 404, new Color(255, 245, 220, (int) (170 * pulse)), cx, 404 - 46, new Color(255, 245, 220, 0)));
         g.fillPolygon(new int[]{cx - 2, cx + 2, cx}, new int[]{404, 404, 404 - 46}, 3);
         introGlow(g, cx, 404, 16, new Color(255, 255, 245), (int) (230 * pulse));
@@ -1295,7 +1295,7 @@ final class Screens {
         eg.scale(1.0, 0.24);
         eg.setPaint(new RadialGradientPaint(new Point2D.Float(0, 0), 330, new float[]{0f, 1f},
             new Color[]{UI.alpha(accent, (int) (80 * streak)), UI.alpha(accent, 0)}));
-        eg.fillOval(-330, -330, 660, 660);
+        UI.pixelOval(eg, -330, -330, 660, 660, true);
         eg.dispose();
 
         int reach = (int) ((W / 2 - titleHalf - 18) * streak);
@@ -1461,9 +1461,9 @@ final class Screens {
                 String label = (String) chips.get(k)[1];
                 int w = UI.width(g, label) + 46;
                 g.setColor(new Color(10, 14, 32, 190));
-                g.fillRoundRect(x, y, w, 30, 30, 30);
+                UI.pixelFill(g, x, y, w, 30, 30);
                 g.setColor(UI.alpha(accent, 120));
-                g.drawRoundRect(x, y, w, 30, 30, 30);
+                UI.pixelDraw(g, x, y, w, 30, 30);
                 UI.icon(g, (UI.Icon) chips.get(k)[0], x + 18, y + 15, 12, accent);
                 g.setFont(UI.bold(12f));
                 g.setColor(new Color(235, 240, 255));
@@ -1559,11 +1559,11 @@ final class Screens {
             int ax = x0 + (lv - 1) * gap;
             double fill = (level > lv) ? 1.0 : (level == lv ? ship.levelProgress() : 0.0);
             g.setColor(new Color(255, 255, 255, 28));
-            g.fillRoundRect(ax, cy - 3, gap, 6, 6, 6);
+            UI.pixelFill(g, ax, cy - 3, gap, 6, 6);
             if (fill > 0) {
                 boolean waiting = (level == lv && ship.xpFull() && !ship.questDone());
                 g.setColor(waiting ? UI.ORANGE : UI.GOLD);
-                g.fillRoundRect(ax, cy - 3, (int) Math.round(gap * fill), 6, 6, 6);
+                UI.pixelFill(g, ax, cy - 3, (int) Math.round(gap * fill), 6, 6);
             }
         }
 
@@ -1576,14 +1576,14 @@ final class Screens {
             if (current) {
                 int pulse = (int) (60 + 50 * Math.sin(game.frame * 0.1));
                 g.setColor(UI.alpha(UI.GOLD, pulse));
-                g.fillOval(nx - 19, cy - 19, 38, 38);
+                UI.pixelOval(g, nx - 19, cy - 19, 38, 38, true);
             }
 
             g.setColor(reached ? UI.GOLD : new Color(40, 46, 72));
-            g.fillOval(nx - 13, cy - 13, 26, 26);
+            UI.pixelOval(g, nx - 13, cy - 13, 26, 26, true);
             g.setStroke(new BasicStroke(1.5f));
             g.setColor(reached ? UI.mix(UI.GOLD, Color.WHITE, 0.4) : new Color(255, 255, 255, 50));
-            g.drawOval(nx - 13, cy - 13, 26, 26);
+            UI.pixelOval(g, nx - 13, cy - 13, 26, 26, false);
             g.setStroke(new BasicStroke(1f));
 
             g.setFont(UI.bold(12f));
@@ -1638,9 +1638,9 @@ final class Screens {
 
             if (current) {
                 g.setColor(UI.alpha(UI.GOLD, 26));
-                g.fillRoundRect(52, y, 696, 28, 12, 12);
+                UI.pixelFill(g, 52, y, 696, 28, 12);
                 g.setColor(UI.alpha(UI.GOLD, 90));
-                g.drawRoundRect(52, y, 696, 28, 12, 12);
+                UI.pixelDraw(g, 52, y, 696, 28, 12);
             }
 
             // The status mark: a tick, a glowing ring, or a lock
@@ -1648,23 +1648,23 @@ final class Screens {
             int cy = y + 14;
             if (done) {
                 g.setColor(UI.GREEN);
-                g.fillOval(cx - 9, cy - 9, 18, 18);
+                UI.pixelOval(g, cx - 9, cy - 9, 18, 18, true);
                 g.setColor(UI.DARK);
                 g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.drawPolyline(new int[]{cx - 4, cx - 1, cx + 5}, new int[]{cy, cy + 4, cy - 4}, 3);
             } else if (current) {
                 g.setColor(UI.GOLD);
                 g.setStroke(new BasicStroke(2f));
-                g.drawOval(cx - 8, cy - 8, 16, 16);
+                UI.pixelOval(g, cx - 8, cy - 8, 16, 16, false);
                 int dot = 4 + (int) Math.round(2 * (0.5 + 0.5 * Math.sin(game.frame * 0.15)));
-                g.fillOval(cx - dot / 2, cy - dot / 2, dot, dot);
+                UI.pixelOval(g, cx - dot / 2, cy - dot / 2, dot, dot, true);
             } else {
                 g.setColor(new Color(40, 46, 72));
-                g.fillOval(cx - 9, cy - 9, 18, 18);
+                UI.pixelOval(g, cx - 9, cy - 9, 18, 18, true);
                 g.setColor(UI.MUTED);
                 g.setStroke(new BasicStroke(1.4f));
                 g.drawArc(cx - 3, cy - 6, 6, 7, 0, 180);
-                g.fillRoundRect(cx - 4, cy - 2, 8, 6, 2, 2);
+                UI.pixelFill(g, cx - 4, cy - 2, 8, 6, 2);
             }
             g.setStroke(new BasicStroke(1f));
 
@@ -1694,9 +1694,9 @@ final class Screens {
                 double fraction = ship.getQuestProgress() / (double) quest.target;
                 Color bar = ship.questDone() ? UI.GREEN : UI.GOLD;
                 g.setColor(new Color(0, 0, 0, 110));
-                g.fillRoundRect(566, y + 10, 120, 8, 8, 8);
+                UI.pixelFill(g, 566, y + 10, 120, 8, 8);
                 g.setColor(bar);
-                g.fillRoundRect(566, y + 10, (int) Math.round(120 * Math.min(1.0, fraction)), 8, 8, 8);
+                UI.pixelFill(g, 566, y + 10, (int) Math.round(120 * Math.min(1.0, fraction)), 8, 8);
                 g.setFont(UI.bold(11f));
                 g.setColor(bar);
                 UI.right(g, ship.questDone() ? "DONE" : ship.getQuestProgress() + "/" + quest.target, 736, y + 18);
@@ -1798,7 +1798,7 @@ final class Screens {
             g.setColor(new Color(150, 158, 186));
             g.setStroke(new BasicStroke(2f));
             g.drawArc(lx - 4, ly - 7, 8, 9, 0, 180);
-            g.fillRoundRect(lx - 6, ly - 2, 12, 9, 3, 3);
+            UI.pixelFill(g, lx - 6, ly - 2, 12, 9, 3);
             g.setColor(new Color(30, 34, 52));
             g.fillRect(lx - 1, ly + 1, 2, 3);
         }
@@ -1818,7 +1818,7 @@ final class Screens {
         double done = progress.unlockedCount() / (double) Achievements.total();
         g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g.setColor(new Color(255, 255, 255, 30));
-        g.drawOval(60, 76, 36, 36);
+        UI.pixelOval(g, 60, 76, 36, 36, false);
         g.setColor(UI.GOLD);
         g.drawArc(60, 76, 36, 36, 90, -(int) Math.round(360 * done));
         g.setStroke(new BasicStroke(1f));
@@ -1856,7 +1856,7 @@ final class Screens {
             UI.glass(g, r.x, r.y + lift, r.width, r.height, 14, hovered ? UI.mix(border, Color.WHITE, 0.35) : border);
             if (hovered) {
                 g.setColor(UI.alpha(border, 40));
-                g.fillRoundRect(r.x, r.y + lift, r.width, r.height, 14, 14);
+                UI.pixelFill(g, r.x, r.y + lift, r.width, r.height, 14);
             }
 
             int cx = r.x + r.width / 2;
@@ -1871,7 +1871,7 @@ final class Screens {
 
             if (fresh && (t / 15) % 2 == 0) {
                 g.setColor(UI.GREEN);
-                g.fillRoundRect(r.x + r.width - 38, r.y + lift + 22, 30, 13, 8, 8);
+                UI.pixelFill(g, r.x + r.width - 38, r.y + lift + 22, 30, 13, 8);
                 g.setFont(UI.bold(8.5f));
                 g.setColor(UI.DARK);
                 UI.center(g, "NEW", r.x + r.width - 23, r.y + lift + 32);
@@ -1949,7 +1949,7 @@ final class Screens {
         // The shine sweeping across the card
         if (age > 14 && age < 60) {
             Graphics2D s2 = (Graphics2D) t.create();
-            s2.clip(new java.awt.geom.RoundRectangle2D.Double(x, y, w, h, 18, 18));
+            s2.clip(UI.pixelShape(x, y, w, h, 2));
             double sweep = (age - 14) / 46.0;
             int sx = (int) (x - 80 + sweep * (w + 160));
             s2.setPaint(new GradientPaint(sx - 40, y, new Color(255, 255, 255, 0), sx, y, new Color(255, 255, 255, 70), true));
@@ -2122,9 +2122,9 @@ final class Screens {
         // This difficulty's own ship: its class, level, weapon and lives, and its credits
         int sy = c.y + 178;
         g.setColor(new Color(0, 0, 0, 70));
-        g.fillRoundRect(c.x + 14, sy, c.width - 28, 82, 14, 14);
+        UI.pixelFill(g, c.x + 14, sy, c.width - 28, 82, 14);
         g.setColor(UI.alpha(accent, 70));
-        g.drawRoundRect(c.x + 14, sy, c.width - 28, 82, 14, 14);
+        UI.pixelDraw(g, c.x + 14, sy, c.width - 28, 82, 14);
 
         // Header: "YOUR SHIP · 20% off" on the left, its credits on the right
         g.setFont(UI.bold(10f));
@@ -2312,10 +2312,10 @@ final class Screens {
         // The three choices, side by side: the one in use is lit
         Rectangle box = GamePanel.SPAWN_BUTTON;
         g.setColor(new Color(0, 0, 0, 120));
-        g.fillRoundRect(box.x, box.y, box.width, box.height, 14, 14);
+        UI.pixelFill(g, box.x, box.y, box.width, box.height, 14);
         g.setStroke(new BasicStroke(1.2f));
         g.setColor(new Color(255, 255, 255, 40));
-        g.drawRoundRect(box.x, box.y, box.width, box.height, 14, 14);
+        UI.pixelDraw(g, box.x, box.y, box.width, box.height, 14);
 
         GamePanel.SpawnRate[] rates = GamePanel.SpawnRate.values();
         String[] notes = {"A calmer game: fewer aliens", "The game as it was made", "Busier, with more credits to win"};
@@ -2328,10 +2328,10 @@ final class Screens {
 
             if (on) {
                 g.setPaint(new GradientPaint(seg.x, seg.y, UI.mix(accent, Color.WHITE, 0.25), seg.x, seg.y + seg.height, UI.mix(accent, UI.DARK, 0.35)));
-                g.fillRoundRect(seg.x, seg.y, seg.width, seg.height, 10, 10);
+                UI.pixelFill(g, seg.x, seg.y, seg.width, seg.height, 10);
             } else if (hover(seg)) {
                 g.setColor(UI.alpha(accent, 50));
-                g.fillRoundRect(seg.x, seg.y, seg.width, seg.height, 10, 10);
+                UI.pixelFill(g, seg.x, seg.y, seg.width, seg.height, 10);
             }
 
             // Dots showing how many: one, two or three little aliens
@@ -2339,7 +2339,7 @@ final class Screens {
             int dx = seg.x + seg.width / 2 - (dots * 9) / 2 + 2;
             for (int k = 0; k < dots; k++) {
                 g.setColor(on ? UI.DARK : UI.alpha(accent, 200));
-                g.fillOval(dx + k * 9, seg.y + 7, 6, 6);
+                UI.pixelOval(g, dx + k * 9, seg.y + 7, 6, 6, true);
             }
 
             g.setFont(UI.bold(12f));
@@ -2379,7 +2379,7 @@ final class Screens {
         settingsCard(g, 410, 70, 350, 200, UI.Icon.BOLT, "AUDIO", UI.CYAN);
 
         audioRow(g, GamePanel.SOUND_BUTTON, false, "Sound effects", "Shots, explosions and alerts", game.sound.isSoundOn());
-        audioRow(g, GamePanel.MUSIC_BUTTON, true, "Music", "A soundtrack for every screen and mission", game.sound.isMusicOn());
+        audioRow(g, GamePanel.MUSIC_BUTTON, true, "Music", "A soundtrack for every screen", game.sound.isMusicOn());
 
         if (!game.sound.isAvailable()) {
             g.setFont(UI.plain(11f));
@@ -2398,10 +2398,10 @@ final class Screens {
 
         boolean hovered = hover(r);
         g.setColor(new Color(255, 255, 255, hovered ? 22 : 8));
-        g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+        UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         g.setStroke(new BasicStroke(1.2f));
         g.setColor(UI.alpha(UI.CYAN, hovered ? 170 : 50));
-        g.drawRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+        UI.pixelDraw(g, r.x, r.y, r.width, r.height, 14);
 
         int ix = r.x + 26;
         int iy = r.y + r.height / 2;
@@ -2409,8 +2409,8 @@ final class Screens {
         g.setColor(icon);
         if (music) {
             // A pair of musical notes
-            g.fillOval(ix - 9, iy + 3, 8, 6);
-            g.fillOval(ix + 3, iy + 1, 8, 6);
+            UI.pixelOval(g, ix - 9, iy + 3, 8, 6, true);
+            UI.pixelOval(g, ix + 3, iy + 1, 8, 6, true);
             g.setStroke(new BasicStroke(2f));
             g.drawLine(ix - 2, iy + 5, ix - 2, iy - 9);
             g.drawLine(ix + 10, iy + 3, ix + 10, iy - 11);
@@ -2451,16 +2451,16 @@ final class Screens {
         } else {
             g.setColor(new Color(58, 64, 92));
         }
-        g.fillRoundRect(x, y, w, h, h, h);
+        UI.pixelFill(g, x, y, w, h, h);
         g.setColor(new Color(255, 255, 255, 60));
-        g.drawRoundRect(x, y, w, h, h, h);
+        UI.pixelDraw(g, x, y, w, h, h);
 
         int knob = h - 6;
         int kx = on ? x + w - knob - 3 : x + 3;
         g.setColor(new Color(0, 0, 0, 60));
-        g.fillOval(kx, y + 4, knob, knob);
+        UI.pixelOval(g, kx, y + 4, knob, knob, true);
         g.setColor(Color.WHITE);
-        g.fillOval(kx, y + 3, knob, knob);
+        UI.pixelOval(g, kx, y + 3, knob, knob, true);
 
         g.setFont(UI.bold(8.5f));
         g.setColor(on ? UI.DARK : new Color(170, 176, 200));
@@ -2526,7 +2526,7 @@ final class Screens {
             int sx = 430 + (i % 2) * 160;
             int sy = 374 + (i / 2) * 34;
             g.setColor(new Color(255, 255, 255, 10));
-            g.fillRoundRect(sx, sy - 14, 150, 28, 10, 10);
+            UI.pixelFill(g, sx, sy - 14, 150, 28, 10);
             g.setFont(UI.plain(10.5f));
             g.setColor(UI.MUTED);
             g.drawString(stats[i][0], sx + 10, sy + 4);
@@ -2543,14 +2543,14 @@ final class Screens {
         if (confirming) {
             int pulse = (int) (40 + 30 * Math.sin(game.frame * 0.3));
             g.setColor(UI.alpha(UI.RED, 140 + pulse));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         } else {
             g.setColor(new Color(255, 70, 90, hovered ? 40 : 14));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         }
         g.setStroke(new BasicStroke(1.4f));
         g.setColor(UI.alpha(UI.RED, confirming || hovered ? 230 : 120));
-        g.drawRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+        UI.pixelDraw(g, r.x, r.y, r.width, r.height, 14);
         g.setStroke(new BasicStroke(1f));
 
         g.setFont(UI.bold(13f));
@@ -2560,9 +2560,9 @@ final class Screens {
         if (confirming) {
             double left = game.resetConfirmTimer / 180.0;
             g.setColor(new Color(0, 0, 0, 120));
-            g.fillRoundRect(r.x, r.y + r.height + 6, r.width, 5, 5, 5);
+            UI.pixelFill(g, r.x, r.y + r.height + 6, r.width, 5, 5);
             g.setColor(UI.RED);
-            g.fillRoundRect(r.x, r.y + r.height + 6, (int) (r.width * left), 5, 5, 5);
+            UI.pixelFill(g, r.x, r.y + r.height + 6, (int) (r.width * left), 5, 5);
         } else {
             g.setFont(UI.plain(10f));
             g.setColor(UI.MUTED);
@@ -2589,10 +2589,10 @@ final class Screens {
     private void rowBackground(Graphics2D g, Rectangle r, Color accent, boolean hover) {
 
         g.setColor(new Color(255, 255, 255, hover ? 26 : 10));
-        g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+        UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         g.setStroke(new BasicStroke(1.2f));
         g.setColor(UI.alpha(accent, hover ? 190 : 70));
-        g.drawRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+        UI.pixelDraw(g, r.x, r.y, r.width, r.height, 14);
     }
 
     // ===============================================================
@@ -2613,7 +2613,7 @@ final class Screens {
 
             if (selected) {
                 g.setPaint(new GradientPaint(r.x, r.y, UI.CYAN, r.x, r.y + r.height, UI.mix(UI.CYAN, UI.DARK, 0.5)));
-                g.fillRoundRect(r.x, r.y, r.width, r.height, r.height, r.height);
+                UI.pixelFill(g, r.x, r.y, r.width, r.height, r.height);
             } else {
                 rowBackground(g, r, UI.CYAN, hover(r));
             }
@@ -2842,12 +2842,12 @@ final class Screens {
         for (int i = 8; i >= 1; i--) {
             int r = 8 - i / 2;
             g.setColor(new Color(255, 120 + i * 10, 40, 140 - i * 14));
-            g.fillOval(x + i * 5 - r, y - i * 2 - r, r * 2, r * 2);
+            UI.pixelOval(g, x + i * 5 - r, y - i * 2 - r, r * 2, r * 2, true);
         }
 
         g.setPaint(new RadialGradientPaint(new Point2D.Float(x, y), 18f, new float[]{0f, 0.4f, 1f},
             new Color[]{new Color(255, 248, 220), new Color(255, 150, 50, 200), new Color(255, 70, 20, 0)}));
-        g.fillOval(x - 18, y - 18, 36, 36);
+        UI.pixelOval(g, x - 18, y - 18, 36, 36, true);
     }
 
     private void drawHelpShip(Graphics2D g) {
@@ -2967,7 +2967,7 @@ final class Screens {
         // Narration box
         UI.glass(g, 70, 372, 660, 148, 18, UI.mix(UI.GOLD, UI.DARK, 0.3));
 
-        g.setFont(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.ITALIC, 21));
+        g.setFont(UI.plain(15f));
         List<String> lines = wrap(g, page.text, 600);
 
         int remaining = (int) game.storyChars;
@@ -2995,7 +2995,7 @@ final class Screens {
             boolean current = (i == game.storyPageIndex);
             g.setColor(current ? UI.GOLD : UI.alpha(Color.WHITE, i < game.storyPageIndex ? 140 : 50));
             int size = current ? 9 : 6;
-            g.fillOval(dx - size / 2, 538 - size / 2, size, size);
+            UI.pixelOval(g, dx - size / 2, 538 - size / 2, size, size, true);
         }
 
         // Prompts in the bottom bar
@@ -3033,13 +3033,13 @@ final class Screens {
                     new float[]{0f, 1f},
                     new Color[]{new Color(255, 255, 255, (int) (230 * flicker)), new Color(255, 255, 255, 0)}
                 ));
-                g.fillOval(180, -160, 440, 440);
+                UI.pixelOval(g, 180, -160, 440, 440, true);
 
                 // A small figure floating up the beam
                 int figureY = 330 - (int) ((frame % 240) * 0.8);
                 g.setColor(new Color(25, 25, 45, 220));
-                g.fillOval(393, figureY, 14, 14);
-                g.fillOval(390, figureY + 14, 20, 40);
+                UI.pixelOval(g, 393, figureY, 14, 14, true);
+                UI.pixelOval(g, 390, figureY + 14, 20, 40, true);
                 break;
             }
 
@@ -3063,7 +3063,7 @@ final class Screens {
                     new float[]{0f, 1f},
                     new Color[]{new Color(255, 220, 140, 90), new Color(255, 220, 140, 0)}
                 ));
-                g.fillOval(200, 15, 400, 400);
+                UI.pixelOval(g, 200, 15, 400, 400, true);
 
                 g.setColor(new Color(236, 226, 200));
                 g.fillRect(300, 150, 200, 130);
@@ -3080,9 +3080,9 @@ final class Screens {
                 g.drawLine(500, 280, 425, 215);
 
                 g.setColor(new Color(170, 30, 40));
-                g.fillOval(386, 211, 28, 28);
+                UI.pixelOval(g, 386, 211, 28, 28, true);
                 g.setColor(new Color(225, 95, 95));
-                g.fillOval(393, 218, 10, 10);
+                UI.pixelOval(g, 393, 218, 10, 10, true);
                 break;
             }
 
@@ -3100,20 +3100,20 @@ final class Screens {
                     new float[]{0f, 1f},
                     new Color[]{new Color(255, 230, 170, 110), new Color(255, 230, 170, 0)}
                 ));
-                podGraphics.fillOval(210, 30, 380, 380);
+                UI.pixelOval(podGraphics, 210, 30, 380, 380, true);
 
                 podGraphics.setColor(new Color(70, 80, 100));
-                podGraphics.fillRoundRect(300, 175, 200, 90, 90, 90);
+                UI.pixelFill(podGraphics, 300, 175, 200, 90, 90);
 
                 podGraphics.setColor(new Color(130, 225, 255, 190));
-                podGraphics.fillRoundRect(318, 188, 164, 64, 64, 64);
+                UI.pixelFill(podGraphics, 318, 188, 164, 64, 64);
 
                 podGraphics.setColor(new Color(255, 240, 200, 160));
-                podGraphics.fillRoundRect(340, 200, 120, 40, 40, 40);
+                UI.pixelFill(podGraphics, 340, 200, 120, 40, 40);
 
                 podGraphics.setColor(new Color(255, 90, 90));
-                podGraphics.fillOval(309, 216, 6, 6);
-                podGraphics.fillOval(485, 216, 6, 6);
+                UI.pixelOval(podGraphics, 309, 216, 6, 6, true);
+                UI.pixelOval(podGraphics, 485, 216, 6, 6, true);
 
                 podGraphics.dispose();
                 break;
@@ -3170,7 +3170,7 @@ final class Screens {
         if (canUndo) {
             g.setFont(UI.bold(10f));
             g.setColor(UI.VIOLET);
-            g.fillOval(undo.x + undo.width - 14, undo.y - 6, 18, 18);
+            UI.pixelOval(g, undo.x + undo.width - 14, undo.y - 6, 18, 18, true);
             g.setColor(Color.WHITE);
             UI.center(g, String.valueOf(game.undoStack.size()), undo.x + undo.width - 5, undo.y + 7);
         }
@@ -3359,7 +3359,7 @@ final class Screens {
 
         if (selected) {
             g.setPaint(new GradientPaint(r.x, r.y, accent, r.x, r.y + r.height, UI.mix(accent, UI.DARK, 0.5)));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, r.height, r.height);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, r.height);
         } else {
             rowBackground(g, r, accent, hover(r));
         }
@@ -3551,7 +3551,7 @@ final class Screens {
         UI.glass(tg, 514, 540, 270, 46, 16, c);
 
         tg.setColor(c);
-        tg.fillOval(526, 553, 20, 20);
+        UI.pixelOval(tg, 526, 553, 20, 20, true);
         tg.setColor(UI.DARK);
         tg.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
@@ -3559,7 +3559,7 @@ final class Screens {
             tg.drawPolyline(new int[]{531, 535, 541}, new int[]{563, 567, 558}, 3);
         } else {
             tg.drawLine(536, 557, 536, 563);
-            tg.fillOval(535, 566, 3, 3);
+            UI.pixelOval(tg, 535, 566, 3, 3, true);
         }
 
         tg.setFont(UI.bold(12f));
@@ -3766,9 +3766,9 @@ final class Screens {
         int bx = ship.x + ship.width / 2 - bw / 2;
         int by = ship.y - 14;
         g.setColor(new Color(0, 0, 0, 150));
-        g.fillRoundRect(bx, by, bw, 6, 6, 6);
+        UI.pixelFill(g, bx, by, bw, 6, 6);
         g.setColor(full && (game.frame / 4) % 2 == 0 ? Color.WHITE : UI.GOLD);
-        g.fillRoundRect(bx, by, (int) (bw * power), 6, 6, 6);
+        UI.pixelFill(g, bx, by, (int) (bw * power), 6, 6);
         g.setStroke(new BasicStroke(1f));
     }
 
@@ -3808,7 +3808,7 @@ final class Screens {
 
             // Glowing emitter at the nose of the ship
             g.setColor(new Color(255, 200, 250, (int) (200 * fade)));
-            g.fillOval(x0 - 5, y - 5, 12, 12);
+            UI.pixelOval(g, x0 - 5, y - 5, 12, 12, true);
         }
     }
 
@@ -3835,12 +3835,12 @@ final class Screens {
 
         if (active) {
             g.setColor(UI.alpha(accent, 50));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 12, 12);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 12);
         }
 
         // Key badge, name and status
         g.setColor(new Color(255, 255, 255, 36));
-        g.fillRoundRect(r.x + 4, r.y + 4, 14, 14, 5, 5);
+        UI.pixelFill(g, r.x + 4, r.y + 4, 14, 14, 5);
         g.setFont(UI.bold(10f));
         g.setColor(Color.WHITE);
         UI.center(g, key, r.x + 11, r.y + 15);
@@ -3866,9 +3866,9 @@ final class Screens {
         // Recharge bar along the bottom
         double fraction = ready ? 1.0 : 1.0 - cooldown / (double) total;
         g.setColor(new Color(255, 255, 255, 40));
-        g.fillRoundRect(r.x + 6, r.y + r.height - 6, r.width - 12, 3, 3, 3);
+        UI.pixelFill(g, r.x + 6, r.y + r.height - 6, r.width - 12, 3, 3);
         g.setColor(accent);
-        g.fillRoundRect(r.x + 6, r.y + r.height - 6, (int) ((r.width - 12) * fraction), 3, 3, 3);
+        UI.pixelFill(g, r.x + 6, r.y + r.height - 6, (int) ((r.width - 12) * fraction), 3, 3);
     }
 
     /** A red flash when you are hit, and a red pulse while you are on your last life. */
@@ -3939,7 +3939,7 @@ final class Screens {
         for (int i = 0; i < 8; i++) {
             Color c = (i < threat) ? UI.mix(UI.GREEN, UI.RED, i / 7.0) : new Color(255, 255, 255, 28);
             g.setColor(c);
-            g.fillRoundRect(654 + i * 16, 44, 12, 7, 7, 7);
+            UI.pixelFill(g, 654 + i * 16, 44, 12, 7, 7);
         }
     }
 
@@ -3955,7 +3955,7 @@ final class Screens {
         if (ship.xpFull() && !ship.questDone()) {
             int pulse = (int) (70 + 60 * Math.sin(tick * 0.12));
             g.setColor(UI.alpha(UI.ORANGE, pulse));
-            g.fillRoundRect(x - 2, y - 2, w + 4, h + 4, h + 4, h + 4);
+            UI.pixelFill(g, x - 2, y - 2, w + 4, h + 4, h + 4);
             c1 = UI.ORANGE;
             c2 = new Color(255, 110, 50);
         }
@@ -4217,7 +4217,7 @@ final class Screens {
 
         g.setStroke(new BasicStroke(3f));
         g.setColor(new Color(255, 255, 255, 30));
-        g.drawOval(cx - 13, cy - 13, 26, 26);
+        UI.pixelOval(g, cx - 13, cy - 13, 26, 26, false);
         g.setColor(c);
         g.drawArc(cx - 13, cy - 13, 26, 26, 90, (int) (-360 * Math.min(1.0, ready)));
 
@@ -4260,12 +4260,12 @@ final class Screens {
 
         if (hover(r) && afford) {
             g.setColor(UI.alpha(accent, 40));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         }
 
         if (game.quickFlash[i] > 0) {
             g.setColor(new Color(255, 255, 255, game.quickFlash[i] * 8));
-            g.fillRoundRect(r.x, r.y, r.width, r.height, 14, 14);
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
         }
 
         // Time left on rapid fire / shield, or the ally's health (which never refills)
@@ -4283,12 +4283,12 @@ final class Screens {
 
         if (active > 0) {
             g.setColor(barColor);
-            g.fillRoundRect(r.x + 10, r.y + r.height - 6, (int) ((r.width - 20) * active), 3, 3, 3);
+            UI.pixelFill(g, r.x + 10, r.y + r.height - 6, (int) ((r.width - 20) * active), 3, 3);
         }
 
         // Hotkey
         g.setColor(new Color(255, 255, 255, 36));
-        g.fillRoundRect(r.x + 5, r.y + 5, 15, 15, 6, 6);
+        UI.pixelFill(g, r.x + 5, r.y + 5, 15, 15, 6);
         g.setFont(UI.bold(10f));
         g.setColor(Color.WHITE);
         UI.center(g, String.valueOf(i + 1), r.x + 12, r.y + 16);
@@ -4388,13 +4388,13 @@ final class Screens {
         double pulse = 0.5 + 0.5 * Math.sin(game.frame * 0.3);
 
         g.setColor(new Color(40, 12, 10, 210));
-        g.fillRoundRect(x, 74, width, 28, 28, 28);
+        UI.pixelFill(g, x, 74, width, 28, 28);
         g.setStroke(new BasicStroke(1.6f));
         g.setColor(UI.alpha(UI.ORANGE, (int) (120 + 135 * pulse)));
-        g.drawRoundRect(x, 74, width, 28, 28, 28);
+        UI.pixelDraw(g, x, 74, width, 28, 28);
 
         g.setColor(UI.ORANGE);
-        g.fillOval(x + 9, 80, 16, 16);
+        UI.pixelOval(g, x + 9, 80, 16, 16, true);
         g.setColor(UI.DARK);
         g.fillRect(x + 16, 83, 2, 6);
         g.fillRect(x + 16, 91, 2, 2);
@@ -4441,7 +4441,7 @@ final class Screens {
         // Speaker avatar with a little signal wave
         int mid = 504 - lift / 2;
         rg.setColor(UI.alpha(accent, 60));
-        rg.fillOval(26, mid - 16, 32, 32);
+        UI.pixelOval(rg, 26, mid - 16, 32, 32, true);
         rg.setStroke(new BasicStroke(1.6f));
         rg.setColor(accent);
 
@@ -4483,12 +4483,12 @@ final class Screens {
             int x = W / 2 - tw / 2 - 26;
 
             g.setColor(new Color(60, 10, 18, Math.min(220, a)));
-            g.fillRoundRect(x, 140, tw + 44, 24, 24, 24);
+            UI.pixelFill(g, x, 140, tw + 44, 24, 24);
 
             boolean blink = (game.frame / 8) % 2 == 0;
             g.setStroke(new BasicStroke(1.4f));
             g.setColor(UI.alpha(UI.RED, blink ? a : a / 2));
-            g.drawRoundRect(x, 140, tw + 44, 24, 24, 24);
+            UI.pixelDraw(g, x, 140, tw + 44, 24, 24);
 
             UI.icon(g, UI.Icon.WRENCH, x + 14, 152, 12, UI.alpha(UI.RED, a));
             g.setColor(UI.alpha(Color.WHITE, a));
@@ -4508,7 +4508,7 @@ final class Screens {
         UI.glass(g, 190, 116, 420, 384, 24, accent);
 
         g.setPaint(new GradientPaint(190, 116, accent, 610, 116, UI.alpha(accent, 0)));
-        g.fillRoundRect(206, 116, 388, 3, 3, 3);
+        UI.pixelFill(g, 206, 116, 388, 3, 3);
 
         g.setFont(UI.bold(32f));
         UI.title(g, title, W / 2, 172, 1f, Color.WHITE, UI.mix(accent, Color.WHITE, 0.35), 0);
@@ -4839,10 +4839,10 @@ final class Screens {
         int x = W / 2 - w / 2;
 
         cg.setColor(UI.alpha(c, 30));
-        cg.fillRoundRect(x, y, w, h, h, h);
+        UI.pixelFill(cg, x, y, w, h, h);
         cg.setStroke(new BasicStroke(1.2f));
         cg.setColor(UI.alpha(c, 140));
-        cg.drawRoundRect(x, y, w, h, h, h);
+        UI.pixelDraw(cg, x, y, w, h, h);
 
         UI.icon(cg, icon, x + 20, y + h / 2, 13, c);
         UI.fit(cg, text, true, 12.5f, 380);
@@ -4871,19 +4871,19 @@ final class Screens {
             (float) (appear * ((AlphaComposite) g.getComposite()).getAlpha())));
 
         tg.setPaint(new GradientPaint(x, y, new Color(22, 30, 64, 220), x, y + h, new Color(8, 12, 30, 230)));
-        tg.fillRoundRect(x, y, w, h, 18, 18);
+        UI.pixelFill(tg, x, y, w, h, 18);
         tg.setStroke(new BasicStroke(1.2f));
         tg.setColor(UI.alpha(stat.color, 90));
-        tg.drawRoundRect(x, y, w, h, 18, 18);
+        UI.pixelDraw(tg, x, y, w, h, 18);
         tg.setPaint(new GradientPaint(x + 14, y, UI.alpha(stat.color, 0), x + w / 2f, y, stat.color, true));
         tg.fillRect(x + 14, y, w - 28, 2);
 
         // The icon in a soft glowing circle
         int cx = x + w / 2;
         tg.setColor(UI.alpha(stat.color, 36));
-        tg.fillOval(cx - 17, y + 12, 34, 34);
+        UI.pixelOval(tg, cx - 17, y + 12, 34, 34, true);
         tg.setColor(UI.alpha(stat.color, 90));
-        tg.drawOval(cx - 17, y + 12, 34, 34);
+        UI.pixelOval(tg, cx - 17, y + 12, 34, 34, false);
         UI.icon(tg, stat.icon, cx, y + 29, 17, stat.color);
 
         String value = stat.shown(k);
@@ -4916,10 +4916,10 @@ final class Screens {
         int w = 548;
         int h = 58;
         pg.setColor(new Color(8, 12, 30, 170));
-        pg.fillRoundRect(x, y, w, h, 18, 18);
+        UI.pixelFill(pg, x, y, w, h, 18);
         pg.setStroke(new BasicStroke(1f));
         pg.setColor(UI.alpha(UI.GOLD, 60));
-        pg.drawRoundRect(x, y, w, h, 18, 18);
+        UI.pixelDraw(pg, x, y, w, h, 18);
 
         // The level
         UI.icon(pg, UI.Icon.STAR, x + 26, y + h / 2, 22, UI.GOLD);
@@ -5125,14 +5125,14 @@ final class Screens {
             int r1 = (int) (12 + 230 * ease(w1));
             g.setStroke(new BasicStroke((float) (6 * (1 - w1) + 1)));
             g.setColor(new Color(255, 200, 140, (int) (220 * (1 - w1))));
-            g.drawOval((int) deathX - r1, (int) deathY - r1, r1 * 2, r1 * 2);
+            UI.pixelOval(g, (int) deathX - r1, (int) deathY - r1, r1 * 2, r1 * 2, false);
         }
         double w2 = clamp01(t / 28.0);
         if (w2 < 1) {
             int r2 = (int) (20 + 330 * ease(w2));
             g.setStroke(new BasicStroke(1.6f));
             g.setColor(new Color(200, 230, 255, (int) (160 * (1 - w2))));
-            g.drawOval((int) deathX - r2, (int) deathY - r2, r2 * 2, r2 * 2);
+            UI.pixelOval(g, (int) deathX - r2, (int) deathY - r2, r2 * 2, r2 * 2, false);
         }
         g.setStroke(new BasicStroke(1f));
 
@@ -5306,7 +5306,7 @@ final class Screens {
         if (head < 1) {
             g.setPaint(new RadialGradientPaint(new Point2D.Float(hx, ly), 10, new float[]{0f, 1f},
                 new Color[]{new Color(255, 200, 210, (int) (255 * alpha)), new Color(255, 70, 90, 0)}));
-            g.fillOval(hx - 10, ly - 10, 20, 20);
+            UI.pixelOval(g, hx - 10, ly - 10, 20, 20, true);
         }
 
         g.setFont(UI.plain(14f));
@@ -5383,7 +5383,7 @@ final class Screens {
         g.setFont(UI.bold(64f));
         UI.title(g, "The End", W / 2, 150, 4f, new Color(255, 246, 214), UI.GOLD, 6);
 
-        g.setFont(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.ITALIC, 24));
+        g.setFont(UI.plain(20f));
         g.setColor(new Color(244, 240, 230));
         UI.center(g, "You brought her home.", W / 2, 200);
 

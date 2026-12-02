@@ -5451,34 +5451,35 @@ public class GamePanel extends JPanel {
     // 5. DRAWING  (everything you can see is drawn by Screens.java)
     // ===============================================================
 
-    private transient BufferedImage frameImage;   // the picture each frame is drawn on (see paintComponent)
+    private transient BufferedImage frameImage;   // the 800 x 600 picture each frame is drawn on
 
     @Override
     protected void paintComponent(Graphics g) {
 
         super.paintComponent(g);
 
-        // The game is drawn on a picture the size it fills in the window, then copied to the
-        // window in one go. Drawing every alien, glow and explosion straight onto the window
-        // is slow (on a Mac it dropped to about 15 frames a second with 100 aliens); this way
-        // it stays at 60. The 800 x 600 game is scaled to fit, centred, with black bars.
-        double scale = pictureScale();
-        int width = Math.max(1, (int) Math.round(SCREEN_WIDTH * scale));
-        int height = Math.max(1, (int) Math.round(SCREEN_HEIGHT * scale));
-
-        if (frameImage == null || frameImage.getWidth() != width || frameImage.getHeight() != height) {
-            frameImage = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        // The game is drawn on an 800 x 600 picture first...
+        if (frameImage == null) {
+            frameImage = new BufferedImage(SCREEN_WIDTH, SCREEN_HEIGHT, BufferedImage.TYPE_INT_RGB);
         }
 
         Graphics2D fg = frameImage.createGraphics();
         fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         fg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        fg.scale(scale, scale);
         fg.setClip(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         screens.paint(fg);
         fg.dispose();
 
-        g.drawImage(frameImage, pictureX(), pictureY(), null);
+        // ...then scaled to fit the window, centred, with black bars. Scaling up keeps every
+        // pixel a sharp square (the pixel-art look); scaling down smooths it so nothing is lost.
+        Graphics2D g2 = (Graphics2D) g.create();
+        double scale = pictureScale();
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, (scale >= 1.0)
+            ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
+            : RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.drawImage(frameImage, pictureX(), pictureY(),
+                     (int) Math.round(SCREEN_WIDTH * scale), (int) Math.round(SCREEN_HEIGHT * scale), null);
+        g2.dispose();
 
         // (The Toolkit.sync() call that used to be here made every frame wait for the
         // window system. Swing already repaints on its own, so it is not needed.)

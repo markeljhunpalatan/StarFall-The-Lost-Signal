@@ -7,9 +7,9 @@ import java.util.Random;
 /**
  * A burst of particles. Create one wherever something blows up.
  *
- * The debris is small square chunks, and every colour it can fade through is made
- * once, up front, so even a screen full of explosions (a boss arriving wipes out
- * every alien at once) draws quickly and makes no garbage.
+ * The debris is square chunks of pixels (like the sprites), and every colour it can
+ * fade through is made once, up front, so even a screen full of explosions (a boss
+ * arriving wipes out every alien at once) draws quickly and makes no garbage.
  */
 public class Explosion {
 
@@ -110,7 +110,7 @@ public class Explosion {
             double r = flashRadius * (0.6 + age / 5.0);
             g2.setStroke(RING);
             g2.setColor(new Color(255, 200, 120, clamp(200 - age * 13)));
-            g2.drawOval((int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2));
+            UI.pixelOval(g2, (int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2), false);
         }
 
         // Quick white flash at the start
@@ -118,7 +118,7 @@ public class Explosion {
             int alpha = clamp(230 - age * 24);
             double r = flashRadius * (0.5 + age / 10.0);
             g2.setColor(new Color(255, 250, 220, alpha));
-            g2.fillOval((int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2));
+            UI.pixelOval(g2, (int) (cx - r), (int) (cy - r), (int) (r * 2), (int) (r * 2), true);
         }
 
         // The debris: square chunks that shrink and fade as they fly
