@@ -28,12 +28,12 @@ public class GameFrame extends JFrame {
 
             @Override
             public void windowDeactivated(WindowEvent e) {
-                gamePanel.pauseIfPlaying();
+                gamePanel.navigation.pauseIfPlaying();
             }
 
             @Override
             public void windowIconified(WindowEvent e) {
-                gamePanel.pauseIfPlaying();
+                gamePanel.navigation.pauseIfPlaying();
             }
         });
 

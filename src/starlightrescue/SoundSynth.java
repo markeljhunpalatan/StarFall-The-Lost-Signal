@@ -1590,15 +1590,16 @@ final class SoundSynth {
         return finish(b, 0.42);
     }
 
-    /** When the bridge arrives in the lobby: the flash of the hyperspace jump (GamePanel.LAUNCH_FLASH). */
-    static final double BRIDGE_ARRIVAL = 74.0 / 60.0;
+    /** When the bridge arrives in the lobby: the camera reaches the galaxy and the title settles (GamePanel.LAUNCH_ARRIVE). */
+    static final double BRIDGE_ARRIVAL = GamePanel.LAUNCH_ARRIVE / (double) GamePanel.TICKS_PER_SECOND;
 
     /**
      * THE BRIDGE from the intro theme (Deep Space, in D) into the lobby's (Starlight Lounge,
-     * which opens on Fmaj9), played as the ship jumps to hyperspace. Airy voices on A and E,
-     * notes the two themes share, swell up with a rush of air and rising sparkles while the
-     * intro fades away. At the flash they land on a soft low thump and a bell chord, with
-     * the Fmaj9 the lounge begins on held underneath as the lounge fades in.
+     * which opens on Fmaj9), played as the camera follows the ship up to the stars. Airy
+     * voices on A and E, notes the two themes share, swell up with a rush of air and rising
+     * sparkles while the intro fades away. As the title settles into place they land on a
+     * soft low thump and a bell chord, with the Fmaj9 the lounge begins on held underneath
+     * as the lounge fades in.
      */
     static short[] launchBridge() {
 
@@ -1606,12 +1607,12 @@ final class SoundSynth {
         float[] b = buf(5.0);
         float[] warm = wavetable(new double[]{1.0, 0.45, 0.2, 0.08});
 
-        // The swell: airy voices growing towards the flash
+        // The swell: airy voices growing towards the arrival
         for (int n : new int[]{57, 64, 69, 76}) {
             held(b, 0.0, arrive + 0.3, hz(n), oo(n), 0.10, arrive - 0.1, 0.35, 3, 10, 0.002);
         }
 
-        // A rush of air: noise that grows louder and brighter, then stops at the flash
+        // A rush of air: noise that grows louder and brighter, then stops at the arrival
         int count = (int) (arrive * RATE);
         double y = 0;
         for (int i = 0; i < count; i++) {
@@ -1622,7 +1623,7 @@ final class SoundSynth {
             b[i] += (float) (y * Math.pow(t, 2.6) * end * 0.5);
         }
 
-        // Sparkles rising into the flash
+        // Sparkles rising into the arrival
         int[] sparkle = {76, 81, 88, 93};
         for (int i = 0; i < sparkle.length; i++) {
             bell(b, arrive - 0.62 + i * 0.15, sparkle[i], 0.035 + 0.01 * i);

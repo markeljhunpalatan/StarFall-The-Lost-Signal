@@ -54,12 +54,15 @@ public final class SoundManager {
     private static final float MUSIC_VOLUME = 0.55f;
     private static final String SOUND_FOLDER = "resources/sounds/";
 
+    /** Start with -Dstarfall.mute=true to keep the game silent (for the automated tests): no sound line is opened. */
+    static final boolean MUTE = Boolean.getBoolean("starfall.mute");
+
     private static SoundManager instance;
 
     public static synchronized SoundManager get() {
 
         if (instance == null) {
-            instance = new SoundManager(true);
+            instance = new SoundManager(!MUTE);
         }
 
         return instance;

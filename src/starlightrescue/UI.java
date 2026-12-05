@@ -716,6 +716,12 @@ final class UI {
         }
     }
 
+    /** How wide keycap(...) draws a key, without drawing it. */
+    static int keycapWidth(Graphics2D g, String label) {
+        g.setFont(bold(12f));
+        return Math.max(24, width(g, label) + 16);
+    }
+
     /** A keyboard key badge. Returns how wide it was. */
     static int keycap(Graphics2D g, String label, int x, int y) {
 
@@ -784,7 +790,7 @@ final class UI {
     // ---------------------------------------------------------------
     enum Icon {
         HEART, COIN, BOLT, SHIELD, REPAIR, AMMO, CANNON, ENGINE, ARMOR, WRENCH,
-        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR, CLOCK
+        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR, CLOCK, LOCK
     }
 
     /**
@@ -814,6 +820,7 @@ final class UI {
         "...#...../..##...../.######../..##...#./...#....#/........#/.......#./.######..",
         "....#..../...###.../...#+#.../####+####/.#######./..#####../..##.##../.##...##./.#.....#.",
         "..#####../.#.....#./#...#...#/#...#...#/#...###.#/#.......#/#.......#/.#.....#./..#####..",
+        "...###.../..#...#../..#...#../.#######./.#+++++#./.#++k++#./.#++k++#./.#######./.-------.",
     };
 
     /** Icons, painted once per kind, size and colour, then copied. */
