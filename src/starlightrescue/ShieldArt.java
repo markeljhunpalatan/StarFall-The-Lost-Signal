@@ -135,6 +135,11 @@ final class ShieldArt {
         return (int) Math.round(v / PX) * PX;
     }
 
+    /** How big the field is drawn round a ship of w x h (screen pixels): {width, height}. */
+    static int[] fieldSize(int w, int h) {
+        return new int[]{(w + PAD_X * 2) / PX * PX, (h + PAD_Y * 2) / PX * PX};
+    }
+
     /** The two pictures for a ship this size, painted once and kept. */
     private static BufferedImage[] pictures(int w, int h, boolean gold) {
 

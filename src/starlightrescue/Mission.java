@@ -20,6 +20,7 @@ public class Mission {
         final double at;          // 0.0 - 1.0 progress
         final String speaker;
         final String text;
+        String alone;             // what is said instead if she was not in the pod (ADVENTURE), or null
 
         Radio(double at, String speaker, String text) {
             this.at = at;
@@ -181,6 +182,12 @@ public class Mission {
         return this;
     }
 
+    /** What the radio line added last says instead when she was not in the pod (see GamePanel.adventureFoundHer). */
+    Mission alone(String text) {
+        radioLines.get(radioLines.size() - 1).alone = text;
+        return this;
+    }
+
     Mission loadout(int cannons, int ammo, int engines, int hull) {
         preset = new int[]{cannons, ammo, engines, hull};
         return this;
@@ -287,6 +294,7 @@ public class Mission {
             .speed(1.3, 0.50)
             .fierce(1.6, 2.4)
             .radio(0.0, "PILOT", "A wormhole! It's unstable - I have to get her through!")
+            .alone("A wormhole! It's unstable - but it's the only way home.")
             .radio(0.45, "COMMAND", "Hull is holding! Keep going, pilot!")
             .radio(0.8, "PILOT", "Almost there... hold together, just a little longer!")
             // When the timer runs out, the golem climbs out of the light and blocks the way home

@@ -646,7 +646,7 @@ public class Upgrades {
                 if (p2 == 0) {
                     return "Speed " + SPEED[p1 - 1];
                 }
-                return "SHIFT boost, recharges in " + seconds(BOOST_COOLDOWN[p2]);
+                return "Boost dash, recharges in " + seconds(BOOST_COOLDOWN[p2]);
 
             default:
                 if (p2 == 0) {

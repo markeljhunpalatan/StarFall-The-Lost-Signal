@@ -16,7 +16,7 @@ import java.util.Random;
  *
  * It can also be shown forming (see draw with "form"): the stars start scattered far
  * out and spiral in to their places, the middle first, the haze gathers, and the core
- * ignites with a burst of light. The launch into the lobby plays this.
+ * ignites with a burst of light.
  */
 final class LobbyBackdrop {
 
