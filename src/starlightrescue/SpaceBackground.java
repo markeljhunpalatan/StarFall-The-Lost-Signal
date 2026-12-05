@@ -6,8 +6,11 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
+import java.awt.Shape;
 import java.awt.Stroke;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
@@ -21,7 +24,7 @@ import java.util.Random;
  */
 public class SpaceBackground {
 
-    public enum Scene { DEFAULT, EARTH, DEEP_SPACE, MOTHERSHIP, WORMHOLE, BLACK_HOLE }
+    public enum Scene { DEFAULT, EARTH, DEEP_SPACE, MOTHERSHIP, WORMHOLE, BLACK_HOLE, ALIEN_SPACE }
 
     private static final int STAR_COUNT = 110;
 
@@ -37,6 +40,11 @@ public class SpaceBackground {
 
     private Scene scene = Scene.DEFAULT;
     private int tick = 0;
+
+    // ALIEN_SPACE (Expedition mode): the last world you reached (or Earth, before your
+    // first trip) falls behind, and the world you are flying to comes into view
+    private Planet leftBehind;
+    private Planet ahead;
 
     // Pictures that are expensive to paint are kept, so each frame only copies them.
     // The sky is kept per scene. The nebula is painted small and scaled up. The Earth's
@@ -62,6 +70,12 @@ public class SpaceBackground {
         this.scene = scene;
     }
 
+    /** The worlds of the ALIEN_SPACE scene: the one you left (null = Earth) and the one ahead (or null). */
+    void setWorlds(Planet left, Planet next) {
+        this.leftBehind = left;
+        this.ahead = next;
+    }
+
     public void update() {
 
         tick++;
@@ -84,9 +98,7 @@ public class SpaceBackground {
      */
     public void draw(Graphics2D g, double progress) {
 
-        drawSkyCached(g);
-        drawNebula(g);
-        drawStars(g);
+        drawBackdrop(g);
 
         switch (scene) {
 
@@ -107,15 +119,48 @@ public class SpaceBackground {
 
             case WORMHOLE:
                 drawWormhole(g, (int) (760 + 70 * progress), 310,
-                             (int) (50 + 230 * progress));
+                             (int) (50 + 230 * progress), true);
                 break;
 
             case BLACK_HOLE:
                 BlackHoleArt.draw(g, tick);
                 break;
 
+            case ALIEN_SPACE:
+                drawAlienSpace(g, progress);
+                break;
+
             default:
                 break;
+        }
+    }
+
+    /** Just the sky, its nebula and the stars, with none of the scene's planets (for scenes that draw their own). */
+    void drawBackdrop(Graphics2D g) {
+        drawSkyCached(g);
+        drawNebula(g);
+        drawStars(g);
+    }
+
+    /**
+     * Expedition flights: the last world you reached shrinks away at the bottom left
+     * (whether you landed on it or not; Earth on your first trip), and the world you
+     * are heading for is in sight from the start, growing at the right as you get closer.
+     */
+    private void drawAlienSpace(Graphics2D g, double progress) {
+
+        int r = Math.max(8, (int) (120 - 92 * progress)) / 4 * 4;      // in steps of 4, so few sizes are painted
+        int cx = (int) (70 - 55 * progress);
+        int cy = (int) (470 - 120 * progress);
+        if (leftBehind == null) {
+            drawEarth(g, cx, cy, r);
+        } else {
+            leftBehind.drawPortrait(g, cx, cy, r, tick);
+        }
+
+        if (ahead != null) {
+            int ar = (int) (28 + 72 * progress) / 4 * 4;
+            ahead.drawPortrait(g, (int) (790 - 70 * progress), (int) (120 + 30 * progress), ar, tick);
         }
     }
 
@@ -211,6 +256,16 @@ public class SpaceBackground {
             case BLACK_HOLE:
                 a = new Color(110, 40, 150, 50);
                 b = new Color(190, 100, 40, 35);
+                break;
+            case ALIEN_SPACE:
+                // The nebula takes the colours of the world you left
+                if (leftBehind != null) {
+                    a = UI.alpha(leftBehind.hazard(), 60);
+                    b = UI.alpha(leftBehind.creature(), 50);
+                } else {
+                    a = new Color(90, 40, 160, 70);
+                    b = new Color(30, 90, 170, 60);
+                }
                 break;
             default:
                 a = new Color(60, 50, 140, 35);
@@ -321,30 +376,96 @@ public class SpaceBackground {
         return pair;
     }
 
-    /** The wormhole. Also used by the story screens. */
+    // The wormhole's moving parts, from fixed seeds: matter turning in its disk, and
+    // motes of dust and light falling in. Each is {phase, angle, speed, size}.
+    private static final double[][] DISK = seeds(120, 5);
+    private static final double[][] MOTES = seeds(44, 9);
+
+    private static double[][] seeds(int count, long seed) {
+        Random r = new Random(seed);
+        double[][] s = new double[count][];
+        for (int i = 0; i < count; i++) {
+            s[i] = new double[]{r.nextDouble(), r.nextDouble(), r.nextDouble(), r.nextDouble()};
+        }
+        return s;
+    }
+
+    /**
+     * The wormhole. Also used by the story screens and the cut scenes. From the back:
+     *
+     *   a halo of bent light, and motes of matter spiralling in;
+     *   the far half of its glowing disk;
+     *   the throat - a sphere of light from somewhere else - with arms turning inside it;
+     *   its bright edge (the photon ring), and a faint echo of it further out;
+     *   the near half of the disk, crossing in front;
+     *   and the white-hot core.
+     */
     void drawWormhole(Graphics2D g, int cx, int cy, int radius) {
+        drawWormhole(g, cx, cy, radius, false);
+    }
+
+    /**
+     * The wormhole, calm or not. Behind a mission ("calm") it leaves out the motes - in
+     * a fight they would look like shots - and draws its disk fainter and with less in it.
+     */
+    void drawWormhole(Graphics2D g, int cx, int cy, int radius, boolean calm) {
 
         if (radius < 4) {
             return;
         }
 
-        float glow = radius * 1.6f;
+        Stroke oldStroke = g.getStroke();
+        Shape oldClip = g.getClip();
+        double r = radius;
+        double pulse = 0.5 + 0.5 * Math.sin(tick * 0.06);
+
+        // The halo: light bent round the wormhole
+        float glow = radius * 1.75f;
         g.setPaint(new RadialGradientPaint(
             new Point2D.Float(cx, cy), glow,
-            new float[]{0f, 0.5f, 1f},
-            new Color[]{new Color(210, 240, 255, 200),
-                        new Color(120, 60, 255, 120),
-                        new Color(60, 0, 160, 0)}
+            new float[]{0f, 0.45f, 0.62f, 1f},
+            new Color[]{new Color(210, 240, 255, 210),
+                        new Color(130, 80, 255, 130),
+                        new Color(90, 40, 200, 60),
+                        new Color(40, 0, 120, 0)}
         ));
         g.fill(new Ellipse2D.Double(cx - glow, cy - glow, glow * 2, glow * 2));
 
-        // Spinning spiral arms
-        Stroke oldStroke = g.getStroke();
+        // Motes of matter spiralling in, each with a short tail
+        for (double[] m : calm ? new double[0][] : MOTES) {
+            double p = (m[0] + tick * (0.003 + m[2] * 0.004)) % 1.0;        // 0 = far out, 1 = at the edge
+            double dist = r * (2.7 - p * 1.7);
+            double ang = m[1] * Math.PI * 2 + p * 3.4;
+            double x = cx + Math.cos(ang) * dist;
+            double y = cy + Math.sin(ang) * dist * 0.9;
+            double tx = cx + Math.cos(ang - 0.2) * (dist + r * 0.14);
+            double ty = cy + Math.sin(ang - 0.2) * (dist + r * 0.14) * 0.9;
+            int a = (int) (210 * Math.min(1, p * 2.4) * (1 - Math.max(0, p - 0.85) / 0.15));
+            g.setStroke(new BasicStroke((float) (1 + m[3] * 1.6 * Math.min(2.5, r / 120))));
+            g.setColor(new Color(205, 225, 255, Math.max(0, Math.min(255, a))));
+            g.draw(new Line2D.Double(tx, ty, x, y));
+        }
 
+        drawDisk(g, cx, cy, r, false, calm);
+
+        // The throat: a sphere of light from somewhere else, ringed by its bright edge
+        g.setPaint(new RadialGradientPaint(
+            new Point2D.Float(cx, cy), radius,
+            new float[]{0f, 0.35f, 0.78f, 0.93f, 1f},
+            new Color[]{new Color(235, 250, 255),
+                        new Color(120, 170, 255),
+                        new Color(40, 16, 110),
+                        new Color(150, 110, 255),
+                        new Color(220, 200, 255, 0)}
+        ));
+        g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
+
+        // Spinning spiral arms inside it
+        g.clip(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
         for (int i = 0; i < 9; i++) {
 
             float f = i / 9f;
-            int r = (int) (radius * (0.25 + f * 0.9));
+            int ar = (int) (radius * (0.2 + f * 0.85));
 
             g.setStroke(new BasicStroke(2f + (1 - f) * 3f));
             g.setColor(new Color(130 + (int) (100 * (1 - f)),
@@ -352,19 +473,73 @@ public class SpaceBackground {
                                  255, 190 - i * 12));
 
             int start = (int) (tick * (3 + (1 - f) * 4) + i * 40) % 360;
-            g.drawArc(cx - r, cy - r, r * 2, r * 2, start, 110);
-            g.drawArc(cx - r, cy - r, r * 2, r * 2, start + 180, 80);
+            g.drawArc(cx - ar, cy - ar, ar * 2, ar * 2, start, 110);
+            g.drawArc(cx - ar, cy - ar, ar * 2, ar * 2, start + 180, 80);
         }
+        g.setClip(oldClip);
 
-        g.setStroke(oldStroke);
+        // The photon ring, and a fainter echo of it further out
+        g.setStroke(new BasicStroke((float) Math.max(1.5, r * 0.03)));
+        g.setColor(new Color(235, 225, 255, (int) (150 + 80 * pulse)));
+        g.draw(new Ellipse2D.Double(cx - r * 0.98, cy - r * 0.98, r * 1.96, r * 1.96));
+        g.setStroke(new BasicStroke(1.2f));
+        g.setColor(new Color(190, 170, 255, (int) (55 + 50 * pulse)));
+        g.draw(new Ellipse2D.Double(cx - r * 1.16, cy - r * 1.16, r * 2.32, r * 2.32));
 
-        // Bright core
-        float core = radius * 0.35f;
+        drawDisk(g, cx, cy, r, true, calm);
+
+        // The white-hot core
+        float core = radius * 0.34f;
         g.setPaint(new RadialGradientPaint(
             new Point2D.Float(cx, cy), core,
             new float[]{0f, 1f},
-            new Color[]{new Color(255, 255, 255, 230), new Color(200, 170, 255, 0)}
+            new Color[]{new Color(255, 255, 255, 235), new Color(200, 170, 255, 0)}
         ));
         g.fill(new Ellipse2D.Double(cx - core, cy - core, core * 2, core * 2));
+
+        g.setStroke(oldStroke);
+    }
+
+    /**
+     * Half of the wormhole's disk, seen almost edge on: the far half (above the middle)
+     * goes behind the throat, the near half in front. A soft band, and bits of matter
+     * racing round it - faster near the middle, brighter on the side coming towards us.
+     */
+    private void drawDisk(Graphics2D g, int cx, int cy, double r, boolean front, boolean calm) {
+
+        double tilt = 0.24;
+        double band = r * 1.55;
+
+        // The band itself
+        g.setStroke(new BasicStroke((float) (r * 0.22)));
+        g.setColor(new Color(160, 120, 255, front ? 46 : 34));
+        g.draw(new Arc2D.Double(cx - band, cy - band * tilt, band * 2, band * 2 * tilt, front ? 180 : 0, 180, Arc2D.OPEN));
+        g.setStroke(new BasicStroke((float) Math.max(1.2, r * 0.025)));
+        g.setColor(new Color(225, 215, 255, front ? 130 : 80));
+        g.draw(new Arc2D.Double(cx - band, cy - band * tilt, band * 2, band * 2 * tilt, front ? 180 : 0, 180, Arc2D.OPEN));
+
+        // The matter racing round it
+        double size = Math.min(9, Math.max(1.2, r / 70));
+        for (int i = 0; i < DISK.length; i += calm ? 3 : 1) {
+            double[] d = DISK[i];
+            double rr = r * (1.18 + d[0] * 0.85);
+            double speed = 0.022 / (0.35 + d[0]);
+            double ang = d[1] * Math.PI * 2 + tick * speed;
+            double s = Math.sin(ang);
+            if ((s >= 0) != front) {
+                continue;
+            }
+            double x = cx + Math.cos(ang) * rr;
+            double y = cy + s * rr * tilt;
+            double px = cx + Math.cos(ang - 0.07) * rr;
+            double py = cy + Math.sin(ang - 0.07) * rr * tilt;
+            double bright = 0.45 + 0.55 * (0.5 - 0.5 * Math.cos(ang));        // the left side comes towards us
+            int a = (int) (255 * bright * (front ? 0.95 : 0.6) * (calm ? 0.55 : 1));
+            Color c = (d[3] > 0.82) ? new Color(255, 205, 240, a)
+                    : (d[0] < 0.4 ? new Color(225, 240, 255, a) : new Color(185, 140, 255, a));
+            g.setStroke(new BasicStroke((float) (size * (0.6 + d[3] * 0.8)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(c);
+            g.draw(new Line2D.Double(px, py, x, y));
+        }
     }
 }

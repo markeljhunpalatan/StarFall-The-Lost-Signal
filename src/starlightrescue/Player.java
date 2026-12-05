@@ -8,8 +8,12 @@ import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.RadialGradientPaint;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.RescaleOp;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -34,6 +38,16 @@ import java.util.Map;
  *   - ENGINES MK II: a glowing thruster behind the flames
  *   - HULL MK II  : green nano-repair sparkles travelling around the hull
  * Damaged parts show too: smoking engines and sparking guns.
+ *
+ * THE ENGINE TRAIL: a ribbon of light streams from the exhaust, in the colour of the ship's
+ * shots. It drifts back as the ship flies on, so it curves when the ship turns, grows with
+ * the ENGINES upgrade, flares while boosting and fades when the engines are damaged.
+ *
+ * THE BOOST (SHIFT) has its own animation, the same on every ship but sized to its hull
+ * and in the colour of its shots: the hull flashes, a ring of light and a puff of sparks
+ * burst where the dash starts, small side jets fire against the way it dashes, the ship
+ * stretches along the dash and settles at the end, and it leaves glowing ghosts of
+ * itself and streaks of light along its path.
  */
 public class Player {
 
@@ -78,6 +92,29 @@ public class Player {
 
     private int boostTimer = 0;
     private int boostDirection = 0;
+
+    // The boost's look (see drawBoostTrail and drawBoostJets): how long since it started
+    // (-1 = no boost), where it started, and the ghosts it leaves along its path
+    static final int BOOST_FX_TICKS = 30;           // how long the boost's effects last
+    private static final int GHOST_LIFE = 12;       // how long each ghost takes to fade
+    private static final int GHOST_GAP = 3;         // a ghost is left every this many ticks of the dash
+    private int boostAge = -1;
+    private int boostFromX;
+    private int boostFromY;
+    private final int[][] ghosts = new int[BOOST_TICKS / GHOST_GAP + 1][];  // x, y and age of each ghost (null = none)
+    private int ghostNext = 0;
+
+    // The engine trail (see drawTrail): where the exhaust was over the last ticks, drifting
+    // back as the ship flies on. trail[trailHead] is the newest point.
+    private static final int TRAIL_POINTS = 16;
+    private static final double TRAIL_DRIFT = 4.5;  // how far back the trail drifts each tick
+    private final double[][] trail = new double[TRAIL_POINTS][2];
+    private int trailCount = 0;
+    private int trailHead = 0;
+    private boolean plain = false;                  // drawPlain: just the ship, no trail or boost effects
+
+    /** The ghost (a flat silhouette in the colour of its shots) of each ship class, made once. */
+    private static final Map<Integer, BufferedImage> GHOST_PICTURES = new HashMap<>();
 
     // Upgrade levels that decide how the ship looks
     private int engines = 1;
@@ -232,7 +269,8 @@ public class Player {
         exactX += velX;
 
         // Boost: a short, very fast dash
-        if (boostTimer > 0) {
+        boolean dashing = boostTimer > 0;
+        if (dashing) {
             boostTimer--;
             exactY += boostDirection * BOOST_SPEED;
         }
@@ -244,6 +282,64 @@ public class Player {
         x = (int) Math.round(exactX);
         y = (int) Math.round(exactY);
 
+        ageBoost(dashing);
+        growTrail();
+
+    }
+
+    /** The trail drifts back, and gets a new point where the exhaust is now. */
+    private void growTrail() {
+
+        double[] now = exhaust(hover(), tilt());
+
+        // A jump (the ship was moved somewhere) starts the trail again
+        if (trailCount > 0 && Math.abs(now[0] - trail[trailHead][0]) + Math.abs(now[1] - trail[trailHead][1]) > 80) {
+            trailCount = 0;
+        }
+        for (int i = 0; i < trailCount; i++) {
+            trail[(trailHead - i + TRAIL_POINTS) % TRAIL_POINTS][0] -= TRAIL_DRIFT;
+        }
+        trailHead = (trailHead + 1) % TRAIL_POINTS;
+        trail[trailHead][0] = now[0];
+        trail[trailHead][1] = now[1];
+        trailCount = Math.min(TRAIL_POINTS, trailCount + 1);
+    }
+
+    /** The gentle hover: how far the ship is drawn below its spot. */
+    private double hover() {
+        return Math.sin(tick * 0.08) * 1.5;
+    }
+
+    /** The tilt that follows the vertical movement (radians). */
+    private double tilt() {
+        return Math.max(-0.12, Math.min(0.12, getVelocityY() * 0.025));
+    }
+
+    /** Where the exhaust is on the screen, just behind the nozzle, for this hover and tilt. */
+    private double[] exhaust(double bob, double tilt) {
+
+        double dx = (hull.width * NOZZLE_X - 6 - hull.width / 2.0) * hull.scale;
+        double dy = (hull.height * NOZZLE_Y - hull.height / 2.0) * hull.scale;
+        double cos = Math.cos(tilt);
+        double sin = Math.sin(tilt);
+        return new double[]{x + width / 2.0 + dx * cos - dy * sin, y + height / 2.0 + bob + dx * sin + dy * cos};
+    }
+
+    /** The boost's effects grow older; while the ship dashes it leaves a ghost each tick. */
+    private void ageBoost(boolean dashing) {
+
+        if (boostAge >= 0 && ++boostAge > BOOST_FX_TICKS) {
+            boostAge = -1;
+        }
+        for (int i = 0; i < ghosts.length; i++) {
+            if (ghosts[i] != null && ++ghosts[i][2] > GHOST_LIFE) {
+                ghosts[i] = null;
+            }
+        }
+        if (dashing && boostTimer % GHOST_GAP == GHOST_GAP - 1) {
+            ghosts[ghostNext] = new int[]{x, y, 0};
+            ghostNext = (ghostNext + 1) % ghosts.length;
+        }
     }
 
     /** Moves a speed toward a target by at most rate. Stopping is quicker than starting. */
@@ -279,6 +375,9 @@ public class Player {
         }
 
         boostTimer = BOOST_TICKS;
+        boostAge = 0;
+        boostFromX = x + width / 2;
+        boostFromY = y + height / 2;
 
     }
 
@@ -350,6 +449,10 @@ public class Player {
         exactY = py;
         velX = 0;
         velY = 0;
+        boostTimer = 0;
+        boostAge = -1;
+        java.util.Arrays.fill(ghosts, null);
+        trailCount = 0;
 
     }
 
@@ -357,12 +460,18 @@ public class Player {
     // DRAWING
     // ===============================================================
 
-    public void draw(Graphics g) {
+    /** Draws just the ship, without its trail or the boost's effects (for the picture taken when it breaks apart). */
+    public void drawPlain(Graphics g) {
 
-        // While invulnerable the ship blinks
-        if (blinking && (tick / 4) % 2 == 0) {
-            return;
+        plain = true;
+        try {
+            draw(g);
+        } finally {
+            plain = false;
         }
+    }
+
+    public void draw(Graphics g) {
 
         Graphics2D g2 = (Graphics2D) g.create();
 
@@ -370,36 +479,51 @@ public class Player {
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 
         // A gentle hover, and a tilt that follows the vertical movement
-        double bob = Math.sin(tick * 0.08) * 1.5;
-        double tilt = Math.max(-0.12, Math.min(0.12, getVelocityY() * 0.025));
+        double bob = hover();
+        double tilt = tilt();
 
+        // The engine trail stays while the ship blinks
+        if (!plain) {
+            drawTrail(g2, bob, tilt);
+        }
+
+        // While invulnerable the ship blinks
+        if (blinking && (tick / 4) % 2 == 0) {
+            g2.dispose();
+            return;
+        }
+
+        if (!plain) {
+            drawBoostTrail(g2);
+        }
         drawEngineGlow(g2, bob);
 
         AffineTransform screen = g2.getTransform();
 
-        // Work in hull pixels from here: centre on the hitbox, then scale the hull to its drawn size
+        // Work in hull pixels from here: centre on the hitbox, then scale the hull to its drawn
+        // size (stretched along a boost dash, and settling after it)
+        double[] squash = boostSquash();
         g2.translate(x + width / 2.0, y + height / 2.0 + bob);
         g2.rotate(tilt);
-        g2.scale(hull.scale, hull.scale);
+        g2.scale(hull.scale * squash[0], hull.scale * squash[1]);
         g2.translate(-hull.width / 2.0, -hull.height / 2.0);
 
         drawThrusters(g2);
+        drawBoostJets(g2);
 
         BufferedImage picture = hull.picture;
-
-        // Afterimages while boosting
-        if (boostTimer > 0 && picture != null) {
-            for (int i = 1; i <= 3; i++) {
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f / i));
-                g2.drawImage(picture, 0, -boostDirection * i * 10, null);
-            }
-            g2.setComposite(AlphaComposite.SrcOver);
-        }
 
         if (picture != null) {
             g2.drawImage(picture, 0, 0, null);
         } else {
             drawFallbackHull(g2);
+        }
+
+        // The hull flashes as the boost fires
+        if (boostAge >= 0 && boostAge < 6 && ghostPicture() != null) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (0.75 * (1 - boostAge / 6.0))));
+            g2.drawImage(ghostPicture(), 0, 0, null);
+            g2.setComposite(AlphaComposite.SrcOver);
         }
 
         drawMuzzle(g2);
@@ -413,8 +537,8 @@ public class Player {
         drawDamage(g2);
 
         // The shield: a pixel force field round the ship, and its pieces flying when it breaks
-        int shipW = (int) Math.round(Math.max(width, hull.drawWidth));
-        int shipH = (int) Math.round(Math.max(height, hull.height * hull.scale));
+        int shipW = shieldShipWidth();
+        int shipH = shieldShipHeight();
         if (shielded) {
             ShieldArt.draw(g2, x + width / 2, y + height / 2, shipW, shipH, tick, shieldLeft, goldShield);
         }
@@ -465,6 +589,202 @@ public class Player {
             g2.fillOval((int) Math.round(nozzleX - 6 - glow / 2.0), (int) Math.round(nozzleY - 4 - glow / 4.0),
                         glow, glow / 2);
         }
+    }
+
+    /** The engine trail: a ribbon of light from the exhaust back along where it has been. */
+    private void drawTrail(Graphics2D g2, double bob, double tilt) {
+
+        if (trailCount < 3) {
+            return;
+        }
+        double[] now = exhaust(bob, tilt);
+        double[][] points = new double[trailCount + 1][];
+        points[0] = now;
+        for (int i = 0; i < trailCount; i++) {
+            double[] p = trail[(trailHead - i + TRAIL_POINTS) % TRAIL_POINTS];
+            // Never ahead of the exhaust: flying backward, the trail bunches up behind the ship
+            points[i + 1] = new double[]{Math.min(p[0], now[0] - (i + 1) * 1.5), p[1]};
+        }
+
+        double size = (0.95 + 0.2 * engines) * hull.drawWidth / 70.0;
+        double strength = 1;
+        if (boostTimer > 0) {
+            size *= 1.35;
+            strength = 1.5;
+        }
+        if (engineDamage >= 3) {
+            strength *= 0.35;
+        } else if (engineDamage == 2) {
+            strength *= 0.65;
+        }
+        IntroShip.ribbon(g2, points, size, strength, boostColour());
+    }
+
+    // BOOST: see the class comment. Drawn behind the ship: the ring and sparks where the dash
+    // started, the ghosts along its path and the streaks of light; on the hull: the side
+    // jets, the stretch and the flash.
+
+    /** The colour of the boost's light: the ship's own (the colour of its shots). */
+    private Color boostColour() {
+        return Sprites.vivid(hull.shotHue, 0.5f);
+    }
+
+    /** The ship as a flat silhouette in the boost's colour (null if the ship picture is missing). */
+    private BufferedImage ghostPicture() {
+
+        if (hull.picture == null) {
+            return null;
+        }
+        int c = Math.max(0, Math.min(SHIP_FOR_CLASS.length - 1, classIndex));
+        BufferedImage ghost = GHOST_PICTURES.get(c);
+        if (ghost == null) {
+            BufferedImage plain = new BufferedImage(hull.picture.getWidth(), hull.picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D pg = plain.createGraphics();
+            pg.drawImage(hull.picture, 0, 0, null);
+            pg.dispose();
+            Color light = UI.mix(boostColour(), Color.WHITE, 0.3);
+            ghost = new RescaleOp(new float[]{0, 0, 0, 1},
+                                  new float[]{light.getRed(), light.getGreen(), light.getBlue(), 0}, null).filter(plain, null);
+            GHOST_PICTURES.put(c, ghost);
+        }
+        return ghost;
+    }
+
+    /** How the hull is stretched by a boost: {across, along the dash}. */
+    private double[] boostSquash() {
+
+        if (boostAge < 0) {
+            return new double[]{1, 1};
+        }
+        if (boostAge < BOOST_TICKS) {
+            double s = Math.sin(Math.PI * Math.min(1.0, (boostAge + 1) / (double) BOOST_TICKS));
+            return new double[]{1 - 0.07 * s, 1 + 0.16 * s};
+        }
+        double settle = (boostAge - BOOST_TICKS) / 9.0;
+        if (settle < 1) {
+            double v = Math.sin(Math.PI * settle);
+            return new double[]{1 + 0.05 * v, 1 - 0.08 * v};
+        }
+        return new double[]{1, 1};
+    }
+
+    /** Behind the ship: the ring and sparks where the boost fired, the ghosts along the dash, and streaks of light. */
+    private void drawBoostTrail(Graphics2D g2) {
+
+        if (boostAge < 0) {
+            return;
+        }
+        Color c = boostColour();
+        double size = Math.max(width, hull.drawWidth);
+
+        // A ring of light bursting out where the dash started (seen edge on), then a second
+        for (int k = 0; k < 2; k++) {
+            double q = (boostAge - k * 4) / 14.0;
+            if (q < 0 || q >= 1) {
+                continue;
+            }
+            double rx = size * (0.5 + 0.9 * q);
+            double ry = rx * 0.3;
+            g2.setStroke(new BasicStroke((float) (0.8 + 3 * (1 - q))));
+            g2.setColor(alpha(UI.mix(Color.WHITE, c, q), (int) (230 * Math.pow(1 - q, 1.2) * (k == 0 ? 1 : 0.6))));
+            g2.draw(new Ellipse2D.Double(boostFromX - rx, boostFromY - ry, rx * 2, ry * 2));
+        }
+        if (boostAge < 8) {
+            double q = boostAge / 8.0;
+            double r = size * 0.55 * (1 + q);
+            g2.setPaint(new RadialGradientPaint(new Point2D.Double(boostFromX, boostFromY), (float) r,
+                new float[]{0f, 1f}, new Color[]{alpha(UI.mix(c, Color.WHITE, 0.5), (int) (150 * (1 - q))), alpha(c, 0)}));
+            g2.fill(new Ellipse2D.Double(boostFromX - r, boostFromY - r, r * 2, r * 2));
+        }
+
+        // A puff of sparks, thrown back against the dash, each a short streak
+        if (boostAge < 18) {
+            double back = (boostDirection < 0) ? Math.PI / 2 : -Math.PI / 2;
+            int a = (int) (255 * (1 - boostAge / 18.0));
+            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (int i = 0; i < 12; i++) {
+                double angle = back + ((i * 0.618034) % 1.0 - 0.5) * 2.4;
+                double speed = (2.6 + (i * 0.37 % 1.0) * 3.2) * (size / 60.0);
+                double far = speed * boostAge * (1 - boostAge / 36.0);
+                double near = speed * Math.max(0, boostAge - 2.5) * (1 - Math.max(0, boostAge - 2.5) / 36.0);
+                g2.setColor(alpha(i % 3 == 0 ? new Color(255, 230, 170) : (i % 3 == 1 ? Color.WHITE : c), a));
+                g2.draw(new java.awt.geom.Line2D.Double(boostFromX + Math.cos(angle) * near, boostFromY + Math.sin(angle) * near,
+                                                        boostFromX + Math.cos(angle) * far, boostFromY + Math.sin(angle) * far));
+            }
+            g2.setStroke(new BasicStroke(1f));
+        }
+
+        // The ghosts it leaves along its path, fading
+        BufferedImage ghost = ghostPicture();
+        if (ghost != null) {
+            for (int[] gh : ghosts) {
+                if (gh == null) {
+                    continue;
+                }
+                float a = (float) (0.55 * Math.pow(1 - gh[2] / (double) GHOST_LIFE, 1.3));
+                if (a <= 0.01) {
+                    continue;
+                }
+                AffineTransform t = new AffineTransform();
+                t.translate(gh[0] + width / 2.0, gh[1] + height / 2.0);
+                t.scale(hull.scale, hull.scale * (1 + 0.1 * (1 - gh[2] / (double) GHOST_LIFE)));
+                t.translate(-hull.width / 2.0, -hull.height / 2.0);
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
+                g2.drawImage(ghost, t, null);
+            }
+            g2.setComposite(AlphaComposite.SrcOver);
+        }
+
+        // Streaks of light behind it while it dashes, fading just after
+        double streak = (boostAge < BOOST_TICKS) ? 1 : 1 - (boostAge - BOOST_TICKS) / 7.0;
+        if (streak > 0) {
+            int trailing = (boostDirection < 0) ? y + (int) (height * 0.8) : y + (int) (height * 0.2);
+            int dir = -boostDirection;
+            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (int i = 0; i < 6; i++) {
+                double fx = 0.12 + 0.76 * i / 5.0;
+                int lx = x + (int) Math.round(width * fx);
+                double len = (24 + 46 * ((i * 0.43 + tick * 0.17) % 1.0)) * streak * (size / 60.0);
+                int start = trailing + dir * (int) (4 + 6 * ((i * 0.71) % 1.0));
+                int a = (int) (190 * streak);
+                g2.setPaint(new java.awt.GradientPaint(lx, start, alpha(i % 2 == 0 ? Color.WHITE : c, a),
+                                                       lx, (float) (start + dir * len), alpha(c, 0)));
+                g2.drawLine(lx, start, lx, (int) Math.round(start + dir * len));
+            }
+            g2.setStroke(new BasicStroke(1f));
+        }
+    }
+
+    /** On the hull (in hull pixels): two small jets firing against the dash, flickering. */
+    private void drawBoostJets(Graphics2D g2) {
+
+        if (boostTimer <= 0) {
+            return;
+        }
+        Color c = boostColour();
+        int dir = -boostDirection;                                  // the way the jets point
+        double edge = (dir > 0) ? hull.height * 0.84 : hull.height * 0.16;
+        double fade = Math.min(1.0, boostTimer / 4.0);
+        for (int k = 0; k < 2; k++) {
+            double jx = hull.width * (k == 0 ? 0.3 : 0.6);
+            double flicker = 0.7 + 0.3 * Math.sin(tick * 1.7 + k * 2.1);
+            double len = hull.height * (0.6 + 0.3 * flicker) * fade;
+            double half = Math.max(2.5, hull.height * 0.1);
+            Polygon jet = new Polygon(
+                new int[]{(int) Math.round(jx - half), (int) Math.round(jx + half), (int) Math.round(jx)},
+                new int[]{(int) Math.round(edge), (int) Math.round(edge), (int) Math.round(edge + dir * len)}, 3);
+            g2.setPaint(new java.awt.GradientPaint((float) jx, (float) edge, alpha(Color.WHITE, 240),
+                                                   (float) jx, (float) (edge + dir * len), alpha(c, 0)));
+            g2.fill(jet);
+            g2.setColor(alpha(UI.mix(c, Color.WHITE, 0.4), (int) (170 * fade)));
+            g2.fill(new Ellipse2D.Double(jx - half * 1.8, edge - half * 1.2, half * 3.6, half * 2.4));
+            g2.setColor(alpha(Color.WHITE, (int) (230 * fade)));
+            g2.fill(new Ellipse2D.Double(jx - half * 0.8, edge - half * 0.6, half * 1.6, half * 1.2));
+        }
+    }
+
+    private static Color alpha(Color c, int a) {
+        return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, a)));
     }
 
     /** A soft glow behind the ship, in the colour of its class, so it stands out from the background. */
@@ -681,6 +1001,19 @@ public class Player {
         shieldLeft = Math.max(0, ticksLeft);
         goldShield = overdrive;
         shielded = ticksLeft > 0 || overdrive;
+    }
+
+    /** How big the shield's force field is drawn round the ship: {width, height} (see ShieldArt). */
+    public int[] shieldSize() {
+        return ShieldArt.fieldSize(shieldShipWidth(), shieldShipHeight());
+    }
+
+    private int shieldShipWidth() {
+        return (int) Math.round(Math.max(width, hull.drawWidth));
+    }
+
+    private int shieldShipHeight() {
+        return (int) Math.round(Math.max(height, hull.height * hull.scale));
     }
 
     /** The shield has stopped a hit: it shatters. */

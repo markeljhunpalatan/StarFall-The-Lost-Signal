@@ -1,0 +1,464 @@
+package starlightrescue;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * The pilot on foot (Expedition mode): an astronaut in a white space suit, with a panel
+ * on its chest the colour of their ship.
+ *
+ * A / D run, W (or the up arrow) jumps, and a second press in the air fires the suit's
+ * jets for a double jump. SPACE (or holding the mouse button) fires the blaster: at
+ * the mouse pointer, or straight ahead without one. SHIFT dashes: a quick burst that
+ * nothing can hurt. S drops down through a ledge. How hard the blaster hits and how
+ * fast it fires depends on its upgrades (see Blaster).
+ */
+final class Explorer extends GroundUnit {
+
+    static final int WIDTH = 26;
+    static final int HEIGHT = 42;
+    static final int MAX_HEALTH = 100;
+    private static final double RUN = 3.6;
+    private static final double JUMP = -10.8;
+    private static final double JET_JUMP = -9.6;
+    private static final int DASH_TICKS = 9;
+    private static final double DASH_SPEED = 8.5;
+    private static final int SCALE = 2;
+
+    // What the player is pressing (set by the game's controls)
+    boolean left;
+    boolean right;
+    boolean jumpHeld;
+    boolean fire;
+    boolean dropKey;
+    boolean aiming;                 // the mouse is pointing somewhere on the planet
+    double aimX;                    // where, in world pixels
+    double aimY;
+    private boolean wantJump;
+    private boolean wantDash;
+
+    boolean controllable = true;
+    boolean hidden;                 // aboard the ship (in the ending): not drawn
+    boolean holstered;              // the blaster put away (walking her to the ship in the ending)
+    private final Blaster blaster;
+    private final Color suit;
+    private int tick;
+    private int coyote;             // a moment after running off a ledge when you can still jump
+    private int jumpBuffer;         // a jump pressed just before landing still happens
+    private int airJumps;
+    private int dashTimer;
+    private int dashCooldown;
+    private int dashDir = 1;
+    private int invulnerable;
+    private int fireCooldown;
+    private int muzzle;
+    private int runFrame;
+    private int webbed;             // stuck in a Weaver's web: slow, and short jumps (a dash breaks free)
+
+    Explorer(double x, double y, Blaster blaster, Color suit) {
+        super(x, y, WIDTH, HEIGHT, MAX_HEALTH);
+        this.blaster = blaster;
+        this.suit = suit;
+    }
+
+    void pressJump()  { wantJump = true; jumpHeld = true; }
+    void releaseJump() { jumpHeld = false; }
+    void pressDash()  { wantDash = true; }
+
+    boolean dashing() {
+        return dashTimer > 0;
+    }
+
+    boolean canBeHurt() {
+        return invulnerable == 0 && dashTimer == 0;
+    }
+
+    /** Takes a hit (unless just hit, or dashing), and is knocked back from where it came. */
+    void hurt(int damage, double fromX) {
+
+        if (!canBeHurt()) {
+            return;
+        }
+        health = Math.max(0, health - damage);
+        invulnerable = 60;
+        hurtFlash = 8;
+        vx = (fromX > centerX()) ? -4.5 : 4.5;
+        vy = -4.5;
+    }
+
+    @Override
+    void hurt(int damage) {
+        hurt(damage, centerX() + (facingRight ? 1 : -1));
+    }
+
+    void heal(int amount) {
+        health = Math.min(MAX_HEALTH, health + amount);
+    }
+
+    /** Caught in a web for a while: you move slowly and can't jump as high, until you dash free. */
+    void entangle(int ticks) {
+        if (dashTimer == 0) {
+            webbed = Math.max(webbed, ticks);
+        }
+    }
+
+    boolean webbed() {
+        return webbed > 0;
+    }
+
+    /** Lets go of every control (when the game is paused, nothing stays held down). */
+    void releaseAll() {
+        left = false;
+        right = false;
+        jumpHeld = false;
+        fire = false;
+        dropKey = false;
+    }
+
+    /** Back on their feet in a spare suit, dropping in at x: full health, and safe for a moment. */
+    void revive(double x, double y) {
+        this.x = x;
+        this.y = y;
+        vx = 0;
+        vy = 0;
+        health = MAX_HEALTH;
+        hurtFlash = 0;
+        dashTimer = 0;
+        invulnerable = 150;
+        controllable = true;
+    }
+
+    double gunX() {
+        return centerX() + (facingRight ? 8 : -8);
+    }
+
+    double gunY() {
+        return y + 21;
+    }
+
+    /** Where the blaster points: at the mouse, or straight ahead. */
+    double aimAngle() {
+        if (aiming) {
+            return Math.atan2(aimY - gunY(), aimX - gunX());
+        }
+        return facingRight ? 0 : Math.PI;
+    }
+
+    @Override
+    void update(PlanetLevel level) {
+
+        Terrain t = level.terrain;
+        tick++;
+        if (fireCooldown > 0) {
+            fireCooldown--;
+        }
+        if (invulnerable > 0) {
+            invulnerable--;
+        }
+        if (dashCooldown > 0) {
+            dashCooldown--;
+        }
+        if (hurtFlash > 0) {
+            hurtFlash--;
+        }
+        if (muzzle > 0) {
+            muzzle--;
+        }
+        if (webbed > 0) {
+            webbed--;
+        }
+
+        if (!controllable) {
+            vx *= 0.85;
+            moveOn(t);
+            return;
+        }
+
+        if (aiming) {
+            facingRight = aimX >= centerX();
+        } else if (right && !left) {
+            facingRight = true;
+        } else if (left && !right) {
+            facingRight = false;
+        }
+
+        // Dash: a quick burst sideways that nothing can hurt
+        if (wantDash && dashCooldown == 0 && dashTimer == 0) {
+            dashTimer = DASH_TICKS;
+            dashCooldown = 48;
+            dashDir = (left && !right) ? -1 : (right && !left) ? 1 : (facingRight ? 1 : -1);
+            level.puff(centerX(), y + h - 4, suit, 6);
+            level.sound(SoundManager.Sfx.BOOST);
+            if (webbed > 0) {
+                webbed = 0;                 // the dash tears through the web
+                level.puff(centerX(), centerY(), new Color(236, 236, 226), 10);
+            }
+        }
+        wantDash = false;
+
+        if (dashTimer > 0) {
+            dashTimer--;
+            vx = dashDir * DASH_SPEED;
+            vy = -t.gravity;                // it hangs in the air while dashing
+        } else {
+            double run = webbed > 0 ? RUN * 0.42 : RUN;
+            double target = ((right ? 1 : 0) - (left ? 1 : 0)) * run + level.wind;     // the wind pushes you about
+            vx += (target - vx) * (onGround ? 0.35 : 0.2);
+        }
+
+        // Jumping: a little grace after leaving a ledge, and a press just before landing still counts
+        if (onGround) {
+            coyote = 6;
+            airJumps = 1;
+        } else if (coyote > 0) {
+            coyote--;
+        }
+        if (wantJump) {
+            jumpBuffer = 7;
+            wantJump = false;
+        }
+        if (jumpBuffer > 0) {
+            jumpBuffer--;
+            if (coyote > 0) {
+                vy = webbed > 0 ? JUMP * 0.7 : JUMP;
+                coyote = 0;
+                jumpBuffer = 0;
+            } else if (airJumps > 0 && dashTimer == 0) {
+                vy = webbed > 0 ? JET_JUMP * 0.7 : JET_JUMP;    // the suit's jets: a second jump in the air
+                airJumps--;
+                jumpBuffer = 0;
+                level.puff(centerX(), y + h, new Color(255, 200, 110), 8);
+            }
+        }
+        if (!jumpHeld && vy < -4) {
+            vy = -4;                        // let go early for a short hop
+        }
+
+        dropThrough = dropKey;
+        moveOn(t);
+
+        if (fire && fireCooldown == 0) {
+            shoot(level);
+        }
+
+        if (onGround && Math.abs(vx) > 0.6) {
+            runFrame++;
+        } else {
+            runFrame = 0;
+        }
+    }
+
+    /** Fires the blaster: one shot, or a fan of them with the Spread upgrade. */
+    private void shoot(PlanetLevel level) {
+
+        double base = aimAngle();
+        int n = blaster.shots();
+        Color bolt = Sprites.vivid(Color.RGBtoHSB(suit.getRed(), suit.getGreen(), suit.getBlue(), null)[0], 0.55f);
+        for (int i = 0; i < n; i++) {
+            double a = base + (i - (n - 1) / 2.0) * 0.11;
+            PlanetShot s = new PlanetShot(PlanetShot.Kind.BOLT, true,
+                gunX() + Math.cos(a) * 15, gunY() + Math.sin(a) * 15,
+                Math.cos(a) * 11, Math.sin(a) * 11, blaster.damage(), bolt);
+            s.pierceLeft = blaster.pierce();
+            level.shots.add(s);
+        }
+        fireCooldown = blaster.fireDelay();
+        muzzle = 4;
+        level.sound(SoundManager.Sfx.SHOOT);
+    }
+
+    // ---------- Drawing ----------
+
+    // A white space suit with a round helmet, a dark visor and a grey backpack. The panel
+    // on its chest (and the light in it) is the colour of the ship.
+    // k outline, w white, s light shade, d belt, v visor, n visor shine, h glint,
+    // g grey (backpack, collar), q dark grey (gloves, boots), a the ship's colour, o its light
+    private static final String[] TOP = {
+        "......kkkkkkk.....",
+        "....kkwwwwwwwkk...",
+        "...kwwwwwwwwwwwk..",
+        "..kwwwwwkkkkkkwwk.",
+        ".kkswwwknnvvvvkwk.",
+        "kgkswwwknvvvvhvkwk",
+        "kgkswwwkvvvvvvvkwk",
+        ".kkswwwkkvvvvvkkwk",
+        "..kssswwwkkkkkwwk.",
+        "...kkssswwwwwssk..",
+        ".kkgkqqgggggggqk..",
+        "kgggkswwaoawwkkkk.",
+        "kgqgkswwaaawwsswqk",
+        "kgqgkswwwwwsskkqqk",
+        "kgggksswwwwwk..kk.",
+        "kgqgksswwwwsk.....",
+    };
+    private static final String[][] LEGS = {
+        {   // standing
+            ".kkkkddddddddk....",
+            ".....kswwkswwk....",
+            ".....kswwkswwk....",
+            ".....kswwkswwk....",
+            ".....kqqqkqqqqk...",
+            ".....kkkkkkkkkk...",
+        },
+        {   // running, stride
+            ".kkkkddddddddk....",
+            "....kswwk.kswwk...",
+            "...kswwk...kswwk..",
+            "..kswwk.....kswk..",
+            ".kqqqk......kqqqk.",
+            ".kkkk.......kkkkk.",
+        },
+        {   // running, passing
+            ".kkkkddddddddk....",
+            "......kswwwwk.....",
+            "......kswwkk......",
+            "......kswwk.......",
+            "......kqqqqk......",
+            "......kkkkkk......",
+        },
+        {   // in the air
+            ".kkkkddddddddk....",
+            "....kswwk.kswwk...",
+            "....kswwk..kswwk..",
+            "...kqqqk...kqqqk..",
+            "...kkkk....kkkkk..",
+            "..................",
+        },
+    };
+
+    private static final Map<String, BufferedImage> FRAMES = new HashMap<>();
+
+    private BufferedImage frame(int legs, boolean white) {
+        String key = suit.getRGB() + "/" + legs + "/" + white;
+        return FRAMES.computeIfAbsent(key, k -> paint(legs, white));
+    }
+
+    private BufferedImage paint(int legs, boolean white) {
+
+        String[] rows = new String[TOP.length + LEGS[legs].length];
+        System.arraycopy(TOP, 0, rows, 0, TOP.length);
+        System.arraycopy(LEGS[legs], 0, rows, TOP.length, LEGS[legs].length);
+        BufferedImage img = new BufferedImage(TOP[0].length(), rows.length, BufferedImage.TYPE_INT_ARGB);
+        Color visor = UI.mix(new Color(28, 30, 78), suit, 0.12);
+        for (int y = 0; y < rows.length; y++) {
+            for (int x = 0; x < rows[y].length(); x++) {
+                Color c;
+                switch (rows[y].charAt(x)) {
+                    case 'k': c = new Color(14, 16, 30); break;
+                    case 'w': c = new Color(238, 242, 252); break;
+                    case 's': c = new Color(184, 198, 228); break;
+                    case 'd': c = new Color(126, 140, 180); break;
+                    case 'v': c = visor; break;
+                    case 'n': c = UI.mix(visor, new Color(150, 170, 255), 0.4); break;
+                    case 'h': c = new Color(226, 244, 255); break;
+                    case 'g': c = new Color(112, 116, 134); break;
+                    case 'q': c = new Color(64, 66, 82); break;
+                    case 'a': c = suit; break;
+                    case 'o': c = UI.mix(suit, Color.WHITE, 0.65); break;
+                    default:  c = null; break;
+                }
+                if (c != null) {
+                    img.setRGB(x, y, (white ? Color.WHITE : c).getRGB());
+                }
+            }
+        }
+        return img;
+    }
+
+    @Override
+    void draw(Graphics2D g, int camX, int tickNow) {
+
+        if (hidden) {
+            return;
+        }
+        if (invulnerable > 0 && (invulnerable / 4) % 2 == 0 && dashTimer == 0) {
+            return;                         // blinking just after a hit
+        }
+
+        int legs = !onGround ? 3 : (runFrame == 0 ? 0 : ((runFrame / 6) % 2 == 0 ? 1 : 2));
+        BufferedImage img = frame(legs, hurtFlash > 0);
+        int sw = img.getWidth() * SCALE;
+        int sh = img.getHeight() * SCALE;
+        int sx = (int) Math.round(centerX()) - camX - sw / 2;
+        int sy = (int) Math.round(y + h) - sh;
+
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+
+        // A dash leaves a trail of afterimages
+        if (dashTimer > 0) {
+            for (int k = 1; k <= 3; k++) {
+                d.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.35f / k));
+                int ox = -dashDir * k * 9;
+                drawFlipped(d, img, sx + ox, sy, sw, sh);
+            }
+            d.setComposite(java.awt.AlphaComposite.SrcOver);
+        }
+        drawFlipped(d, img, sx, sy, sw, sh);
+
+        // The blaster, pointing where you aim
+        if (!holstered) {
+            drawBlaster(d, camX);
+        }
+
+        // Caught in a web: pale strands wrapped round the suit
+        if (webbed > 0) {
+            int cx = (int) Math.round(centerX()) - camX;
+            int top = (int) Math.round(y);
+            int alpha = Math.min(210, 60 + webbed * 3);
+            d.setColor(new Color(236, 236, 226, alpha));
+            for (int k = 0; k < 4; k++) {
+                int yy = top + 6 + k * 9 + ((tick / 8 + k) % 2) * 2;
+                d.fillRect(cx - 15, yy, 30, 2);
+            }
+            d.fillRect(cx - 9, top + 2, 2, h - 4);
+            d.fillRect(cx + 7, top + 4, 2, h - 8);
+            d.fillRect(cx - 1, top, 2, 6);
+        }
+        d.dispose();
+    }
+
+    /** The blaster in the pilot's hand, pointing where they aim, with a flash when it fires. */
+    private void drawBlaster(Graphics2D d, int camX) {
+        double a = aimAngle();
+        int gx = (int) Math.round(gunX()) - camX;
+        int gy = (int) Math.round(gunY());
+        d.setColor(new Color(14, 16, 30));
+        for (int k = 0; k <= 15; k += 3) {
+            d.fillRect(gx + (int) Math.round(Math.cos(a) * k) - 3, gy + (int) Math.round(Math.sin(a) * k) - 3, 6, 6);
+        }
+        d.setColor(new Color(170, 180, 206));
+        for (int k = 0; k <= 15; k += 3) {
+            d.fillRect(gx + (int) Math.round(Math.cos(a) * k) - 1, gy + (int) Math.round(Math.sin(a) * k) - 2, 3, 3);
+        }
+        if (muzzle > 0) {
+            int mx = gx + (int) Math.round(Math.cos(a) * 19);
+            int my = gy + (int) Math.round(Math.sin(a) * 19);
+            d.setColor(new Color(255, 250, 200, 200));
+            d.fillRect(mx - 4, my - 4, 9, 9);
+        }
+    }
+
+    /** Draws the pilot without the blinking of a fresh hit (for the picture the game-over screen breaks apart). */
+    void drawSnapshot(Graphics2D g, int camX) {
+        int blink = invulnerable;
+        int flash = hurtFlash;
+        invulnerable = 0;
+        hurtFlash = 0;
+        draw(g, camX, tick);
+        invulnerable = blink;
+        hurtFlash = flash;
+    }
+
+    private void drawFlipped(Graphics2D d, BufferedImage img, int sx, int sy, int sw, int sh) {
+        if (facingRight) {
+            d.drawImage(img, sx, sy, sw, sh, null);
+        } else {
+            d.drawImage(img, sx + sw, sy, -sw, sh, null);
+        }
+    }
+}
