@@ -1,0 +1,902 @@
+package starlightrescue;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.Composite;
+import java.awt.Rectangle;
+import java.awt.geom.Point2D;
+import java.awt.image.BufferedImage;
+import java.util.List;
+
+/**
+ * The space battle and its HUD: health, score, the objective, ammo, the quick shop, the
+ * abilities, the boss warning, the radio and the effects.
+ */
+final class BattleScreen extends Screen {
+
+    private BufferedImage damageImage;
+
+    BattleScreen(Screens screens) {
+        super(screens);
+    }
+
+    @Override
+    void draw(Graphics2D g) {
+        drawGameplay(g);
+    }
+
+    void drawGameplay(Graphics2D g) {
+
+        // The world shakes a little when something big happens; the HUD does not
+        Graphics2D world = (Graphics2D) g.create();
+
+        if (game.shakeTimer > 0) {
+            world.translate(game.random.nextInt(7) - 3, game.random.nextInt(7) - 3);
+        }
+
+        for (Hazard hazard : game.hazards) {
+            if (!hazard.isWarning()) {
+                hazard.draw(world);
+            }
+        }
+
+        for (PowerUp powerUp : game.powerUps) {
+            powerUp.draw(world);
+        }
+
+        for (Enemy enemy : game.enemies) {
+            enemy.draw(world);
+        }
+
+        if (game.boss != null) {
+
+            int bcx = game.boss.getX() + game.boss.getWidth() / 2;
+            int bcy = game.boss.getY() + game.boss.getHeight() / 2;
+
+            for (Guardian guard : game.guardians) {
+                guard.draw(world, bcx, bcy);
+            }
+
+            game.boss.draw(world);
+        }
+
+        if (game.ally != null && game.currentState != GamePanel.GameState.GAME_OVER) {
+            game.ally.draw(world);
+        }
+
+        for (Bullet bullet : game.bullets) {
+            bullet.draw(world);
+        }
+
+        if (game.laserFlash > 0 && game.currentState == GamePanel.GameState.PLAYING) {
+            drawLaserBeam(world);
+        }
+
+        // The max weapons: the Starfall Lance's beam and charge, and the Omega orbs' shockwaves
+        drawShockwaves(world);
+        if (game.lanceFlash > 0) {
+            drawLance(world);
+        }
+        if (game.lanceCharge > GamePanel.LANCE_TAP && game.currentState == GamePanel.GameState.PLAYING) {
+            drawLanceCharge(world);
+        }
+
+        for (BossBullet shot : game.enemyBullets) {
+            shot.draw(world);
+        }
+
+        if (game.currentState != GamePanel.GameState.GAME_OVER) {
+            game.shopFx.drawBehind(world, game.player);
+            game.player.draw(world);
+            game.shopFx.drawFront(world, game.player);
+        }
+
+        for (Explosion explosion : game.explosions) {
+            explosion.draw(world);
+        }
+
+        // Picture bursts: weapon impacts and the star-burst explosions
+        world.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                               java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        for (FrameEffect effect : game.effects) {
+            effect.draw(world);
+        }
+
+        world.setFont(UI.bold(14f));
+
+        for (GamePanel.FloatingText text : game.floatingTexts) {
+            int a = Math.min(255, text.life * 6);
+            world.setColor(new Color(0, 0, 0, a / 2));
+            UI.center(world, text.text, (int) text.x + 1, (int) text.y + 1);
+            world.setColor(UI.alpha(text.color, a));
+            UI.center(world, text.text, (int) text.x, (int) text.y);
+        }
+
+        world.dispose();
+
+        // Meteor warnings sit on the screen edge, so they don't shake
+        for (Hazard hazard : game.hazards) {
+            if (hazard.isWarning()) {
+                hazard.draw(g);
+            }
+        }
+
+        drawDamageEffects(g);
+        drawTopHud(g);
+        drawQuestTracker(g);
+        drawAbilities(g);
+        drawBottomHud(g);
+
+        if (game.currentState != GamePanel.GameState.PAUSED) {
+            if (game.warningTimer <= 0) {
+                drawBanner(g);              // (it waits until a boss's warning has gone)
+            }
+            drawBossWarning(g);
+        }
+
+        drawMoveWarning(g);
+        drawRadio(g);
+        drawToasts(g);
+    }
+
+    /** The Omega orbs' shockwaves: golden rings that grow and fade. */
+    private void drawShockwaves(Graphics2D g) {
+
+        for (double[] wave : game.shockwaves) {
+            double age = wave[2];
+            double r = 12 + age * 3.4;
+            int alpha = (int) Math.max(0, 230 - age * 10);
+            g.setPaint(new RadialGradientPaint(new Point2D.Double(wave[0], wave[1]), (float) r,
+                new float[]{0f, 0.7f, 1f},
+                new Color[]{new Color(255, 205, 70, 0), new Color(255, 205, 70, alpha / 4), new Color(255, 205, 70, 0)}));
+            g.fill(new java.awt.geom.Ellipse2D.Double(wave[0] - r, wave[1] - r, r * 2, r * 2));
+            g.setStroke(new BasicStroke((float) Math.max(1, 5 - age * 0.18)));
+            g.setColor(new Color(255, 220, 110, alpha));
+            g.draw(new java.awt.geom.Ellipse2D.Double(wave[0] - r, wave[1] - r, r * 2, r * 2));
+        }
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    /** The Starfall Lance's beam, right across the screen, fading out after it fires. */
+    private void drawLance(Graphics2D g) {
+
+        double fade = game.lanceFlash / (double) GamePanel.LANCE_FLASH;
+        int x0 = game.lanceStartX;
+        int y = game.lanceY;
+        int half = game.lanceHalf;
+        int w = W - x0;
+
+        g.setColor(new Color(255, 180, 60, (int) (110 * fade)));
+        g.fillRect(x0, y - (int) (half * 1.9), w, (int) (half * 3.8));
+        g.setPaint(new GradientPaint(x0, 0, new Color(255, 225, 120, (int) (235 * fade)), W, 0, new Color(255, 200, 90, (int) (170 * fade))));
+        g.fillRect(x0, y - half, w, half * 2);
+        g.setColor(new Color(255, 255, 240, (int) (255 * fade)));
+        int core = Math.max(3, (int) (half * 0.4));
+        g.fillRect(x0, y - core, w, core * 2);
+
+        float flare = (float) (half * 1.8 + 10);
+        g.setPaint(new RadialGradientPaint(new Point2D.Float(x0, y), flare, new float[]{0f, 1f},
+            new Color[]{new Color(255, 255, 255, (int) (240 * fade)), new Color(255, 230, 150, 0)}));
+        g.fill(new java.awt.geom.Ellipse2D.Float(x0 - flare, y - flare, flare * 2, flare * 2));
+    }
+
+    /** The Starfall Lance charging: a growing light at the ship's nose, sparks drawn into it, and a charge bar. */
+    private void drawLanceCharge(Graphics2D g) {
+
+        double power = Math.min(1.0, game.lanceCharge / (double) GamePanel.LANCE_FULL);
+        int nx = game.player.getBulletX();
+        int ny = game.player.getBulletY();
+        float r = (float) (6 + 18 * power);
+        boolean full = power >= 1.0;
+
+        g.setPaint(new RadialGradientPaint(new Point2D.Float(nx, ny), r * 2.2f, new float[]{0f, 1f},
+            new Color[]{new Color(255, 215, 90, full ? 230 : 180), new Color(255, 215, 90, 0)}));
+        g.fill(new java.awt.geom.Ellipse2D.Float(nx - r * 2.2f, ny - r * 2.2f, r * 4.4f, r * 4.4f));
+        g.setColor(new Color(255, 250, 225));
+        g.fill(new java.awt.geom.Ellipse2D.Float(nx - r * 0.45f, ny - r * 0.45f, r * 0.9f, r * 0.9f));
+
+        g.setStroke(new BasicStroke(1.5f));
+        for (int k = 0; k < 10; k++) {
+            double a = k * Math.PI / 5 + game.frame * 0.15;
+            double pull = (game.frame * 3 + k * 7) % 30 / 30.0;
+            double outer = 46 - pull * 26;
+            g.setColor(new Color(255, 220, 120, (int) (200 * (1 - pull))));
+            g.drawLine((int) (nx + Math.cos(a) * outer), (int) (ny + Math.sin(a) * outer * 0.75),
+                       (int) (nx + Math.cos(a) * (outer - 10)), (int) (ny + Math.sin(a) * (outer - 10) * 0.75));
+        }
+
+        // The charge bar above the ship (it flashes when full)
+        Rectangle ship = game.player.getBounds();
+        int bw = 56;
+        int bx = ship.x + ship.width / 2 - bw / 2;
+        int by = ship.y - 14;
+        g.setColor(new Color(0, 0, 0, 150));
+        UI.pixelFill(g, bx, by, bw, 6, 6);
+        g.setColor(full && (game.frame / 4) % 2 == 0 ? Color.WHITE : UI.GOLD);
+        UI.pixelFill(g, bx, by, (int) (bw * power), 6, 6);
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    /**
+     * The laser beam, from the nose of the ship to the right edge, fading between pulses.
+     * The orb's beam is violet and thick; the built-in laser cannon's beam is cyan and thinner.
+     */
+    private void drawLaserBeam(Graphics2D g) {
+
+        int x0 = game.player.getBulletX();
+        double fade = game.laserFlash / (double) GamePanel.LASER_FLASH;
+
+        boolean cannon = game.laserFromCannon;
+
+        Color outer = cannon ? new Color(90, 230, 255) : new Color(200, 90, 255);
+        Color body  = cannon ? new Color(150, 245, 255) : new Color(255, 120, 245);
+
+        // The beams sit side by side, centred on the ship
+        int beams = game.laserBeamCount;
+
+        for (int b = 0; b < beams; b++) {
+
+            int y = (int) Math.round(game.player.getCenterY()
+                                     + (b - (beams - 1) / 2.0) * GamePanel.LASER_BEAM_SPACING);
+
+            // The thin cannon beam has no wide glow
+            if (!cannon) {
+                g.setColor(new Color(outer.getRed(), outer.getGreen(), outer.getBlue(), (int) (70 * fade)));
+                g.fillRect(x0, y - 9, W - x0, 18);
+            }
+
+            g.setColor(new Color(body.getRed(), body.getGreen(), body.getBlue(), (int) ((cannon ? 170 : 200) * fade)));
+            g.fillRect(x0, y - (cannon ? 2 : 3), W - x0, cannon ? 4 : 6);
+
+            g.setColor(new Color(255, 255, 255, (int) (255 * fade)));
+            g.fillRect(x0, y - 1, W - x0, 2);
+
+            // Glowing emitter at the nose of the ship
+            g.setColor(new Color(255, 200, 250, (int) (200 * fade)));
+            UI.pixelOval(g, x0 - 5, y - 5, 12, 12, true);
+        }
+    }
+
+    /** The two full-power abilities, shown in the top-right corner once every upgrade track is maxed. */
+    private void drawAbilities(Graphics2D g) {
+
+        if (!game.weapons.hasFullPower()) {
+            return;
+        }
+
+        drawAbility(g, Layout.ABILITY_SLOTS[0], key(Controls.Action.NOVA), "Nova", UI.ORANGE,
+                    game.novaCooldown, GamePanel.NOVA_COOLDOWN, false);
+        drawAbility(g, Layout.ABILITY_SLOTS[1], key(Controls.Action.OVERDRIVE), "Overdrive", UI.CYAN,
+                    game.overdriveCooldown, GamePanel.OVERDRIVE_COOLDOWN, game.overdriveTimer > 0);
+    }
+
+    private void drawAbility(Graphics2D g, Rectangle r, String key, String name, Color accent,
+                             int cooldown, int total, boolean active) {
+
+        boolean ready = (cooldown == 0);
+        Color glassColor = ready ? accent : new Color(90, 98, 130);
+
+        UI.glass(g, r.x, r.y, r.width, r.height, 12, glassColor);
+
+        if (active) {
+            g.setColor(UI.alpha(accent, 50));
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 12);
+        }
+
+        // Key badge, name and status
+        g.setColor(new Color(255, 255, 255, 36));
+        UI.pixelFill(g, r.x + 4, r.y + 4, 14, 14, 5);
+        g.setFont(UI.bold(10f));
+        g.setColor(Color.WHITE);
+        UI.center(g, key, r.x + 11, r.y + 15);
+
+        g.setFont(UI.bold(10f));
+        g.setColor(ready ? Color.WHITE : UI.MUTED);
+        g.drawString(name, r.x + 22, r.y + 15);
+
+        String status;
+
+        if (active) {
+            status = "ACTIVE " + (int) Math.ceil(game.overdriveTimer / (double) GamePanel.TICKS_PER_SECOND) + "s";
+        } else if (ready) {
+            status = "READY";
+        } else {
+            status = (int) Math.ceil(cooldown / (double) GamePanel.TICKS_PER_SECOND) + "s";
+        }
+
+        g.setFont(UI.bold(9f));
+        g.setColor(ready || active ? accent : UI.MUTED);
+        g.drawString(status, r.x + 22, r.y + 28);
+
+        // Recharge bar along the bottom
+        double fraction = ready ? 1.0 : 1.0 - cooldown / (double) total;
+        g.setColor(new Color(255, 255, 255, 40));
+        UI.pixelFill(g, r.x + 6, r.y + r.height - 6, r.width - 12, 3, 3);
+        g.setColor(accent);
+        UI.pixelFill(g, r.x + 6, r.y + r.height - 6, (int) ((r.width - 12) * fraction), 3, 3);
+    }
+
+    /** A red flash when you are hit, and a red pulse while you are on your last life. */
+    private void drawDamageEffects(Graphics2D g) {
+
+        int alpha = game.hurtFlash * 7;
+
+        if (game.lives == 1 && game.currentState == GamePanel.GameState.PLAYING) {
+            alpha = Math.max(alpha, 50 + (int) (Math.sin(game.frame * 0.12) * 40));
+        }
+
+        if (alpha <= 0) {
+            return;
+        }
+
+        // The red edge is painted once; here it is only faded in and out
+        if (damageImage == null) {
+            damageImage = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D d = damageImage.createGraphics();
+            d.setPaint(new RadialGradientPaint(new Point2D.Float(W / 2f, H / 2f), W * 0.72f,
+                new float[]{0f, 0.6f, 1f},
+                new Color[]{new Color(255, 30, 50, 0), new Color(255, 30, 50, 0), new Color(255, 30, 50, 200)}));
+            d.fillRect(0, 0, W, H);
+            d.dispose();
+        }
+
+        Composite old = g.getComposite();
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(200, alpha) / 200f));
+        g.drawImage(damageImage, 0, 0, null);
+        g.setComposite(old);
+    }
+
+    private void drawTopHud(Graphics2D g) {
+
+        UI.glass(g, 8, 6, 784, 54, 16, UI.CYAN);
+
+        hudLabel(g, "Score", 24, 24);
+        g.setFont(UI.bold(11f));
+        g.setColor(UI.GOLD);
+        g.drawString("LV " + game.hangar.playerLevel(), 66, 24);
+        g.setFont(UI.bold(20f));
+        g.setColor(Color.WHITE);
+        g.drawString(fmt(game.score), 24, 48);
+
+        hudLabel(g, "Credits", 132, 24);
+        UI.icon(g, UI.Icon.COIN, 140, 41, 13, UI.GOLD);
+        g.setFont(UI.bold(18f));
+        g.setColor(UI.GOLD);
+        g.drawString(fmt(game.hangar.getCredits()), 152, 48);
+
+        // The level bar: the XP earned towards the next level
+        drawLevelBar(g, 24, 53, 226, 4, game.hangar, game.frame);
+
+        drawObjective(g);
+
+        // Lives
+        for (int i = 0; i < GamePanel.MAX_LIVES; i++) {
+            boolean full = i < game.lives;
+            UI.icon(g, UI.Icon.HEART, 624 + i * 26, 22, 18, full ? UI.RED : new Color(70, 52, 78));
+        }
+
+        // Threat: goes up as the aliens get faster
+        int threat = game.spawner.threatLevel();
+        hudLabel(g, "Threat", 612, 51);
+
+        for (int i = 0; i < 8; i++) {
+            Color c = (i < threat) ? UI.mix(UI.GREEN, UI.RED, i / 7.0) : new Color(255, 255, 255, 28);
+            g.setColor(c);
+            UI.pixelFill(g, 654 + i * 16, 44, 12, 7, 7);
+        }
+    }
+
+    /**
+     * The current quest, under the top bar: what it asks for and how far you are.
+     * It fades out of the way while your ship flies behind it. Hidden at the top level.
+     */
+    private void drawQuestTracker(Graphics2D g) {
+
+        Upgrades ship = game.hangar;
+        Quest quest = ship.currentQuest();
+
+        if (quest == null) {
+            return;
+        }
+
+        int x = 14;
+        int y = 66;
+        int w = 240;
+        int h = 40;
+        boolean done = ship.questDone();
+        Color accent = done ? UI.GREEN : UI.GOLD;
+
+        Composite old = g.getComposite();
+        if (game.player.getBounds().intersects(new Rectangle(x - 6, y - 6, w + 12, h + 12))) {
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.3f));
+        }
+
+        UI.glass(g, x, y, w, h, 12, accent);
+        UI.icon(g, done ? UI.Icon.STAR : UI.Icon.TARGET, x + 14, y + 14, 12, accent);
+
+        g.setFont(UI.bold(10f));
+        g.setColor(accent);
+        g.drawString("QUEST FOR LEVEL " + (ship.playerLevel() + 1) + (done ? "  ·  DONE" : ""), x + 26, y + 17);
+
+        g.setFont(UI.bold(11f));
+        g.setColor(Color.WHITE);
+        UI.right(g, Math.min(ship.getQuestProgress(), quest.target) + " / " + quest.target, x + w - 10, y + 17);
+
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.TEXT);
+        String text = done ? "Earn " + ship.xpToNextLevel() + " more XP to level up" : quest.text;
+        g.drawString(text, x + 10, y + 31);
+
+        UI.bar(g, x + 10, y + 34, w - 20, 3, ship.getQuestProgress() / (double) quest.target,
+               accent, done ? UI.GREEN : UI.ORANGE, null);
+
+        g.setComposite(old);
+    }
+
+    private void hudLabel(Graphics2D g, String text, int x, int y) {
+
+        g.setFont(UI.bold(11f));
+        g.setColor(UI.MUTED);
+        g.drawString(text, x, y);
+    }
+
+    /** The centre of the top bar: the boss's health, or how far through the mission you are. */
+    private void drawObjective(Graphics2D g) {
+
+        int cx = 412;
+        int barX = 262;
+        int barW = 300;
+
+        if (game.boss != null) {
+
+            Boss boss = game.boss;
+            g.setFont(UI.bold(13f));
+            g.setColor(new Color(255, 200, 200));
+            UI.center(g, capitalizeWords(boss.getName()), cx, 24);
+
+            UI.bar(g, barX, 31, barW, 15, boss.getHealth() / (double) boss.getMaxHealth(),
+                   new Color(170, 20, 40), UI.RED, fmt(boss.getHealth()) + " / " + fmt(boss.getMaxHealth()));
+
+            // Phase markers at two-thirds and one-third health
+            g.setColor(new Color(255, 255, 255, 120));
+            g.fillRect(barX + barW / 3, 31, 2, 15);
+            g.fillRect(barX + barW * 2 / 3, 31, 2, 15);
+
+            // Its energy shield (against a strong ship): a cyan bar under the health bar
+            if (boss.getMaxShield() > 0) {
+                UI.bar(g, barX, 49, barW, 4, boss.getShield() / (double) boss.getMaxShield(),
+                       new Color(60, 170, 255), UI.CYAN, null);
+            }
+
+            if (!game.guardians.isEmpty()) {
+                UI.icon(g, UI.Icon.SHIELD, barX + barW + 16, 38, 14, UI.CYAN);
+                g.setFont(UI.bold(12f));
+                g.setColor(UI.CYAN);
+                g.drawString("x" + game.guardians.size(), barX + barW + 26, 43);
+            }
+
+            return;
+        }
+
+        String label;
+        String barText;
+        double fraction;
+        Color c1;
+        Color c2;
+
+        if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
+
+            label = "Endless survival  " + time(game.hardcoreTicks);
+            fraction = Math.min(1.0, game.enemiesSinceBoss / (double) game.bossSpawnThreshold);
+            barText = "Next boss";
+            c1 = UI.ORANGE;
+            c2 = UI.RED;
+
+        } else {
+
+            if (game.selectedMode == GamePanel.GameMode.ADVENTURE && game.mission != null) {
+                label = "Mission " + game.missionNumber + ": " + capitalizeWords(game.missionName);
+            } else if (game.rounds.endlessLevel()) {
+                label = capitalizeWords(game.missionName) + "  ·  Round " + (game.levelRound + 1);
+            } else {
+                label = capitalizeWords(game.missionName);
+            }
+
+            fraction = game.rounds.endlessLevel() ? game.rounds.roundProgress() : game.progress();
+            c1 = UI.BLUE;
+            c2 = UI.CYAN;
+
+            if (game.rounds.endlessLevel()) {
+                int inRound = Math.max(0, game.enemiesDefeated - game.levelRound * game.missionTarget);
+                barText = (inRound >= game.missionTarget)
+                    ? "Destroy the boss to end the round"
+                    : inRound + " / " + game.missionTarget + " aliens this round";
+            } else if (game.mission != null && game.mission.objective == Mission.Objective.SURVIVE) {
+                int left = Math.max(0, game.mission.target - game.missionTicks / GamePanel.TICKS_PER_SECOND);
+                barText = left + "s to the wormhole";
+            } else {
+                barText = Math.min(game.enemiesDefeated, game.missionTarget) + " / " + game.missionTarget + " aliens";
+            }
+        }
+
+        g.setFont(UI.bold(13f));
+        g.setColor(UI.TEXT);
+        UI.center(g, label, cx, 24);
+        UI.bar(g, barX, 31, barW, 15, fraction, c1, c2, barText);
+    }
+
+    private void drawBottomHud(Graphics2D g) {
+
+        UI.glass(g, 8, 544, 336, 52, 16, UI.CYAN);
+
+        drawAmmo(g);
+        drawBoostGauge(g);
+        drawSystems(g);
+
+        for (int i = 0; i < Layout.QUICK_SLOTS.length; i++) {
+            drawQuickSlot(g, i);
+        }
+
+        if (game.currentState != GamePanel.GameState.GAME_OVER) {
+            game.shopFx.drawHud(g, game.player);     // bought ammo flying out of the gauge into the ship
+        }
+    }
+
+    private void drawAmmo(Graphics2D g) {
+
+        // While the laser beam lasts, its timer takes the place of the ammo gauge
+        if (game.laserTimer > 0) {
+
+            double left = game.laserTimer / (double) GamePanel.LASER_TICKS;
+
+            hudLabel(g, "Laser", 20, 563);
+            g.setFont(UI.bold(12f));
+            g.setColor(UI.MAGENTA);
+            UI.right(g, "Beam " + (int) Math.ceil(game.laserTimer / (double) GamePanel.TICKS_PER_SECOND) + "s", 168, 563);
+            UI.bar(g, 20, 572, 148, 11, left, UI.mix(UI.VIOLET, UI.DARK, 0.3), UI.MAGENTA, null);
+            return;
+        }
+
+        int max = game.upgrades.getAmmoMax();
+        double fraction;
+        String value;
+        Color c1;
+        Color c2;
+
+        if (game.rapidTimer > 0) {
+            fraction = 1.0;
+            value = "Unlimited";
+            c1 = UI.ORANGE;
+            c2 = UI.GOLD;
+        } else if (game.reloadTimer > 0) {
+            fraction = 1.0 - game.reloadTimer / (double) game.reloadTotal;
+            value = "Reloading";
+            c1 = UI.mix(UI.GOLD, UI.DARK, 0.3);
+            c2 = UI.GOLD;
+        } else {
+            fraction = game.ammo / (double) max;
+            value = game.ammo + " / " + max;
+            Color c = fraction > 0.5 ? UI.GREEN : (fraction > 0.25 ? UI.GOLD : UI.RED);
+            c1 = UI.mix(c, UI.DARK, 0.3);
+            c2 = c;
+        }
+
+        // With CANNONS maxed, the label names the max weapon in use (C switches it)
+        hudLabel(g, game.upgrades.maxWeaponReady() ? game.upgrades.getMaxWeapon().title : "Ammo", 20, 563);
+
+        boolean low = game.reloadTimer == 0 && game.rapidTimer == 0 && game.ammo <= max / 4;
+
+        if (low && (game.frame / 20) % 2 == 0) {
+            g.setFont(UI.bold(11f));
+            g.setColor(UI.RED);
+            UI.right(g, "Press " + key(Controls.Action.RELOAD) + " to reload", 168, 563);
+        } else {
+            g.setFont(UI.bold(12f));
+            g.setColor(Color.WHITE);
+            UI.right(g, value, 168, 563);
+        }
+
+        UI.bar(g, 20, 572, 148, 11, fraction, c1, c2, null);
+    }
+
+    private void drawBoostGauge(Graphics2D g) {
+
+        int cx = 192;
+        int cy = 566;
+
+        if (game.upgrades.getBoostLevel() == 0) {
+            UI.icon(g, UI.Icon.ENGINE, cx, cy, 16, new Color(80, 88, 120));
+            g.setFont(UI.bold(9f));
+            g.setColor(new Color(90, 98, 130));
+            UI.center(g, "Boost", cx, 591);
+            return;
+        }
+
+        int total = Math.max(1, game.upgrades.getBoostCooldown());
+        double ready = 1.0 - game.boostCooldown / (double) total;
+        boolean broken = game.parts.enginesBroken();
+        Color c = broken ? UI.RED : (ready >= 1.0 ? UI.CYAN : UI.MUTED);
+
+        g.setStroke(new BasicStroke(3f));
+        g.setColor(new Color(255, 255, 255, 30));
+        UI.pixelOval(g, cx - 13, cy - 13, 26, 26, false);
+        g.setColor(c);
+        g.drawArc(cx - 13, cy - 13, 26, 26, 90, (int) (-360 * Math.min(1.0, ready)));
+
+        UI.icon(g, UI.Icon.ENGINE, cx, cy, 14, c);
+
+        g.setFont(UI.bold(9f));
+        g.setColor(c);
+        UI.center(g, broken ? "Broken" : "Shift", cx, 591);
+    }
+
+    private void drawSystems(Graphics2D g) {
+
+        for (int part = 0; part < ShipParts.COUNT; part++) {
+
+            int y = 557 + part * 14;
+            ShipParts.State state = game.parts.state(part);
+            Color c = stateColor(state);
+
+            boolean blink = (state == ShipParts.State.BROKEN || state == ShipParts.State.CRITICAL)
+                            && (game.frame / 15) % 2 == 0;
+
+            UI.icon(g, PART_ICONS[part], 220, y + 1, 10, blink ? Color.WHITE : c);
+            UI.bar(g, 232, y - 3, 76, 7, game.parts.get(part) / 100.0, UI.mix(c, UI.DARK, 0.3), c, null);
+
+            g.setFont(UI.bold(10f));
+            g.setColor(c);
+            UI.right(g, game.parts.percent(part) + "%", 338, y + 4);
+        }
+    }
+
+    private void drawQuickSlot(Graphics2D g, int i) {
+
+        Rectangle r = Layout.QUICK_SLOTS[i];
+        int cost = game.quickShop.quickCost(i);
+        boolean onWing = (i == 4 && game.ally != null);      // already hired: nothing to buy
+        boolean afford = !onWing && game.hangar.getCredits() >= cost;
+        Color accent = QUICK_COLORS[i];
+
+        UI.glass(g, r.x, r.y, r.width, r.height, 14, afford ? accent : new Color(90, 98, 130));
+
+        if (hover(r) && afford) {
+            g.setColor(UI.alpha(accent, 40));
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
+        }
+
+        if (game.quickFlash[i] > 0) {
+            g.setColor(new Color(255, 255, 255, game.quickFlash[i] * 8));
+            UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
+        }
+
+        // Time left on rapid fire / shield, or the ally's health (which never refills)
+        double active = 0;
+        Color barColor = accent;
+
+        if (i == 0 && game.rapidTimer > 0) {
+            active = game.rapidTimer / (double) Math.max(10 * GamePanel.TICKS_PER_SECOND, game.rapidTimer);
+        } else if (i == 1 && game.shieldTimer > 0) {
+            active = game.shieldTimer / (15.0 * GamePanel.TICKS_PER_SECOND);
+        } else if (onWing) {
+            active = game.ally.getHealth() / (double) Ally.MAX_HEALTH;
+            barColor = (active > 0.5) ? UI.GREEN : (active > 0.25 ? UI.GOLD : UI.RED);
+        }
+
+        if (active > 0) {
+            g.setColor(barColor);
+            UI.pixelFill(g, r.x + 10, r.y + r.height - 6, (int) ((r.width - 20) * active), 3, 3);
+        }
+
+        // Hotkey
+        g.setColor(new Color(255, 255, 255, 36));
+        UI.pixelFill(g, r.x + 5, r.y + 5, 15, 15, 6);
+        g.setFont(UI.bold(10f));
+        g.setColor(Color.WHITE);
+        UI.center(g, String.valueOf(i + 1), r.x + 12, r.y + 16);
+
+        UI.icon(g, QUICK_ICONS[i], r.x + 29, r.y + 27, 17, afford ? accent : UI.MUTED);
+
+        g.setFont(UI.bold(10f));
+        g.setColor((afford || onWing) ? Color.WHITE : UI.MUTED);
+        g.drawString(QUICK_LABELS[i], r.x + 42, r.y + 20);
+
+        if (onWing) {
+            g.setFont(UI.bold(10f));
+            g.setColor(UI.GREEN);
+            g.drawString("On wing", r.x + 42, r.y + 36);
+        } else {
+            UI.icon(g, UI.Icon.COIN, r.x + 47, r.y + 32, 9, UI.GOLD);
+            g.setFont(UI.bold(11f));
+            g.setColor(afford ? UI.GOLD : UI.RED);
+            g.drawString(String.valueOf(cost), r.x + 55, r.y + 36);
+        }
+    }
+
+    private void drawBanner(Graphics2D g) {
+
+        if (game.bannerTimer <= 0) {
+            return;
+        }
+
+        double fade = Math.min(1.0, Math.min(game.bannerTimer / 40.0,
+                                             (GamePanel.BANNER_TIME - game.bannerTimer) / 30.0));
+        int a = (int) (255 * Math.max(0.0, fade));
+
+        g.setFont(UI.bold(16f));
+        g.setColor(UI.alpha(UI.GOLD, a));
+        UI.tracked(g, game.bannerTitle, W / 2, 238, 6f);
+
+        g.setColor(UI.alpha(Color.WHITE, a / 4));
+        g.fillRect(W / 2 - 150, 252, 300, 1);
+
+        UI.fit(g, capitalizeWords(game.bannerSubtitle), true, 38f, 700);
+        g.setColor(new Color(0, 0, 0, a / 2));
+        UI.center(g, capitalizeWords(game.bannerSubtitle), W / 2 + 2, 298);
+        g.setColor(UI.alpha(Color.WHITE, a));
+        UI.center(g, capitalizeWords(game.bannerSubtitle), W / 2, 296);
+    }
+
+    private void drawBossWarning(Graphics2D g) {
+
+        if (game.warningTimer <= 0) {
+            return;
+        }
+
+        int a = Math.min(255, game.warningTimer * 5);
+
+        // A red band with moving hazard stripes
+        g.setColor(new Color(120, 10, 25, Math.min(170, a)));
+        g.fillRect(0, 150, W, 56);
+
+        int offset = (game.frame * 2) % 28;
+        g.setColor(new Color(255, 70, 80, Math.min(200, a)));
+
+        for (int x = -28 + offset; x < W; x += 28) {
+            g.fillPolygon(new int[]{x, x + 12, x + 20, x + 8}, new int[]{150, 150, 158, 158}, 4);
+            g.fillPolygon(new int[]{x, x + 12, x + 20, x + 8}, new int[]{198, 198, 206, 206}, 4);
+        }
+
+        if ((game.warningTimer / 10) % 2 == 0) {
+            g.setFont(UI.bold(26f));
+            g.setColor(UI.alpha(Color.WHITE, a));
+            UI.tracked(g, "WARNING", W / 2, 186, 10f);
+        }
+
+        if (game.boss != null) {
+            g.setFont(UI.bold(13f));
+            g.setColor(UI.alpha(new Color(255, 190, 190), a));
+            UI.center(g, capitalizeWords(game.boss.getName()) + " approaching", W / 2, 226);
+
+            // What it brings this time (it is scaled to your ship)
+            g.setFont(UI.bold(11f));
+            g.setColor(UI.alpha(UI.CYAN, a));
+            UI.center(g, game.boss.abilityText(), W / 2, 244);
+        }
+    }
+
+    private void drawMoveWarning(Graphics2D g) {
+
+        if (game.moveWarningTimer <= 0 || game.boss == null) {
+            return;
+        }
+
+        g.setFont(UI.bold(13f));
+        int tw = UI.width(g, game.moveWarning);
+        int x = W / 2 - tw / 2 - 30;
+        int width = tw + 50;
+        double pulse = 0.5 + 0.5 * Math.sin(game.frame * 0.3);
+
+        g.setColor(new Color(40, 12, 10, 210));
+        UI.pixelFill(g, x, 74, width, 28, 28);
+        g.setStroke(new BasicStroke(1.6f));
+        g.setColor(UI.alpha(UI.ORANGE, (int) (120 + 135 * pulse)));
+        UI.pixelDraw(g, x, 74, width, 28, 28);
+
+        g.setColor(UI.ORANGE);
+        UI.pixelOval(g, x + 9, 80, 16, 16, true);
+        g.setColor(UI.DARK);
+        g.fillRect(x + 16, 83, 2, 6);
+        g.fillRect(x + 16, 91, 2, 2);
+
+        g.setColor(Color.WHITE);
+        g.drawString(game.moveWarning, x + 34, 93);
+    }
+
+    private void drawRadio(Graphics2D g) {
+
+        if (game.radioTimer <= 0) {
+            return;
+        }
+
+        float alpha = (float) Math.min(1.0, game.radioTimer / 40.0);
+        Graphics2D rg = (Graphics2D) g.create();
+        rg.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha));
+
+        Color accent;
+
+        if ("COMMAND".equals(game.radioSpeaker)) {
+            accent = UI.CYAN;
+        } else if ("PILOT".equals(game.radioSpeaker)) {
+            accent = UI.GOLD;
+        } else if ("WARNING".equals(game.radioSpeaker)) {
+            accent = UI.RED;
+        } else {
+            accent = UI.MAGENTA;
+        }
+
+        // A long message gets a second line: the panel grows upward to fit it
+        rg.setFont(UI.plain(13f));
+        List<String> lines = wrap(rg, game.radioText, 420);
+        int shown = Math.min(2, lines.size());
+        int lift = (shown > 1) ? 18 : 0;
+        int textWidth = 0;
+        for (int i = 0; i < shown; i++) {
+            textWidth = Math.max(textWidth, UI.width(rg, lines.get(i)));
+        }
+        int width = Math.max(220, Math.min(420, textWidth) + 74);
+
+        UI.glass(rg, 16, 476 - lift, width, 56 + lift, 16, accent);
+
+        // Speaker avatar with a little signal wave
+        int mid = 504 - lift / 2;
+        rg.setColor(UI.alpha(accent, 60));
+        UI.pixelOval(rg, 26, mid - 16, 32, 32, true);
+        rg.setStroke(new BasicStroke(1.6f));
+        rg.setColor(accent);
+
+        for (int i = 0; i < 5; i++) {
+            int h = 4 + (int) (Math.abs(Math.sin(game.frame * 0.25 + i)) * 10);
+            rg.drawLine(33 + i * 4, mid - h / 2, 33 + i * 4, mid + h / 2);
+        }
+
+        rg.setFont(UI.bold(11f));
+        rg.setColor(accent);
+        UI.trackedLeft(rg, game.radioSpeaker, 68, 498 - lift, 1.5f);
+
+        rg.setFont(UI.plain(13f));
+        rg.setColor(Color.WHITE);
+        for (int i = 0; i < shown; i++) {
+            String line = lines.get(i) + ((i == shown - 1 && lines.size() > shown) ? "..." : "");
+            rg.drawString(line, 68, 518 - lift + i * 18);
+        }
+
+        rg.dispose();
+    }
+
+    private void drawToasts(Graphics2D g) {
+
+        if (game.pickupTimer > 0) {
+            int a = (int) (255 * Math.min(1.0, game.pickupTimer / 30.0));
+            g.setFont(UI.bold(15f));
+            g.setColor(new Color(0, 0, 0, a / 2));
+            UI.center(g, game.pickupText, W / 2 + 1, 129);
+            g.setColor(UI.alpha(Color.WHITE, a));
+            UI.center(g, game.pickupText, W / 2, 128);
+        }
+
+        if (game.systemAlertTimer > 0) {
+
+            int a = (int) (255 * Math.min(1.0, game.systemAlertTimer / 30.0));
+            g.setFont(UI.bold(12f));
+            int tw = UI.width(g, game.systemAlert);
+            int x = W / 2 - tw / 2 - 26;
+
+            g.setColor(new Color(60, 10, 18, Math.min(220, a)));
+            UI.pixelFill(g, x, 140, tw + 44, 24, 24);
+
+            boolean blink = (game.frame / 8) % 2 == 0;
+            g.setStroke(new BasicStroke(1.4f));
+            g.setColor(UI.alpha(UI.RED, blink ? a : a / 2));
+            UI.pixelDraw(g, x, 140, tw + 44, 24, 24);
+
+            UI.icon(g, UI.Icon.WRENCH, x + 14, 152, 12, UI.alpha(UI.RED, a));
+            g.setColor(UI.alpha(Color.WHITE, a));
+            g.drawString(game.systemAlert, x + 28, 157);
+        }
+    }
+}

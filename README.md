@@ -22,11 +22,14 @@ Run it from the project folder so the game can find the `resources` folder. The 
 
 ## Game modes
 
-| Mode | What it is |
-|---|---|
-| **Adventure** | The story campaign: four missions with story scenes, an upgrade station between missions, a flight through the wormhole and an ending. |
-| **Hardcore** | Endless survival. A boss arrives every few waves, taking turns through all seven bosses and coming back stronger (MK-2, MK-3, ...). Guardians shield later bosses and aliens learn to dodge. |
-| **Level** | Easy, Moderate or Hard. Each runs until your ship is destroyed, in rounds that get faster and tougher, with the upgrade station between rounds. Each difficulty has its own ship, credits and upgrade prices. |
+| Mode | Opens at | What it is |
+|---|---|---|
+| **Adventure** | from the start | The story campaign: four missions with story scenes, an upgrade station between missions, a flight through the wormhole and an ending. There is a chance she is not in the escape pod, and he flies home alone; the ending then offers **FIND HER**, which takes him straight back out on an Expedition to search for her. |
+| **Level** | pilot level 2 | Easy, Moderate or Hard. Each runs until your ship is destroyed, in rounds that get faster and tougher, with the upgrade station between rounds. Each difficulty has its own ship, credits and upgrade prices. |
+| **Expedition** | pilot level 3, or finishing Adventure | Search uncharted planets for her ship. The radar finds planets, you fight your way there in space, scan them from orbit, then land and fight on foot. Every planet, creature and monster is made at random, so no two runs are the same. |
+| **Hardcore** | pilot level 5 | Endless survival. A boss arrives every few waves, taking turns through all seven bosses and coming back stronger (MK-2, MK-3, ...). Guardians shield later bosses and aliens learn to dodge. |
+
+A new pilot can only play Adventure. Your **pilot level** is the highest level of any of your ships, and each mode opens once it is high enough. Finishing Adventure also opens Expedition, whatever your level. Locked modes show a lock, the level they open at and how close you are; the level-up banner tells you when a new mode opens. To open every mode at once (for testing or showing the game), start it with `java -Dstarfall.unlockall=true -cp out starlightrescue.SpaceShooter`. To play without any sound (for example while testing), add `-Dstarfall.mute=true`. The levels are set in one place, the `GameMode` enum in `GamePanel.java`.
 
 ### Adventure missions
 
@@ -34,6 +37,10 @@ Run it from the project folder so the game can find the `resources` folder. The 
 2. **Deep-Space Pursuit**: destroy 20 aliens, then the Deep-Space Warship
 3. **The Mothership**: 30 aliens, the Undead Executioner, then the Alien Mothership
 4. **The Wormhole**: survive for 60 seconds, then face the Mecha-Stone Golem
+
+When the mothership falls there is a 30% chance that her escape pod is empty. The story, the radio and the flight through the wormhole change, and the ending ("The End?") points to Expedition mode, where her signal is still calling.
+
+After the last mission the ship flies home through the wormhole, in a cut scene shot like a film. Letterbox bars slide in and the camera pushes in on the wormhole. Starlight bends round it, rocks are pulled in, and the ship is stretched and split into red and blue as it crosses the edge. Then comes a tunnel of light whose colours drift from violet to gold, with a jolt halfway through. Last, Earth rises with the sun flaring past its edge. ENTER skips it.
 
 ### Level difficulties
 
@@ -43,7 +50,47 @@ Run it from the project folder so the game can find the `resources` folder. The 
 | Moderate | 22 aliens | 1 each round | Vanguard class | usual |
 | Hard | 32 aliens | 2 each round | Starhawk class | 25% higher |
 
+### Expedition
+
+1. **Radar**: the deep-space radar finds three planets. Each card shows the planet's kind of world, its danger (1 - 5), how strong her signal looks there, and what waits on the way (a warship, an asteroid field). Stray echoes can fool the radar. Behind it hangs the last planet you reached, whether you landed on it or not (Earth before your first trip).
+2. **Flight**: a space battle on the way to the planet you picked, longer and fiercer in every new sector. The planet you left falls behind you and the one you are flying to grows ahead.
+3. **Orbit scan**: the scanner searches the planet for starships, and shows its guardian (kind, health and power) and the dangers on its surface. If her ship is there, you land to find her. If not, land for salvage and a clue, or leave for the next sector.
+4. **On the planet**: you go on foot as an astronaut in a white space suit (the panel on its chest is the colour of your ship). A side-on run across the planet's surface, past its creatures, hazard pools and ledges, to an arena where its guardian arrives. Beat it to get a clue (each clue makes the radar more reliable), or to reach her ship: she climbs out of the wreck in her blue flight suit and waves you over. If she isn't there, TAKE OFF calls your ship down beside you: you climb aboard, it lifts off in a storm of dust, climbs to orbit and streaks away to the next sector (ENTER skips it).
+5. **Home**: when you find her, the two of you walk to your ship and take off together. The radar finds a wormhole and locks on, the camera pushes in, and the ship is pulled through in a burst of light, then flies the tunnel home.
+
+- Six kinds of world (ember, frost, verdant, dune, crystal and toxic), each with its own colours, hazard and scenery.
+- Eleven kinds of creature, three to five on each planet. Six have a generated look (crawler, hopper, spitter, flyer, brute and swarmer). Five are hand-drawn, each with a move of its own:
+  - **Scuttler**: a crab that raises its claws to guard, so shots from the front bounce off. Hit it from above or behind, or when it snaps at you.
+  - **Saucer**: floats high and fires a beam straight down; a ring on the ground shows where.
+  - **Gazer**: one great eye. It stares you down (a line shows its aim), then fires a laser.
+  - **Weaver**: a spider that spits web. Webbed, you run slowly and jump low until you dash free, and missed webs leave sticky patches.
+  - **Splitter**: a bouncing blob that splits into two quick halves when shot down.
+
+  Every creature takes its colours from its planet: its body from the planet's creature colour, its glow from the planet's hazard.
+- Eight kinds of planet guardian, each with its own attacks, health and power. Below 40% health every guardian is enraged. Their colours come from their planet too.
+
+| Guardian | Health | Power | How it fights |
+|---|---|---|---|
+| Behemoth | 1.0x | 1.0x | A different beast on every world, with three of six attacks: stomp shockwaves, goo volleys, charges, summoning swarmers, falling rocks and an eye beam |
+| Brood Mother | 1.45x | 0.8x | Lays eggs that hatch swarmers, lobs acid that leaves burning puddles, slams and skitters across the arena |
+| Storm Ray | 0.85x | 1.1x | Flies over the arena: lightning strikes (marked on the ground first), dives, gusts of wind and darts. It glides low to rest: that is the time to hit it |
+| Sand Wyrm | 1.1x | 1.15x | Tunnels under the arena where shots can't reach it, bursts out beneath you, and rears up to spit rocks |
+| Crystal Colossus | 1.0x + armour | 1.3x | Crystal armour soaks up shots. Break it and the giant is stunned and takes extra damage, until the crystals grow back. Throws shards and raises lines of crystal spikes |
+| Shade Stalker | 0.75x | 1.35x | Fast and deadly: lunges, sends shadow slashes, blinks into the shadows (where shots can't touch it) and splits off shadow copies |
+| Coil Serpent | 1.2x | 1.15x | Lies coiled on the arena floor. Its armoured coil takes less than half damage, so aim for its head. Its head strikes (and lies stunned after), it breathes a stream of the planet's hazard, flings spines over the arena and sweeps its tail along the ground (the tip rattles on your side first). Every few attacks it slithers across the arena |
+| Bone Drake | 1.25x | 1.25x | A winged dragon with horns and spines of bone. It breathes along the ground, beats up a gale full of bone shards, and hovers to rain bone spears. It also flies out of sight (shots can't reach it): its shadow hunts you, then it dives where the shadow stops and lies winded after |
+
+- Planets in later sectors have more dangers on their surface (up to three): meteor showers, endless night, storms that push you about, low gravity, elite creatures (glowing, twice as tough, with better drops) and nests that hatch swarmers.
+- The **blaster** has four upgrade tracks (Power, Rate of fire, Spread and Pierce) bought on the Outfit screen and kept between runs.
+- **Allies** can be hired for a landing: a scout drone that flies at your shoulder, or a battle bot that walks and jumps with you.
+- Spare ships become spare suits on a planet: lose your suit and you drop back in, until none are left.
+- Her ship is in a random sector (the 2nd to the 6th), on a random one of its three planets. With a clue, the radar can tell when she is one sector away. Go to the wrong planet in her sector and her signal moves on, up to two sectors further. The run ends when you find her, or when you fall.
+
 ## Controls
+
+These are the keys the game comes with. **Every key in this first table except 1 - 5 and Esc can be changed**: open Settings, then **CHANGE CONTROLS**, click a key and press the one you want (each action can have a second, alternate key too). Giving a key that another action already uses swaps the two. Backspace clears a key, **RESET TO DEFAULT** puts them all back, and your keys are saved with the game. On-screen hints (How to play, the pause screen, the planet tips) always show your keys.
+
+Some keys never change: Enter (confirm), Esc (back, pause or skip), 1 - 5 (quick shop), Space (skips story scenes) and the arrow keys in the menus.
 
 | Key | Action |
 |---|---|
@@ -60,6 +107,19 @@ Run it from the project folder so the game can find the `resources` folder. The 
 | V | Mute or unmute |
 | Esc | Back / skip |
 
+On a **planet** (Expedition):
+
+| Key | Action |
+|---|---|
+| A / D or ← / → | Run |
+| W or ↑ | Jump (press again in the air to jump with the suit's jets) |
+| Space or the mouse button | Shoot (the mouse aims) |
+| Shift | Dash (nothing can hurt you while dashing) |
+| S or ↓ | Drop down through a ledge |
+| P or Esc | Pause |
+
+On the **radar**: 1 - 3 or W / S pick a planet, Enter launch. On the **Outfit** screen: 1 - 4 buy a blaster upgrade.
+
 In the **hangar**: 1 - 4 buy an upgrade, Shift + 1 - 4 sell one, Z undo.
 In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switch ship.
 
@@ -71,7 +131,7 @@ In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switc
 - With Cannons maxed you pick a **max weapon** and can switch it any time: **Omega Cannon** (piercing orbs that burst), **Nova Swarm** (homing stars that split) or **Starfall Lance** (hold to charge a beam).
 - With every track maxed you unlock two abilities: **Nova blast** (Q) and **Overdrive** (E).
 - Ship parts (cannons, ammo feed, engines) wear down in battle and are repaired at the upgrade station.
-- Quick shop in battle: rapid fire, shield, repair kit, ammo and hiring an ally ship.
+- Quick shop in battle: rapid fire, shield, repair kit, ammo and hiring an ally ship. Buying shows on the ship: rapid fire charges the guns and fires a burst of chevrons, the shield's ring closes in and snaps on, rounds of ammo fly out of the gauge into the ship, the repair kit scans and welds the hull, and a hired wingman streaks in out of hyperspace.
 
 ### Enemies and bosses
 - Seven alien types: Scout, Zig-zag, Gunner, Diver, Looper, Dasher and Exploder, plus asteroids and meteors.
@@ -83,11 +143,11 @@ In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switc
 - **Pilot level 1 - 10** for each ship. Earn XP, then finish that level's **quest** to level up. Higher levels open more upgrades.
 - The **Quests** screen shows the level bar and all nine quests: done, in progress or locked.
 - **20 achievements** as bronze, silver and gold medals (510 points in all).
-- Best scores, and the furthest round in each Level difficulty.
+- Best scores (Adventure, Hardcore and Expedition), and the furthest round in each Level difficulty.
 - Progress saves by itself to `savedata.properties`, which stays on your computer and is not uploaded to GitHub.
 
 ### Settings
-Spawn amount (Few, Normal or Many), sound effects, music, and reset all progress.
+Spawn amount (Few, Normal or Many), sound effects, music, your keys (CHANGE CONTROLS), and reset all progress.
 
 ## Project structure
 
@@ -96,13 +156,19 @@ All the code is in `src/starlightrescue`:
 | Area | Classes |
 |---|---|
 | Start and window | `SpaceShooter` (main), `GameFrame` |
-| Game loop, rules and input | `GamePanel` |
-| Screens and drawing helpers | `Screens`, `UI` |
-| Ship, enemies and shots | `Player`, `Ally`, `Enemy`, `Boss`, `Guardian`, `Bullet`, `BossBullet`, `PowerUp`, `Hazard`, `Explosion`, `FrameEffect` |
-| Missions and story | `Mission`, `Story`, `WormholeWarp` |
+| Game loop and state | `GamePanel` (the loop, the game's state and the story flow; it is built from the parts below) |
+| Game rules | `SpaceBattle` (a battle in space: hits, scoring, game over), `WeaponSystem` (shooting, reloading, the max weapons and abilities), `SpawnDirector` (which aliens and hazards come, and when), `BossDirector` (bosses and guardians), `AllyWing` (the hired ally), `QuickShop`, `LevelRounds` (Level mode's rounds), `ExpeditionFlow` (radar, flight, scan, landing and takeoff), `MusicDirector` |
+| Progress and saving | `Progression` (pilot level, unlocks and quests), `UpgradeStation` (buying, selling and undo in the hangar), `SaveGame` |
+| Input | `KeyboardInput`, `MouseInput`, `Navigation` (Enter, Esc and pause), `Controls` (the changeable keys), `Layout` (where every button is, for the screens and the mouse) |
+| Screens | `Screens` (picks the screen for the game's state), the abstract `Screen`, and one class per screen: `OpeningScreen`, `LobbyScreen`, `ModeSelectScreen`, `SettingsScreen`, `HelpScreen`, `StoryScreen`, `HangarScreen`, `TitleCardScreen`, `BattleScreen` (the battle and its HUD), `ResultsScreen` (pause, mission results and victory), `GameOverScreen`, `AchievementsScreen`, `ProgressScreen` |
+| Drawing helpers | `UI`, `PixelFont` (the game's own pixel font), `IntroShip` (your ship circling the Earth on the title screen) |
+| Ship, enemies and shots | `Player`, `Ally`, `ShopFx` (what quick-shop purchases look like on the ship), `Enemy`, `Boss`, `Guardian`, `Bullet`, `BossBullet`, `PowerUp`, `Hazard`, `Explosion`, `FrameEffect` |
+| Missions and story | `Mission`, `Story`, `WormholeWarp`, `ExpeditionFinale`, `PlanetTakeoff` (leaving a planet where she wasn't), `Cinematic` (the cut scenes' camera moves and lens effects) |
+| Expedition mode | `Expedition`, `Planet`, `Biome`, `Terrain`, `PlanetLevel`, `GroundUnit`, `Explorer`, `Critter`, `Buddy`, `PlanetShot`, `Blaster`, `CreatureArt`, `CritterArt` (the hand-drawn creatures), `MonsterArt`, `ExpeditionScreens` |
+| Planet guardians | `PlanetBoss`, `Behemoth`, `BroodMother`, `StormRay`, `SandWyrm`, `CrystalColossus`, `ShadeStalker`, `CoilSerpent`, `BoneDrake` |
 | Upgrades and progress | `Upgrades`, `Weapon`, `MaxWeapon`, `ShipParts`, `Quest`, `Achievements`, `HangarBay` |
 | Sound | `SoundManager`, `SoundSynth`, `ShotSound` |
-| Art | `SpaceBackground`, `PlanetArt`, `BlackHoleArt`, `MothershipArt`, `AlienArt`, `AsteroidArt`, `BossArt`, `GolemArt`, `ExecutionerArt`, `AllyArt`, `Sprites` |
+| Art | `SpaceBackground`, `PlanetArt`, `BlackHoleArt`, `MothershipArt`, `AlienArt`, `AsteroidArt`, `BossArt`, `GolemArt`, `ExecutionerArt`, `AllyArt`, `ShieldArt`, `LobbyBackdrop` (the lobby's spiral galaxy), `Sprites` |
 
 Sprites are in `resources/sprites`. All sound effects and music are generated in code, so there are no audio files.
 
@@ -110,7 +176,11 @@ Sprites are in `resources/sprites`. All sound effects and music are generated in
 - **Classes and objects**: each thing in the game is its own class (the player's ship, each alien, each boss, bullets, power-ups, hazards).
 - **Encapsulation**: classes keep their data private and expose methods, for example `Upgrades` keeps levels and credits private behind `buy`, `refund` and `nextCost`.
 - **Inheritance and overriding**: `GameFrame` extends `JFrame` and `GamePanel` extends `JPanel`, overriding `paintComponent` to draw the game.
-- **Composition**: `GamePanel` is built from objects such as the `Player`, lists of `Enemy`, `Bullet` and `PowerUp`, the `Upgrades` profiles and `Achievements`.
+- **Polymorphic screens**: every screen extends the abstract `Screen` and overrides `draw`. `Screen` holds what they all use (the cards, headings, key hints and text helpers), so each screen class only paints its own page. `Screens` keeps a map from each game state to its screen and paints whichever it is with one call, `screen.draw(g)`.
+- **Abstract classes and polymorphism**: everything that walks on a planet extends the abstract `GroundUnit`, which gives them all the same physics and health. `Explorer`, `Critter`, `Buddy` and the guardians each override `update` and `draw` with their own behaviour and look, and the planet level treats them alike as `GroundUnit`s (for example when an ally looks for the nearest enemy).
+- **A class hierarchy**: the eight guardians extend the abstract `PlanetBoss` (which extends `GroundUnit`). It holds what they share (health and power from their `PlanetBoss.Type`, being enraged, arriving in the arena) and asks each kind to fill in `act`, `draw` and `portrait`. Some override more: `SandWyrm`, `ShadeStalker` and `BoneDrake` override `vulnerable` (shots can't reach them underground, in the shadows or up in the sky), `CrystalColossus` overrides `takeHit` for its armour, and `CoilSerpent` overrides `hitBy` and `takeHit` so its head takes full damage and its coil less. `PlanetLevel` only ever talks to a `PlanetBoss`, and `PlanetBoss.create` picks the kind (a factory method).
+- **Interfaces**: `PlanetLevel.Host` is what a planet level needs from the game around it (credits, score and sounds), so `PlanetLevel` does not depend on `GamePanel` directly.
+- **Composition**: `GamePanel` is built from objects such as the `Player`, lists of `Enemy`, `Bullet` and `PowerUp`, the `Upgrades` profiles and `Achievements`. It is also split into parts that each do one job (`SpaceBattle`, `WeaponSystem`, `SpawnDirector`, `BossDirector`, `KeyboardInput`, `MouseInput`, `SaveGame`, `Progression` and the rest). Each part is given the panel when it is made and works on the game's shared state, so `GamePanel` itself only runs the loop and moves between states.
 - **Enums with behaviour**: for example `MaxWeapon`, `Weapon`, `Enemy.Type` and the game states.
 
 ## Art credits
