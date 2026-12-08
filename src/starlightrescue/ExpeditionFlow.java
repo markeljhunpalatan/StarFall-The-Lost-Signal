@@ -96,6 +96,7 @@ final class ExpeditionFlow {
         game.previewPlayer.setLoadout(game.hangar);
         game.background.setWorlds(game.expedition.lastVisited, null);     // the last world you reached (Earth at first)
         game.background.setScene(SpaceBackground.Scene.ALIEN_SPACE);
+        game.background.setSky(SkyArt.Style.NEBULA);                      // the flight's sky, painted while you choose
         game.saves.saveProgress();
         game.currentState = GamePanel.GameState.RADAR;
     }
@@ -306,6 +307,7 @@ final class ExpeditionFlow {
         game.previewPlayer.setLoadout(game.hangar);
         game.background.setScene(SpaceBackground.Scene.ALIEN_SPACE);
         game.background.setWorlds(game.planetLevel.planet, null);    // the sky in orbit takes its colours
+        game.background.setSky(SkyArt.Style.NEBULA);
         game.takeoffTick = 0;
         game.shooting = false;
         game.currentState = GamePanel.GameState.TAKEOFF;

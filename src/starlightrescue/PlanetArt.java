@@ -1,11 +1,21 @@
 package starlightrescue;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * The Earth, made in code. Its surface (ocean, land, mountains, polar ice and
- * clouds) is generated once from noise, so no picture files are needed. Each size
- * of the planet is then lit from the upper right and kept, so it is cheap to draw.
+ * clouds) is generated once from noise, so no picture files are needed. The planet
+ * is then lit from the upper right and kept at a few sizes (SIZES); any other size is
+ * drawn from the next bigger one, scaled down. So the Earth can shrink smoothly in a
+ * battle without painting a new picture every frame, and prepare() makes the first
+ * ones while the intro plays, so starting a run never waits for them.
  */
 final class PlanetArt {
 
@@ -18,12 +28,77 @@ final class PlanetArt {
     private static final double LIGHT_Y = 0.5;
     private static final double LIGHT_Z = 0.7;
 
+    /**
+     * The radii the planet is painted at. Each one is at most about 1.5 times the one
+     * before, so a picture is never shrunk by more than a third, and it stays sharp.
+     */
+    static final int[] SIZES = {8, 12, 16, 24, 32, 48, 64, 90, 120, 160, 240, 430};
+
     private static int[] surface;   // the whole planet's map, made the first time it is needed
+    private static final Map<Integer, BufferedImage> discs = new HashMap<>();
+    private static final Map<Integer, BufferedImage> glows = new HashMap<>();
 
     private PlanetArt() { }
 
-    /** The lit planet, as a square picture 2r x 2r with transparent corners. */
-    static BufferedImage disc(int r) {
+    /** The radius the planet is painted at to draw it at radius r: the smallest of SIZES that is big enough. */
+    static int paintedSize(int r) {
+
+        for (int size : SIZES) {
+            if (size >= r) {
+                return size;
+            }
+        }
+        return r;
+    }
+
+    /**
+     * Makes the surface and the sizes the battles and the story start with (done once,
+     * in the background while the game starts; see GamePanel).
+     */
+    static void prepare() {
+        for (int r : new int[]{240, 120}) {      // the Earth behind the first missions; the story screens and deep space
+            disc(r);
+            glow(r);
+        }
+    }
+
+    /** The soft blue glow round the planet at one of SIZES, kept once it is made. It is centred, a bit wider than the planet. */
+    static synchronized BufferedImage glow(int r) {
+
+        BufferedImage image = glows.get(r);
+        if (image != null) {
+            return image;
+        }
+
+        float reach = r * 1.18f;
+        int size = (int) Math.ceil(reach) * 2 + 2;
+        image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        g.setPaint(new RadialGradientPaint(
+            new Point2D.Float(size / 2f, size / 2f), reach,
+            new float[]{0.84f, 1f},
+            new Color[]{new Color(90, 170, 255, 150), new Color(90, 170, 255, 0)}
+        ));
+        g.fill(new Ellipse2D.Double(size / 2.0 - reach, size / 2.0 - reach, reach * 2, reach * 2));
+        g.dispose();
+
+        glows.put(r, image);
+        return image;
+    }
+
+    /** The lit planet at one of SIZES (or any radius above them), kept once it is made. */
+    static synchronized BufferedImage disc(int r) {
+
+        BufferedImage disc = discs.get(r);
+        if (disc == null) {
+            disc = paintDisc(r);
+            discs.put(r, disc);
+        }
+        return disc;
+    }
+
+    /** Paints the lit planet, as a square picture 2r x 2r with transparent corners. */
+    private static BufferedImage paintDisc(int r) {
 
         int[] map = surface();
 

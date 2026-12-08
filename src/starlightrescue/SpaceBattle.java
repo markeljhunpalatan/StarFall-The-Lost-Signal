@@ -144,6 +144,7 @@ final class SpaceBattle {
         game.quickShop.updateShopFx();
         game.flares.update();                            // solar flares, and systems they knocked out coming back
         game.nebulae.update();                           // a nebula drifting across, and what it does while you're in it
+        game.surges.update();                            // the wormhole gathering itself and bursting (in its mission)
 
         game.player.setBlinking(game.damageCooldown > 0);
         game.player.setShield(game.shieldTimer, game.overdriveTimer > 0);

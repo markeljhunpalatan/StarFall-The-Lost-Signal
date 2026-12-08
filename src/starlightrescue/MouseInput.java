@@ -76,6 +76,10 @@ final class MouseInput {
             @Override
             public void mousePressed(MouseEvent e) {
 
+                if (game.transitions.covering()) {
+                    return;             // the new screen is not shown yet (see Transitions)
+                }
+
                 if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && !game.expeditionFlow.planetCleared()) {
                     aimAt(e);
                     game.planetLevel.explorer.fire = true;          // on a planet the mouse fires the blaster

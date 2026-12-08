@@ -41,7 +41,10 @@ public final class SoundManager {
         // Solar flares (see FlareDirector): the star swelling, the wave, systems shutting off and coming back
         FLARE_WARN, FLARE_HIT, POWER_DOWN, REBOOT,
         // Nebulae (see NebulaDirector): flying into a cloud, and out of it
-        NEBULA_IN, NEBULA_OUT
+        NEBULA_IN, NEBULA_OUT,
+        // The wormhole: its hum (looped, see setAmbience), a surge building and bursting
+        // (see WormholeSurges), and being swallowed by it (the way into its mission, and the flight through)
+        WORMHOLE_HUM, WORMHOLE_CHARGE, WORMHOLE_SURGE, WORMHOLE_ENTER
     }
 
     // INTRO plays on the title screen; OPENING on the story pages, the wormhole flight and the ending;
@@ -81,6 +84,8 @@ public final class SoundManager {
         final float volume;
         final boolean loop;
         final Sfx sfx;            // null for music
+        final Track track;        // the music track it plays (null for effects and the launch bridge)
+        boolean ambience;         // a place's looping hum (see setAmbience): it dips with the music while paused
         int pos = 0;
 
         // Fading (music only): the gain moves towards its target by "step" each sample.
@@ -91,16 +96,28 @@ public final class SoundManager {
         int delay = 0;
 
         Voice(short[] data, float volume, boolean loop, Sfx sfx) {
+            this(data, volume, loop, sfx, null);
+        }
+
+        Voice(short[] data, float volume, boolean loop, Sfx sfx, Track track) {
             this.data = data;
             this.volume = volume;
             this.loop = loop;
             this.sfx = sfx;
+            this.track = track;
         }
 
         /** Fades in from silence over this many seconds, after waiting this long. */
         void fadeIn(double after, double seconds) {
             delay = (int) (after * SoundSynth.RATE);
             gain = 0f;
+            target = 1f;
+            step = (float) (1.0 / Math.max(1, seconds * SoundSynth.RATE));
+        }
+
+        /** Comes back in from wherever a fade-out has got to, over this many seconds. */
+        void fadeBackIn(double seconds) {
+            delay = 0;
             target = 1f;
             step = (float) (1.0 / Math.max(1, seconds * SoundSynth.RATE));
         }
@@ -120,10 +137,19 @@ public final class SoundManager {
         }
     }
 
-    // How a change of music sounds (see transitionMusic): the old track fades out over
-    // DEFAULT_FADE_OUT seconds while the new one comes straight in.
-    private static final double DEFAULT_FADE_OUT = 0.45;
-    private static final double DEFAULT_FADE_IN = 0.06;
+    // How a change of music sounds when nothing says otherwise (see transitionMusic and
+    // MusicDirector.fadeFor): the old track fades out while the new one fades in a moment
+    // later, so one melts into the other instead of cutting over.
+    private static final double DEFAULT_FADE_OUT = 0.9;
+    private static final double DEFAULT_START_AFTER = 0.15;
+    private static final double DEFAULT_FADE_IN = 0.9;
+
+    // A track that comes back within this many seconds carries on where it left off (the
+    // mission's music after a boss, the lobby's after a quick look at a story page...)
+    private static final double RESUME_WINDOW = 90.0;
+
+    // How fast the music dips (while paused) and comes back
+    private static final double DUCK_SECONDS = 0.35;
 
     private final List<Voice> voices = new ArrayList<>();
     private final short[][] sfxData = new short[Sfx.values().length][];
@@ -143,8 +169,17 @@ public final class SoundManager {
 
     // How the next change of music fades (set by transitionMusic, back to normal after it)
     private double nextFadeOut = DEFAULT_FADE_OUT;
-    private double nextStartAfter = 0;
+    private double nextStartAfter = DEFAULT_START_AFTER;
     private double nextFadeIn = DEFAULT_FADE_IN;
+
+    // Where each track was when it last faded out, and when (in samples mixed so far)
+    private final int[] resumeAt = new int[Track.values().length];
+    private final long[] leftAt = new long[Track.values().length];
+    private long mixed = 0;
+
+    // The music's dip while paused: 1 = full, smaller = quieter
+    private volatile float duckTarget = 1f;
+    private float duck = 1f;
 
     private SourceDataLine line;
 
@@ -300,7 +335,7 @@ public final class SoundManager {
             wantedTrack = track;
             applyMusic();
             nextFadeOut = DEFAULT_FADE_OUT;
-            nextStartAfter = 0;
+            nextStartAfter = DEFAULT_START_AFTER;
             nextFadeIn = DEFAULT_FADE_IN;
         }
     }
@@ -329,6 +364,74 @@ public final class SoundManager {
 
         musicOn = on;
         applyMusic();
+    }
+
+    /** The track that is playing, or on its way in. */
+    public Track wantedMusic() {
+        return wantedTrack;
+    }
+
+    /** Dips the music to this level (1 = full) or brings it back, smoothly. */
+    public void duckMusic(float level) {
+        duckTarget = level;
+    }
+
+    // The looping hum of the place you are in (see setAmbience), or null
+    private Voice ambienceVoice;
+    private static final float AMBIENCE_VOLUME = 0.85f;
+    private static final double AMBIENCE_FADE_IN = 1.5;
+    private static final double AMBIENCE_FADE_OUT = 1.0;
+
+    /**
+     * The looping sound of the place you are in (the wormhole's hum), or null for none.
+     * Called every frame: a new one fades in, an old one fades out, and if something faded
+     * it out meanwhile (going back to the lobby, say) it comes back in. Sound off: none.
+     */
+    public void setAmbience(Sfx sfx) {
+
+        if (!available || !soundOn) {
+            sfx = null;
+        }
+
+        synchronized (voices) {
+
+            boolean alive = ambienceVoice != null && ambienceVoice.target > 0f && voices.contains(ambienceVoice);
+            if (alive && ambienceVoice.sfx == sfx) {
+                return;
+            }
+            if (alive) {
+                ambienceVoice.fadeOut(AMBIENCE_FADE_OUT);
+            }
+            ambienceVoice = null;
+
+            short[] data = (sfx == null) ? null : sfxData[sfx.ordinal()];
+            if (data != null && data.length > 0) {
+                Voice v = new Voice(data, AMBIENCE_VOLUME, true, sfx);
+                v.ambience = true;
+                v.fadeIn(0, AMBIENCE_FADE_IN);
+                voices.add(v);
+                ambienceVoice = v;
+            }
+        }
+    }
+
+    /** The looping sound playing now (or fading in), or null. */
+    public Sfx ambience() {
+        synchronized (voices) {
+            return (ambienceVoice != null && ambienceVoice.target > 0f && voices.contains(ambienceVoice)) ? ambienceVoice.sfx : null;
+        }
+    }
+
+    /** Fades out the sound effects still ringing (not the music), over this many seconds. */
+    public void fadeOutEffects(double seconds) {
+
+        synchronized (voices) {
+            for (Voice v : voices) {
+                if (v.sfx != null) {
+                    v.fadeOut(seconds);
+                }
+            }
+        }
     }
 
     public boolean isSoundOn() {
@@ -366,22 +469,50 @@ public final class SoundManager {
                 return;
             }
 
-            // The music that was playing fades out (a track still waiting to start just goes)
-            for (Voice v : voices) {
-                if (v.sfx == null) {
-                    v.fadeOut(nextFadeOut);
+            // The music that was playing fades out. If the wanted track is one of them (it is
+            // still fading away), it simply comes back from where it has got to.
+            Voice back = null;
+            Iterator<Voice> it = voices.iterator();
+            while (it.hasNext()) {
+                Voice v = it.next();
+                if (v.sfx != null) {
+                    continue;
+                }
+                if (back == null && want != Track.NONE && v.track == want) {
+                    back = v;
+                    continue;
+                }
+                v.fadeOut(nextFadeOut);
+                if (v.silent()) {                   // a track still waiting to start just goes
+                    remember(v);
+                    it.remove();
                 }
             }
-            voices.removeIf(v -> v.sfx == null && v.silent());
             playingTrack = want;
+
+            if (back != null) {
+                back.fadeBackIn(nextFadeIn);
+                return;
+            }
 
             short[] data = musicData[want.ordinal()];
 
             if (want != Track.NONE && data != null && data.length > 0) {
-                Voice v = new Voice(data, MUSIC_VOLUME, true, null);
+                Voice v = new Voice(data, MUSIC_VOLUME, true, null, want);
+                if (mixed - leftAt[want.ordinal()] < RESUME_WINDOW * SoundSynth.RATE) {
+                    v.pos = resumeAt[want.ordinal()];         // it was only just playing: carry on
+                }
                 v.fadeIn(nextStartAfter, nextFadeIn);
                 voices.add(v);
             }
+        }
+    }
+
+    /** Notes where a music track was as it goes, so it can carry on from there (see RESUME_WINDOW). */
+    private void remember(Voice v) {
+        if (v.track != null && v.pos > 0) {
+            resumeAt[v.track.ordinal()] = v.pos % v.data.length;
+            leftAt[v.track.ordinal()] = mixed;
         }
     }
 
@@ -389,6 +520,15 @@ public final class SoundManager {
     void mix(short[] out) {
 
         float[] sum = new float[out.length];
+
+        // The music's dip, sample by sample, so it never jumps
+        float[] dip = new float[out.length];
+        float duckStep = (float) (1.0 / (DUCK_SECONDS * SoundSynth.RATE));
+        float duckTo = duckTarget;
+        for (int i = 0; i < out.length; i++) {
+            duck = (duck < duckTo) ? Math.min(duckTo, duck + duckStep) : Math.max(duckTo, duck - duckStep);
+            dip[i] = duck;
+        }
 
         synchronized (voices) {
 
@@ -423,13 +563,17 @@ public final class SoundManager {
 
                     // A smooth S-shaped fade: it starts and ends gently
                     float fade = (v.gain >= 1f) ? 1f : v.gain * v.gain * (3f - 2f * v.gain);
-                    sum[i++] += v.data[v.pos++] * v.volume * fade;
+                    float level = (v.sfx == null || v.ambience) ? dip[i] : 1f;
+                    sum[i++] += v.data[v.pos++] * v.volume * fade * level;
                 }
 
                 if ((!v.loop && v.pos >= v.data.length) || v.silent()) {
+                    remember(v);
                     it.remove();
                 }
             }
+
+            mixed += out.length;
         }
 
         for (int i = 0; i < out.length; i++) {

@@ -3,9 +3,11 @@ package starlightrescue;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.Arc2D;
@@ -13,8 +15,6 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Random;
 
 /**
@@ -52,7 +52,6 @@ public class SpaceBackground {
     private BufferedImage skyImage;
     private Scene skyScene;
     private BufferedImage nebulaImage;
-    private final Map<Integer, BufferedImage[]> earthCache = new HashMap<>();
 
     public SpaceBackground(int width, int height) {
         this.width = width;
@@ -66,21 +65,100 @@ public class SpaceBackground {
         }
     }
 
+    /** Changes the scene, with the plain sky (a battle then picks its painted sky with setSky). */
     public void setScene(Scene scene) {
         this.scene = scene;
+        setSky(null);
+    }
+
+    // The painted sky of the battle's mode (see SkyArt), or null for the plain sky. It is
+    // painted on a background thread; until it is ready the plain sky shows, and then the
+    // painted one fades in over it.
+    private SkyArt.Style sky;
+    private BufferedImage painted;
+    private float paintedShown;
+
+    /** Gives the scene a mode's painted sky (null = the plain sky). */
+    void setSky(SkyArt.Style style) {
+        this.sky = style;
+        this.painted = null;
+        lookForSky();
+        this.paintedShown = (painted != null) ? 1f : 0f;
+    }
+
+    Scene scene() {
+        return scene;
+    }
+
+    SkyArt.Style sky() {
+        return sky;
+    }
+
+    /** True once the painted sky is fully in view. */
+    boolean skyShown() {
+        return painted != null && paintedShown >= 1f;
+    }
+
+    private void lookForSky() {
+        if (sky != null && painted == null) {
+            painted = SkyArt.ready(scene, sky, leftBehind);
+        }
+    }
+
+    // Where the wormhole starts in its mission (it grows and drifts right as you get closer)
+    static final int WORMHOLE_X = 760;
+    static final int WORMHOLE_Y = 310;
+    static final int WORMHOLE_R = 50;
+
+    // The wormhole as drawn this frame (wormR is 0 when it is not), how strong a surge is
+    // (0 to 1, see WormholeSurges), and how far its ribbons have turned and its ripples spread
+    private double wormX;
+    private double wormY;
+    private double wormR;
+    private double wormholeSurge;
+    private double wormSpin;
+    private double wormRipple;
+
+    /** How strong a wormhole surge is now, 0 (none) to 1 (see WormholeSurges). */
+    void setWormholeSurge(double strength) {
+        this.wormholeSurge = Math.max(0, Math.min(1, strength));
+    }
+
+    double wormholeSurge() {
+        return wormholeSurge;
+    }
+
+    /** The wormhole's middle and size as last drawn in its mission ({x, y, radius}; radius 0 = not drawn). */
+    double[] wormhole() {
+        return new double[]{wormX, wormY, wormR};
     }
 
     /** The worlds of the ALIEN_SPACE scene: the one you left (null = Earth) and the one ahead (or null). */
     void setWorlds(Planet left, Planet next) {
+        boolean newSky = (left != leftBehind);
         this.leftBehind = left;
         this.ahead = next;
+        if (newSky && sky != null) {
+            setSky(sky);                // the sky takes the colours of the world you left
+        }
     }
 
     public void update() {
 
         tick++;
 
-        double speedMultiplier = (scene == Scene.WORMHOLE) ? 2.4 : 1.0;
+        if (sky != null && paintedShown < 1f) {
+            lookForSky();
+            if (painted != null) {
+                paintedShown = Math.min(1f, paintedShown + 0.04f);
+            }
+        }
+
+        double speedMultiplier = (scene == Scene.WORMHOLE) ? 2.4 + 5 * wormholeSurge : 1.0;     // a surge sends the stars racing
+
+        // The wormhole's ribbons turn and its ripples spread, faster in a surge
+        wormSpin += 0.004 + 0.035 * wormholeSurge;
+        wormRipple += 1 + 2.5 * wormholeSurge;
 
         for (int i = 0; i < STAR_COUNT; i++) {
             starX[i] -= starSpeed[i] * speedMultiplier;
@@ -98,7 +176,21 @@ public class SpaceBackground {
      */
     public void draw(Graphics2D g, double progress) {
 
+        // Where the wormhole is this frame (the stars behind it are bent round it)
+        if (scene == Scene.WORMHOLE) {
+            wormX = WORMHOLE_X + 70 * progress;
+            wormY = WORMHOLE_Y;
+            wormR = WORMHOLE_R + 230 * progress;
+        } else {
+            wormR = 0;
+        }
+
         drawBackdrop(g);
+        if (painted != null) {
+            Composite keep = fadeIn(g);
+            SkyArt.drawNear(g, scene, sky, leftBehind, progress, tick);
+            g.setComposite(keep);
+        }
 
         switch (scene) {
 
@@ -118,8 +210,7 @@ public class SpaceBackground {
                 break;
 
             case WORMHOLE:
-                drawWormhole(g, (int) (760 + 70 * progress), 310,
-                             (int) (50 + 230 * progress), true);
+                drawWormhole(g, (int) wormX, (int) wormY, (int) wormR, true);
                 break;
 
             case BLACK_HOLE:
@@ -137,9 +228,25 @@ public class SpaceBackground {
 
     /** Just the sky, its nebula and the stars, with none of the scene's planets (for scenes that draw their own). */
     void drawBackdrop(Graphics2D g) {
-        drawSkyCached(g);
-        drawNebula(g);
+        if (painted == null || paintedShown < 1f) {
+            drawSkyCached(g);
+            drawNebula(g);
+        }
+        if (painted != null) {
+            Composite keep = fadeIn(g);
+            g.drawImage(painted, 0, 0, null);
+            g.setComposite(keep);
+        }
         drawStars(g);
+    }
+
+    /** While the painted sky fades in, draws at its strength; returns what to put back. */
+    private Composite fadeIn(Graphics2D g) {
+        Composite keep = g.getComposite();
+        if (paintedShown < 1f) {
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, paintedShown));
+        }
+        return keep;
     }
 
     /**
@@ -313,10 +420,17 @@ public class SpaceBackground {
             }
 
             if (scene == Scene.WORMHOLE) {
-                // Streaks make it feel like we are speeding up
-                int len = (int) (starSpeed[i] * 6);
-                g.drawLine((int) starX[i], (int) starY[i],
-                           (int) starX[i] + len, (int) starY[i]);
+                // Streaks make it feel like we are speeding up (and more so in a surge)
+                double len = starSpeed[i] * 6 * (1 + 3 * wormholeSurge);
+                if (wormR > 0) {
+                    // Their light is bent round the wormhole as they pass it
+                    double ring = Math.min(wormR * 1.15, 170);
+                    double[] head = WormholeArt.lens(starX[i], starY[i], wormX, wormY, ring);
+                    double[] tail = WormholeArt.lens(starX[i] + len, starY[i], wormX, wormY, ring);
+                    g.drawLine((int) head[0], (int) head[1], (int) tail[0], (int) tail[1]);
+                } else {
+                    g.drawLine((int) starX[i], (int) starY[i], (int) (starX[i] + len), (int) starY[i]);
+                }
             } else {
                 // Plain squares: at this size they look the same, and they are much cheaper than circles
                 g.fillRect((int) starX[i], (int) starY[i], starSize[i], starSize[i]);
@@ -335,45 +449,25 @@ public class SpaceBackground {
             return;
         }
 
-        // The glow around the planet, and the lit planet itself, are pictures kept for this size
-        BufferedImage[] earth = earthImages(r);
-        int half = earth[0].getWidth() / 2;
-        g.drawImage(earth[0], cx - half, cy - half, null);
-        g.drawImage(earth[1], cx - r, cy - r, null);
-    }
+        // The glow around the planet, and the lit planet itself, are pictures kept at a
+        // few sizes (see PlanetArt.SIZES). Between them, the next bigger one is scaled down.
+        int painted = PlanetArt.paintedSize(r);
+        BufferedImage glow = PlanetArt.glow(painted);
+        BufferedImage disc = PlanetArt.disc(painted);
 
-    /**
-     * The planet's glow (outside the disc) and the lit planet, painted once per size.
-     * Index 0 is the glow, index 1 is the planet.
-     */
-    private BufferedImage[] earthImages(int r) {
-
-        BufferedImage[] pair = earthCache.get(r);
-
-        if (pair != null) {
-            return pair;
+        if (painted == r) {
+            int half = glow.getWidth() / 2;
+            g.drawImage(glow, cx - half, cy - half, null);
+            g.drawImage(disc, cx - r, cy - r, null);
+            return;
         }
 
-        if (earthCache.size() > 6) {
-            earthCache.clear();
-        }
-
-        float glow = r * 1.18f;
-        int size = (int) Math.ceil(glow) * 2 + 2;
-
-        BufferedImage glowImage = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D a = glowImage.createGraphics();
-        a.setPaint(new RadialGradientPaint(
-            new Point2D.Float(size / 2f, size / 2f), glow,
-            new float[]{0.84f, 1f},
-            new Color[]{new Color(90, 170, 255, 150), new Color(90, 170, 255, 0)}
-        ));
-        a.fill(new Ellipse2D.Double(size / 2.0 - glow, size / 2.0 - glow, glow * 2, glow * 2));
-        a.dispose();
-
-        pair = new BufferedImage[]{glowImage, PlanetArt.disc(r)};
-        earthCache.put(r, pair);
-        return pair;
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        int size = (int) Math.round(glow.getWidth() * r / (double) painted);
+        d.drawImage(glow, cx - size / 2, cy - size / 2, size, size, null);
+        d.drawImage(disc, cx - r, cy - r, 2 * r, 2 * r, null);
+        d.dispose();
     }
 
     // The wormhole's moving parts, from fixed seeds: matter turning in its disk, and
@@ -431,6 +525,10 @@ public class SpaceBackground {
         ));
         g.fill(new Ellipse2D.Double(cx - glow, cy - glow, glow * 2, glow * 2));
 
+        // Ribbons of gas spiralling in, and ripples spreading out (see WormholeArt)
+        WormholeArt.drawRibbons(g, cx, cy, r, wormSpin, wormholeSurge, calm);
+        WormholeArt.drawRipples(g, cx, cy, r, wormRipple, wormholeSurge, calm);
+
         // Motes of matter spiralling in, each with a short tail
         for (double[] m : calm ? new double[0][] : MOTES) {
             double p = (m[0] + tick * (0.003 + m[2] * 0.004)) % 1.0;        // 0 = far out, 1 = at the edge
@@ -486,6 +584,9 @@ public class SpaceBackground {
         g.setColor(new Color(190, 170, 255, (int) (55 + 50 * pulse)));
         g.draw(new Ellipse2D.Double(cx - r * 1.16, cy - r * 1.16, r * 2.32, r * 2.32));
 
+        // Lightning crackling round the rim
+        WormholeArt.drawLightning(g, cx, cy, r, tick, wormholeSurge, calm);
+
         drawDisk(g, cx, cy, r, true, calm);
 
         // The white-hot core
@@ -496,6 +597,9 @@ public class SpaceBackground {
             new Color[]{new Color(255, 255, 255, 235), new Color(200, 170, 255, 0)}
         ));
         g.fill(new Ellipse2D.Double(cx - core, cy - core, core * 2, core * 2));
+
+        // In a surge the throat blazes
+        WormholeArt.drawBlaze(g, cx, cy, r, wormholeSurge);
 
         g.setStroke(oldStroke);
     }
@@ -510,8 +614,8 @@ public class SpaceBackground {
         double tilt = 0.24;
         double band = r * 1.55;
 
-        // The band itself
-        g.setStroke(new BasicStroke((float) (r * 0.22)));
+        // The band itself (flat ends: square ones would stick out past the throat)
+        g.setStroke(new BasicStroke((float) (r * 0.22), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         g.setColor(new Color(160, 120, 255, front ? 46 : 34));
         g.draw(new Arc2D.Double(cx - band, cy - band * tilt, band * 2, band * 2 * tilt, front ? 180 : 0, 180, Arc2D.OPEN));
         g.setStroke(new BasicStroke((float) Math.max(1.2, r * 0.025)));

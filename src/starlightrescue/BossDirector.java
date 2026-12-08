@@ -469,6 +469,7 @@ final class BossDirector {
             game.station.openUpgradeStation(() -> {
                 game.refreshPlayerLoadout();
                 game.background.setScene(SpaceBackground.Scene.DEFAULT);
+                game.background.setSky(game.battleSky());
                 game.damageCooldown = 90;
                 game.currentState = GamePanel.GameState.PLAYING;
             }, false);

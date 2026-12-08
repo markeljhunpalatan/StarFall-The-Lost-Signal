@@ -63,6 +63,11 @@ final class KeyboardInput {
 
                 @Override
                 public void actionPerformed(ActionEvent e) {
+                    // A key pressed while a transition still hides the new screen would act on a
+                    // screen you cannot see yet, so it is ignored (letting go of a key always counts)
+                    if (!stroke.isOnKeyRelease() && game.transitions.covering()) {
+                        return;
+                    }
                     for (Runnable r : new ArrayList<>(run)) {
                         r.run();
                     }

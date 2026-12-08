@@ -333,6 +333,65 @@ final class SoundSynth {
                 smooth(b, 0.5f);
                 return finish(b, 0.16);
 
+            case WORMHOLE_HUM: {                    // the wormhole's hum (looped): a deep shimmering drone, glassy overtones drifting in and out, and a wind of gas swirling round
+                // Every pitch and every slow wobble fits a whole number of times into the 8 seconds,
+                // so the end runs straight on into the start
+                double len = 8.0;
+                b = buf(len);
+                for (int i = 0; i < b.length; i++) {
+                    double t = i / (double) RATE;
+                    double breath = 0.8 + 0.2 * Math.sin(2 * Math.PI * t / len);
+                    double drone = Math.sin(2 * Math.PI * 55.0 * t) + 0.7 * Math.sin(2 * Math.PI * 55.5 * t)
+                                 + 0.35 * Math.sin(2 * Math.PI * 110.25 * t) + 0.2 * Math.sin(2 * Math.PI * 165.0 * t);
+                    double glass = (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.25 * t)) * Math.sin(2 * Math.PI * 440.0 * t) * 0.10
+                                 + (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.375 * t + 2)) * Math.sin(2 * Math.PI * 660.0 * t) * 0.07
+                                 + (0.5 + 0.5 * Math.sin(2 * Math.PI * 0.125 * t + 4)) * Math.sin(2 * Math.PI * 880.5 * t) * 0.05;
+                    b[i] += (float) (Math.tanh(drone * 0.7) * 0.75 * breath + glass);       // tanh: a little grit, so small speakers hear the drone
+                }
+                loopingWind(b, 0.45, len);
+                return finish(b, 0.20);
+            }
+
+            case WORMHOLE_CHARGE:                   // a surge building: a rising phasing whine, a swelling rush and glassy notes climbing
+                b = buf(1.5);
+                tone(b, 0, 1.45, 180, 760, Wave.SAW, 0.3, 1.0, 0.3);
+                tone(b, 0, 1.45, 181.5, 766, Wave.SAW, 0.26, 1.0, 0.3);       // a hair apart: the two phase against each other
+                tone(b, 0, 1.45, 60, 130, Wave.SINE, 0.6, 0.8, 0.5);
+                swell(b, 0, 1.45, 0.5, 0.05, 0.6);
+                int[] climb = {72, 76, 79, 83, 86, 91};
+                for (int i = 0; i < climb.length; i++) {
+                    tone(b, 0.45 + i * 0.16, 0.4, hz(climb[i]), hz(climb[i]), Wave.TRI, 0.16, 0.004, 1.4);
+                }
+                smooth(b, 0.5f);
+                return finish(b, 0.28);
+
+            case WORMHOLE_SURGE:                    // the surge bursts out: a deep whoomp, a rush of wind, and a glassy chord ringing out and wobbling
+                b = buf(2.0);
+                tone(b, 0, 1.6, 95, 32, Wave.SINE, 1.0, 0.004, 1.3);
+                tone(b, 0, 1.0, 190, 64, Wave.TRI, 0.35, 0.004, 1.6);
+                noise(b, 0, 1.4, 0.6, 1.5, 0.08, 0.02);
+                int[] chord = {84, 88, 91, 95};
+                for (int i = 0; i < chord.length; i++) {
+                    tone(b, 0.02 + i * 0.03, 1.85, hz(chord[i]) * 1.004, hz(chord[i]), Wave.SINE, 0.16, 0.003, 1.1);
+                }
+                ripple(b, 7.0, 0.55);
+                smooth(b, 0.6f);
+                return finish(b, 0.50);
+
+            case WORMHOLE_ENTER:                    // swallowed by it: a whoosh circling faster and faster as it falls away, a soft thump, and a shimmer of light
+                b = buf(1.4);
+                noise(b, 0, 1.2, 0.8, 1.0, 0.5, 0.03);
+                tone(b, 0, 1.0, 900, 120, Wave.SINE, 0.3, 0.05, 0.8);
+                tone(b, 0, 1.0, 1350, 180, Wave.TRI, 0.12, 0.05, 0.8);
+                spin(b, 0, 0.95, 4, 22, 0.65);
+                tone(b, 0.9, 0.45, 110, 38, Wave.SINE, 0.9, 0.002, 1.8);
+                int[] shimmer = {96, 100, 103};
+                for (int i = 0; i < shimmer.length; i++) {
+                    tone(b, 0.9 + i * 0.04, 0.5, hz(shimmer[i]), hz(shimmer[i]), Wave.SINE, 0.09, 0.003, 1.6);
+                }
+                smooth(b, 0.55f);
+                return finish(b, 0.42);
+
             case REBOOT:                            // a system coming back: a rising power-up whirr and a bright two-note chime
                 b = buf(0.8);
                 tone(b, 0, 0.45, 90, 700, Wave.SINE, 0.7, 0.05, 0.4);
@@ -665,6 +724,81 @@ final class SoundSynth {
         }
 
         return finish(b, level);
+    }
+
+    /** A burst of noise that swells up instead of dying away (a0 -> a1: how bright it is, as in noise()). */
+    private static void swell(float[] b, double start, double dur, double vol, double a0, double a1) {
+
+        int first = (int) (start * RATE);
+        int count = (int) (dur * RATE);
+        double y = 0;
+
+        for (int i = 0; i < count; i++) {
+            double t = (double) i / count;
+            y += (a0 + (a1 - a0) * t) * (RNG.nextDouble() * 2.0 - 1.0 - y);
+            double envelope = t * t * Math.min(1.0, (1.0 - t) * 12);       // grows, then stops cleanly
+            b[Math.floorMod(first + i, b.length)] += (float) (y * envelope * vol);
+        }
+    }
+
+    /** A wobble in the loudness, this fast, strongest at the start and dying away (a ripple in space). */
+    private static void ripple(float[] b, double hz, double depth) {
+
+        for (int i = 0; i < b.length; i++) {
+            double t = (double) i / b.length;
+            double on = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * hz * i / RATE);
+            b[i] *= (float) (1.0 - depth * (1.0 - t) * (1.0 - on));
+        }
+    }
+
+    /** Pulses in the loudness that speed up from hz0 to hz1 (something circling faster and faster). */
+    private static void spin(float[] b, double start, double dur, double hz0, double hz1, double depth) {
+
+        int first = (int) (start * RATE);
+        int count = Math.min((int) (dur * RATE), b.length - first);
+        double phase = 0;
+
+        for (int i = 0; i < count; i++) {
+            double t = (double) i / count;
+            phase += (hz0 + (hz1 - hz0) * t) / RATE;
+            double on = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * phase);
+            b[first + i] *= (float) (1.0 - depth * (1.0 - on));
+        }
+    }
+
+    /**
+     * Adds a wind of swirling gas that loops without a seam: soft noise whose brightness and
+     * loudness sweep slowly round (each sweep fits the loop a whole number of times), with
+     * its last half second blended into its start.
+     */
+    private static void loopingWind(float[] b, double vol, double loopSeconds) {
+
+        int n = b.length;
+        int blend = RATE / 2;
+        float[] w = new float[n + blend];
+        double y1 = 0;
+        double y2 = 0;
+        float peak = 0.0001f;
+
+        for (int i = 0; i < w.length; i++) {
+            double t = (i % n) / (double) RATE;
+            double a = 0.015 + 0.05 * (0.5 + 0.5 * Math.sin(2 * Math.PI * t * 3 / loopSeconds));
+            double x = RNG.nextDouble() * 2.0 - 1.0;
+            y1 += a * (x - y1);
+            y2 += a * (y1 - y2);
+            double level = 0.6 + 0.4 * Math.sin(2 * Math.PI * t * 2 / loopSeconds + 0.5);
+            w[i] = (float) (y2 * level);
+            peak = Math.max(peak, Math.abs(w[i]));
+        }
+
+        for (int i = 0; i < n; i++) {
+            double v = w[i];
+            if (i < blend) {
+                double f = (double) i / blend;
+                v = w[i] * f + w[n + i] * (1 - f);
+            }
+            b[i] += (float) (v / peak * vol);
+        }
     }
 
     /** Chops the sound on and off at "hz", like a sputtering gun. depth 1 = cut right down between chops. */

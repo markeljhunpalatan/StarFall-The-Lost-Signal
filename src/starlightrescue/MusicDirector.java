@@ -6,7 +6,11 @@ package starlightrescue;
  */
 final class MusicDirector {
 
+    /** How quiet the music gets while paused (1 = full). */
+    static final float PAUSED_LEVEL = 0.35f;
+
     private final GamePanel game;
+    private GamePanel.GameState lastState;
 
     MusicDirector(GamePanel game) {
         this.game = game;
@@ -58,6 +62,55 @@ final class MusicDirector {
             case DUNE:    return SoundManager.Track.LEVEL_MODERATE;
             case CRYSTAL: return SoundManager.Track.WORMHOLE;
             default:      return SoundManager.Track.MOTHERSHIP;
+        }
+    }
+
+    /**
+     * How one piece of music gives way to the next, in seconds: {how long the old one takes
+     * to fade out, when the new one starts, how long it takes to fade in}.
+     */
+    static double[] fadeFor(SoundManager.Track from, SoundManager.Track to) {
+
+        if (to == SoundManager.Track.NONE) {
+            return new double[]{1.6, 0, 0};             // the results: the music dies away under the fanfare
+        }
+        if (from == SoundManager.Track.NONE) {
+            return new double[]{0, 0.2, 1.6};           // music coming back after the results (or at the start)
+        }
+        if (to == SoundManager.Track.BOSS_FIGHT) {
+            return new double[]{0.7, 0.1, 0.5};         // a boss arrives: quick, but no jolt
+        }
+        if (from == SoundManager.Track.BOSS_FIGHT) {
+            return new double[]{1.2, 0.4, 1.6};         // the boss is down: the mission's music returns where it left off
+        }
+        if (calm(from) || calm(to)) {
+            return new double[]{1.4, 0.3, 1.8};         // into or out of the story, the intro and deep space: slowly
+        }
+        return new double[]{0.9, 0.15, 0.9};            // everything else: one melts into the other
+    }
+
+    private static boolean calm(SoundManager.Track t) {
+        return t == SoundManager.Track.INTRO || t == SoundManager.Track.OPENING;
+    }
+
+    /** The lobby and its menus (and the title screen): where a run's leftover sounds are let go. */
+    private static boolean isMenu(GamePanel.GameState s) {
+
+        switch (s) {
+            case OPENING:
+            case LAUNCH:
+            case MENU:
+            case MODE_SELECT:
+            case DIFFICULTY_SELECT:
+            case SETTINGS:
+            case CONTROLS:
+            case INSTRUCTIONS:
+            case ACHIEVEMENTS:
+            case PROGRESS:
+            case UPGRADE:
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -120,6 +173,42 @@ final class MusicDirector {
                 break;
         }
 
-        game.sound.setMusic(track);
+        // A change of music blends in the way that suits it
+        SoundManager.Track playing = game.sound.wantedMusic();
+        if (track != playing) {
+            double[] f = fadeFor(playing, track);
+            game.sound.transitionMusic(track, f[0], f[1], f[2]);
+        }
+
+        // Paused (or looking at the Quests from the pause menu): the music dips
+        boolean paused = game.currentState == GamePanel.GameState.PAUSED
+            || (game.currentState == GamePanel.GameState.PROGRESS && game.progressReturn == GamePanel.GameState.PAUSED);
+        game.sound.duckMusic(paused ? PAUSED_LEVEL : 1f);
+
+        // Back to the lobby from a run: whatever is still ringing (a siren, the fanfare) fades away
+        if (lastState != null && lastState != game.currentState && isMenu(game.currentState) && !isMenu(lastState)) {
+            game.sound.fadeOutEffects(0.4);
+        }
+        lastState = game.currentState;
+
+        game.sound.setAmbience(ambience());
+    }
+
+    /**
+     * The looping sound of the place you are in, under the music: the wormhole hums all
+     * through its mission (dipping with the music while paused) and the flight through it.
+     */
+    SoundManager.Sfx ambience() {
+
+        switch (game.currentState) {
+            case TITLE_CARD:
+            case PLAYING:
+            case PAUSED:
+                return (game.background.scene() == SpaceBackground.Scene.WORMHOLE) ? SoundManager.Sfx.WORMHOLE_HUM : null;
+            case WARP:
+                return SoundManager.Sfx.WORMHOLE_HUM;
+            default:
+                return null;
+        }
     }
 }

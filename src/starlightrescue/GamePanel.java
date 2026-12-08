@@ -238,8 +238,10 @@ public class GamePanel extends JPanel {
     final transient QuickShop quickShop = new QuickShop(this);
     final transient SpawnDirector spawner = new SpawnDirector(this);
     final transient BossDirector bosses = new BossDirector(this);
+    final transient Transitions transitions = new Transitions(this);   // the animation between screens
     final transient FlareDirector flares = new FlareDirector(this);     // solar flares in battle
     final transient NebulaDirector nebulae = new NebulaDirector(this);  // nebulae drifting through battle
+    final transient WormholeSurges surges = new WormholeSurges(this);   // the wormhole's surges, in its mission
 
     GameMode selectedMode = GameMode.ADVENTURE;
     Difficulty selectedDifficulty = Difficulty.MODERATE;
@@ -598,8 +600,13 @@ public class GamePanel extends JPanel {
         saves.loadSaveData();
         loadMenuBackground();
 
-        // The lobby's galaxy is made in the background while the intro plays
-        Thread galaxy = new Thread(LobbyBackdrop::prepare, "lobby-galaxy");
+        // The lobby's galaxy and the Earth are made in the background while the intro
+        // plays, so the lobby and the first run never wait for them
+        Thread galaxy = new Thread(() -> {
+            LobbyBackdrop.prepare();
+            PlanetArt.prepare();
+            SkyArt.prepare();
+        }, "lobby-galaxy");
         galaxy.setDaemon(true);
         galaxy.start();
         initializeGameObjects();
@@ -634,28 +641,32 @@ public class GamePanel extends JPanel {
                 bay.update();                       // the robot arms in the ship's bay
             }
 
-            if (currentState == GameState.STORY) {
-                storyChars += 0.9;
-            } else if (currentState == GameState.TITLE_CARD) {
-                updateTitleCard();
-            } else if (currentState == GameState.LAUNCH) {
-                updateLaunch();
-            } else if (currentState == GameState.PLAYING) {
-                battle.updateGame();
-            } else if (currentState == GameState.WARP) {
-                updateWarp();
-            } else if (currentState == GameState.FINALE) {
-                expeditionFlow.updateFinale();
-            } else if (currentState == GameState.TAKEOFF) {
-                expeditionFlow.updateTakeoff();
-            } else if (currentState == GameState.PLANET) {
-                expeditionFlow.updatePlanet();
-            } else if (currentState == GameState.SCAN) {
-                expeditionFlow.updateScan();
-            } else if (currentState == GameState.GAME_OVER) {
-                gameOverTimer++;
-            } else if (currentState == GameState.MISSION_COMPLETE) {
-                completeTimer++;
+            // While a transition is still covering the old screen, the new one waits (see Transitions)
+            if (!transitions.covering()) {
+
+                if (currentState == GameState.STORY) {
+                    storyChars += 0.9;
+                } else if (currentState == GameState.TITLE_CARD) {
+                    updateTitleCard();
+                } else if (currentState == GameState.LAUNCH) {
+                    updateLaunch();
+                } else if (currentState == GameState.PLAYING) {
+                    battle.updateGame();
+                } else if (currentState == GameState.WARP) {
+                    updateWarp();
+                } else if (currentState == GameState.FINALE) {
+                    expeditionFlow.updateFinale();
+                } else if (currentState == GameState.TAKEOFF) {
+                    expeditionFlow.updateTakeoff();
+                } else if (currentState == GameState.PLANET) {
+                    expeditionFlow.updatePlanet();
+                } else if (currentState == GameState.SCAN) {
+                    expeditionFlow.updateScan();
+                } else if (currentState == GameState.GAME_OVER) {
+                    gameOverTimer++;
+                } else if (currentState == GameState.MISSION_COMPLETE) {
+                    completeTimer++;
+                }
             }
 
             if (upgradeMessageTimer > 0) {
@@ -732,6 +743,7 @@ public class GamePanel extends JPanel {
         java.util.Arrays.fill(quickCooldown, 0);
         flares.reset();
         nebulae.reset();
+        surges.reset();
         asteroidTimer = 0;
         meteorTimer = 0;
         asteroidEvery = 0;
@@ -888,6 +900,19 @@ public class GamePanel extends JPanel {
         }
     }
 
+    /**
+     * Each mode's sky in battle (see SkyArt): landmarks to see on the Adventure missions,
+     * the band of the galaxy in Hardcore, and clouds of glowing gas in Level mode and on
+     * Expedition flights (in the colours of the planet you left).
+     */
+    SkyArt.Style battleSky() {
+        switch (selectedMode) {
+            case ADVENTURE: return SkyArt.Style.LANDMARKS;
+            case HARDCORE:  return SkyArt.Style.GALAXY;
+            default:        return SkyArt.Style.NEBULA;
+        }
+    }
+
     void startGame(GameMode mode, Difficulty difficulty) {
 
         if (mode == GameMode.EXPEDITION) {
@@ -939,6 +964,7 @@ public class GamePanel extends JPanel {
 
         bannerTitle = "HARDCORE";
         bannerSubtitle = "SURVIVE AS LONG AS YOU CAN";
+        background.setSky(battleSky());
         bannerTimer = BANNER_TIME;
         spawnCooldown = 120;
 
@@ -1015,6 +1041,7 @@ public class GamePanel extends JPanel {
         java.util.Arrays.fill(quickCooldown, 0);
         flares.reset();
         nebulae.reset();
+        surges.reset();
         guardianCount = 0;
         boostCooldown = 0;
         resetRunExtras();
@@ -1063,6 +1090,7 @@ public class GamePanel extends JPanel {
         bannerTimer = BANNER_TIME;
 
         background.setScene(m.scene);
+        background.setSky(battleSky());
 
         showTitleCard();
         requestFocusInWindow();
@@ -1197,11 +1225,11 @@ public class GamePanel extends JPanel {
         warpTick++;
         previewPlayer.animate();
 
-        if (warpTick == WormholeWarp.APPROACH_END - 40) {
-            sound.play(SoundManager.Sfx.CHARGE);        // the wormhole's pull takes hold
+        if (warpTick == WormholeWarp.APPROACH_END - 80) {
+            sound.play(SoundManager.Sfx.WORMHOLE_CHARGE);   // the wormhole's pull takes hold
         } else if (warpTick == WormholeWarp.APPROACH_END) {
-            sound.play(SoundManager.Sfx.BIG_EXPLODE);   // through the edge in a flash...
-            sound.play(SoundManager.Sfx.BOOST);         // ...and into the tunnel
+            sound.play(SoundManager.Sfx.BIG_EXPLODE);       // through the edge in a flash...
+            sound.play(SoundManager.Sfx.WORMHOLE_ENTER);    // ...swallowed into the tunnel
         } else if (warpTick == WormholeWarp.JOLT) {
             sound.play(SoundManager.Sfx.HIT);           // the jolt halfway through
         } else if (warpTick == WormholeWarp.TUNNEL_END) {
@@ -1524,11 +1552,15 @@ public class GamePanel extends JPanel {
             frameImage = new BufferedImage(SCREEN_WIDTH, SCREEN_HEIGHT, BufferedImage.TYPE_INT_RGB);
         }
 
+        // (The picture still holds the last frame: if the screen has changed, a transition keeps a copy of it)
+        transitions.beforePaint(frameImage);
+
         Graphics2D fg = frameImage.createGraphics();
         fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         fg.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         fg.setClip(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         screens.paint(fg);
+        transitions.paintOver(fg);
         fg.dispose();
 
         // ...then scaled to fit the window, centred, with black bars. Scaling up keeps every

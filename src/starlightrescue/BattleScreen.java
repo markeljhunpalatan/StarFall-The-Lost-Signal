@@ -38,6 +38,9 @@ final class BattleScreen extends Screen {
             world.translate(game.random.nextInt(7) - 3, game.random.nextInt(7) - 3);
         }
 
+        // The wormhole's surge: rings closing in, then a shockwave rolling out (in its mission)
+        game.surges.draw(world);
+
         // A solar flare's star swells at the edge of the screen, behind everything
         SolarFlare flare = game.flares.flare;
         if (flare != null) {

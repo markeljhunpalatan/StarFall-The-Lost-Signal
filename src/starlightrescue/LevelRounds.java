@@ -93,6 +93,7 @@ final class LevelRounds {
             game.levelStationMidRun = false;
             game.refreshPlayerLoadout();
             game.background.setScene(game.mission.scene);
+            game.background.setSky(game.battleSky());
             game.damageCooldown = 90;
             game.spawnCooldown = 90;
             game.bannerTitle = "ROUND " + (game.levelRound + 1);
