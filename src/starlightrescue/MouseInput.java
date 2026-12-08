@@ -466,8 +466,11 @@ final class MouseInput {
                 list.add(Layout.CONTROLS_BACK);
                 return list.toArray(new Rectangle[0]);
             }
-            case INSTRUCTIONS:
-                return new Rectangle[]{Layout.HELP_TABS[0], Layout.HELP_TABS[1], Layout.HELP_TABS[2], Layout.HELP_TABS[3], Layout.HELP_BACK_BUTTON};
+            case INSTRUCTIONS: {
+                ArrayList<Rectangle> list = new ArrayList<>(Arrays.asList(Layout.HELP_TABS));
+                list.add(Layout.HELP_BACK_BUTTON);
+                return list.toArray(new Rectangle[0]);
+            }
             case UPGRADE: {
                 ArrayList<Rectangle> list = new ArrayList<>();
                 for (int i = 0; i < Upgrades.TRACKS; i++) {

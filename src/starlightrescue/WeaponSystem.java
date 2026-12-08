@@ -19,8 +19,11 @@ final class WeaponSystem {
 
     /** A shot from the player's ship, in the ship's own colour (see Player.getShotHue). */
     Bullet shipShot(double x, double y, double dy, Weapon weapon, int damage, double phase) {
-        Bullet shot = new Bullet(x, y, dy, weapon, damage, phase);
-        shot.setHue(game.player.getShotHue());
+
+        // Fired in an ion cloud, the shot is charged: more damage, and it glows the cloud's pink
+        double charge = game.nebulae.damageFactor();
+        Bullet shot = new Bullet(x, y, dy, weapon, (int) Math.round(damage * charge), phase);
+        shot.setHue(charge > 1 ? Nebula.ION_HUE : game.player.getShotHue());
         return shot;
     }
 
@@ -439,6 +442,13 @@ final class WeaponSystem {
             return;
         }
 
+        if (game.flares.offline(ShipParts.FEED)) {
+            game.systemAlert = "SOLAR FLARE - AMMO FEED OFFLINE, CAN'T RELOAD";
+            game.systemAlertTimer = 120;
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            return;
+        }
+
         startReload(Math.max(30, reloadTicks() * (max - game.ammo) / max));
     }
 
@@ -457,6 +467,13 @@ final class WeaponSystem {
 
         if (game.parts.enginesBroken()) {
             game.systemAlert = "ENGINES BROKEN - BOOST OFFLINE";
+            game.systemAlertTimer = 120;
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            return;
+        }
+
+        if (game.flares.offline(ShipParts.ENGINES)) {
+            game.systemAlert = "SOLAR FLARE - ENGINES OFFLINE, NO BOOST";
             game.systemAlertTimer = 120;
             game.sound.play(SoundManager.Sfx.EMPTY);
             return;

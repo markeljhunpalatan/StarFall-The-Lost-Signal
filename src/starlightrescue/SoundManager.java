@@ -37,7 +37,11 @@ public final class SoundManager {
         // Metal at work: welding, a part locking in, a spark (the quick shop, the ally, landings)
         BAY_WELD, BAY_CLUNK, BAY_ZAP,
         // The hangar's robot arms at work (see HangarBay)
-        BAY_SERVO, BAY_RETRACT, BAY_RATCHET, BAY_TORCH, BAY_LOCK, BAY_BLIP
+        BAY_SERVO, BAY_RETRACT, BAY_RATCHET, BAY_TORCH, BAY_LOCK, BAY_BLIP,
+        // Solar flares (see FlareDirector): the star swelling, the wave, systems shutting off and coming back
+        FLARE_WARN, FLARE_HIT, POWER_DOWN, REBOOT,
+        // Nebulae (see NebulaDirector): flying into a cloud, and out of it
+        NEBULA_IN, NEBULA_OUT
     }
 
     // INTRO plays on the title screen; OPENING on the story pages, the wormhole flight and the ending;

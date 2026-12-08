@@ -91,6 +91,9 @@ final class SpaceBattle {
         }
     }
 
+    /** How fast the ship drifts while a solar flare has its engines offline. */
+    static final int DRIFT_SPEED = 2;
+
     /** True while nothing can hurt the player (just hit, boosting, or a boss is exploding). */
     boolean invulnerable() {
 
@@ -115,7 +118,7 @@ final class SpaceBattle {
         if (game.bossHitSoundTimer > 0)  game.bossHitSoundTimer--;
         if (game.quickBuyCooldown > 0)   game.quickBuyCooldown--;
         if (game.dropCooldown > 0)       game.dropCooldown--;
-        if (game.boostCooldown > 0)      game.boostCooldown--;
+        if (game.boostCooldown > 0)      game.boostCooldown = Math.max(0, game.boostCooldown - game.nebulae.cooling());   // faster in an ice cloud
         if (game.laserTimer > 0)         game.laserTimer--;
         if (game.laserFlash > 0)         game.laserFlash--;
         if (game.lanceFlash > 0)         game.lanceFlash--;
@@ -139,6 +142,8 @@ final class SpaceBattle {
         updateFloatingTexts();
         updateShipParts();
         game.quickShop.updateShopFx();
+        game.flares.update();                            // solar flares, and systems they knocked out coming back
+        game.nebulae.update();                           // a nebula drifting across, and what it does while you're in it
 
         game.player.setBlinking(game.damageCooldown > 0);
         game.player.setShield(game.shieldTimer, game.overdriveTimer > 0);
@@ -173,10 +178,10 @@ final class SpaceBattle {
             }
         }
 
-        // ----- Reloading -----
-        if (game.reloadTimer > 0) {
+        // ----- Reloading (it stalls while a solar flare has the ammo feed offline) -----
+        if (game.reloadTimer > 0 && !game.flares.offline(ShipParts.FEED)) {
 
-            game.reloadTimer--;
+            game.reloadTimer = Math.max(0, game.reloadTimer - game.nebulae.cooling());     // twice as fast in an ice cloud
 
             if (game.reloadTimer == 0) {
                 game.ammo = game.upgrades.getAmmoMax();
@@ -185,7 +190,8 @@ final class SpaceBattle {
         }
 
         // ----- The Starfall Lance (a max weapon): hold fire to charge, let go to fire -----
-        boolean lance = game.weapons.lanceMode() && game.laserTimer == 0;
+        boolean gunsDown = game.flares.offline(ShipParts.CANNONS);     // a solar flare knocked the cannons out
+        boolean lance = game.weapons.lanceMode() && game.laserTimer == 0 && !gunsDown;
 
         if (lance) {
             game.weapons.updateLance();
@@ -194,7 +200,15 @@ final class SpaceBattle {
         }
 
         // ----- Player shooting (the magazine is limited) -----
-        if (game.shooting && game.bossDeathTimer == 0 && !lance) {
+        if (game.shooting && game.bossDeathTimer == 0 && gunsDown) {
+
+            // The cannons are offline: nothing fires, just a dry click
+            if (game.emptyClickTimer == 0) {
+                game.sound.play(SoundManager.Sfx.EMPTY);
+                game.emptyClickTimer = 20;
+            }
+
+        } else if (game.shooting && game.bossDeathTimer == 0 && !lance) {
 
             if (game.laserTimer > 0) {
 
@@ -312,6 +326,9 @@ final class SpaceBattle {
 
             BossBullet shot = game.enemyBullets.get(i);
             shot.update(game.player.getCenterX(), game.player.getCenterY());
+            if (game.nebulae.slows(shot)) {
+                shot.drag(NebulaDirector.DUST_SHOT_SPEED);   // shots fly slower through a dust cloud
+            }
 
             if (shot.isExpired()) {
                 shotBurst(shot);
@@ -525,7 +542,12 @@ final class SpaceBattle {
             game.parts.repairAll(nano / GamePanel.TICKS_PER_SECOND);
         }
 
-        game.player.setSpeed(game.upgrades.getSpeed() - game.parts.speedPenalty());
+        int speed = game.upgrades.getSpeed() - game.parts.speedPenalty();
+        speed = (int) Math.round(speed * game.nebulae.speedFactor());     // slower in a dust cloud
+        if (game.flares.offline(ShipParts.ENGINES)) {
+            speed = DRIFT_SPEED;                         // a solar flare knocked the engines out: the ship only drifts
+        }
+        game.player.setSpeed(speed);
         game.player.setPartDamage(game.parts.state(ShipParts.CANNONS).ordinal(),
                              game.parts.state(ShipParts.FEED).ordinal(),
                              game.parts.state(ShipParts.ENGINES).ordinal());
@@ -716,7 +738,10 @@ final class SpaceBattle {
 
         int roll = game.random.nextInt(100);
 
-        if (roll < 30 && (game.lives < GamePanel.START_LIVES || !game.parts.isPerfect())) {
+        // Repairs come more often while a solar flare has systems offline (a repair reboots them)
+        int repairChance = game.flares.anyOffline() ? 45 : 30;
+
+        if (roll < repairChance && (game.lives < GamePanel.START_LIVES || !game.parts.isPerfect() || game.flares.anyOffline())) {
             return PowerUp.Type.REPAIR;
         }
 
@@ -734,8 +759,10 @@ final class SpaceBattle {
 
         switch (powerUp.getType()) {
 
-            case REPAIR:
-                // Gives a life back only when you are low; otherwise it fixes parts
+            case REPAIR: {
+                // Gives a life back only when you are low; otherwise it fixes parts.
+                // It also reboots any systems a solar flare knocked offline.
+                boolean rebooted = game.flares.rebootAll();
                 game.parts.repairAll(20);
                 if (game.lives < GamePanel.START_LIVES) {
                     game.lives++;
@@ -745,7 +772,11 @@ final class SpaceBattle {
                     game.score += 100;
                     game.pickupText = "PARTS REPAIRED +35%  +100";
                 }
+                if (rebooted) {
+                    game.pickupText = "SYSTEMS REBOOTED!  " + game.pickupText;
+                }
                 break;
+            }
 
             case RAPID_FIRE:
                 game.rapidTimer = Math.max(game.rapidTimer, 8 * GamePanel.TICKS_PER_SECOND);

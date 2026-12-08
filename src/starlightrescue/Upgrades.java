@@ -648,11 +648,11 @@ public class Upgrades {
                 }
                 return "Boost dash, recharges in " + seconds(BOOST_COOLDOWN[p2]);
 
-            default:
+            default:        // (from level 2, systems knocked out by a solar flare also reboot faster: see FlareDirector)
                 if (p2 == 0) {
-                    return (4 + p1) + " lives per mission";
+                    return (4 + p1) + " lives per mission" + (p1 >= 2 ? ", solar flare auto-repair" : "");
                 }
-                return "Nano-repair fixes parts " + NANO_REPAIR[p2] + "% per second";
+                return "Nano-repair fixes parts " + NANO_REPAIR[p2] + "% per second, fast flare auto-repair";
         }
     }
 

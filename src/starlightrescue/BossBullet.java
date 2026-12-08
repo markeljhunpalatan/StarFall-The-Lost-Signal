@@ -105,6 +105,12 @@ public class BossBullet {
         update(Double.NaN, Double.NaN);
     }
 
+    /** Takes back part of this tick's move, so the shot flies at this share of its speed (in a dust cloud, see NebulaDirector). */
+    public void drag(double speedShare) {
+        x -= vx * (1.0 - speedShare);
+        y -= vy * (1.0 - speedShare);
+    }
+
     /** Homing missiles steer toward (targetX, targetY). Other shots ignore it. */
     public void update(double targetX, double targetY) {
 

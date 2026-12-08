@@ -238,6 +238,8 @@ public class GamePanel extends JPanel {
     final transient QuickShop quickShop = new QuickShop(this);
     final transient SpawnDirector spawner = new SpawnDirector(this);
     final transient BossDirector bosses = new BossDirector(this);
+    final transient FlareDirector flares = new FlareDirector(this);     // solar flares in battle
+    final transient NebulaDirector nebulae = new NebulaDirector(this);  // nebulae drifting through battle
 
     GameMode selectedMode = GameMode.ADVENTURE;
     Difficulty selectedDifficulty = Difficulty.MODERATE;
@@ -728,6 +730,8 @@ public class GamePanel extends JPanel {
         quickBuyCooldown = 0;
         java.util.Arrays.fill(quickBought, 0);
         java.util.Arrays.fill(quickCooldown, 0);
+        flares.reset();
+        nebulae.reset();
         asteroidTimer = 0;
         meteorTimer = 0;
         asteroidEvery = 0;
@@ -1009,6 +1013,8 @@ public class GamePanel extends JPanel {
         xpEarned = 0;
         java.util.Arrays.fill(quickBought, 0);
         java.util.Arrays.fill(quickCooldown, 0);
+        flares.reset();
+        nebulae.reset();
         guardianCount = 0;
         boostCooldown = 0;
         resetRunExtras();

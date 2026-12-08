@@ -92,7 +92,7 @@ final class QuickShop {
             problem = "SHIELD IS ALREADY ACTIVE";
         } else if (slot == 4 && game.ally != null) {
             problem = "YOUR ALLY IS ALREADY ON YOUR WING";
-        } else if (slot == 2 && game.lives >= GamePanel.MAX_LIVES && game.parts.isPerfect()) {
+        } else if (slot == 2 && game.lives >= GamePanel.MAX_LIVES && game.parts.isPerfect() && !game.flares.anyOffline()) {
             problem = "YOUR SHIP IS ALREADY IN PERFECT SHAPE";
         } else if (slot == 3 && game.ammo >= game.upgrades.getAmmoMax() && game.reloadTimer == 0) {
             problem = "MAGAZINE ALREADY FULL";
@@ -125,15 +125,18 @@ final class QuickShop {
                 game.pickupText = "SHIELD ONLINE";
                 break;
 
-            case 2:
-                game.shopFx.startRepair(game.lives < GamePanel.MAX_LIVES);
-                if (game.lives < GamePanel.MAX_LIVES) {
+            case 2: {
+                boolean life = game.lives < GamePanel.MAX_LIVES;
+                boolean rebooted = game.flares.rebootAll();          // systems a solar flare knocked out restart at once
+                game.shopFx.startRepair(life);
+                if (life) {
                     game.lives++;
                 }
                 game.parts.repairAll(40);
                 game.sound.play(SoundManager.Sfx.BAY_WELD);
-                game.pickupText = "REPAIR KIT:  +1 LIFE,  PARTS +40%";
+                game.pickupText = "REPAIR KIT:  " + (rebooted ? "SYSTEMS REBOOTED,  " : "") + (life ? "+1 LIFE,  " : "") + "PARTS +40%";
                 break;
+            }
 
             case 4:
                 // The ally can't be repaired and the ship gets no life from it

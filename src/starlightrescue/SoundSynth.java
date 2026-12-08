@@ -282,6 +282,67 @@ final class SoundSynth {
                 noise(b, 0, 0.03, 0.3, 2.0, 0.9, 0.7);
                 return finish(b, 0.04);
 
+            case FLARE_WARN:                        // a star swelling: a deep rising hum, a rising alarm, and crackle building up
+                b = buf(1.6);
+                tone(b, 0, 1.55, 55, 120, Wave.SINE, 0.9, 1.1, 0.7);
+                tone(b, 0, 1.55, 110, 240, Wave.TRI, 0.3, 1.1, 0.7);
+                for (int i = 0; i < 3; i++) {
+                    tone(b, 0.08 + i * 0.45, 0.34, 500, 1000, Wave.TRI, 0.4, 0.03, 0.8);
+                }
+                for (int i = 0; i < 12; i++) {
+                    noise(b, 0.3 + i * 0.1 + RNG.nextDouble() * 0.04, 0.04, 0.05 + i * 0.025, 2.0, 0.95, 0.7);
+                }
+                smooth(b, 0.55f);
+                return finish(b, 0.30);
+
+            case FLARE_HIT: {                       // the wave rolls across the screen: a long roar that brightens, full of electric crackle
+                b = buf(1.7);
+                noise(b, 0, 1.6, 1.0, 1.2, 0.04, 0.3);
+                noise(b, 0.1, 1.2, 0.5, 1.6, 0.25, 0.6);
+                tone(b, 0, 1.2, 70, 40, Wave.SINE, 0.8, 0.08, 1.4);
+                for (int i = 0; i < 26; i++) {
+                    double t = 0.05 + RNG.nextDouble() * 1.3;
+                    noise(b, t, 0.015 + RNG.nextDouble() * 0.02, 0.3 + RNG.nextDouble() * 0.4, 2.0, 1.0, 0.9);
+                }
+                return finish(b, 0.55);
+            }
+
+            case POWER_DOWN:                        // systems shutting off: a falling whirr and a heavy relay click
+                b = buf(0.8);
+                tone(b, 0, 0.7, 700, 45, Wave.SAW, 0.6, 0.005, 0.9);
+                tone(b, 0, 0.7, 350, 30, Wave.SINE, 0.6, 0.005, 0.9);
+                noise(b, 0, 0.05, 0.6, 2.0, 0.5, 0.3);
+                smooth(b, 0.4f);
+                return finish(b, 0.32);
+
+            case NEBULA_IN:                         // into a cloud: a soft rush of gas and a shimmering chord rising in
+                b = buf(1.2);
+                noise(b, 0, 1.1, 0.35, 1.0, 0.03, 0.12);
+                tone(b, 0.0, 1.1, hz(67), hz(67), Wave.SINE, 0.35, 0.35, 1.2);
+                tone(b, 0.1, 1.0, hz(71), hz(71), Wave.SINE, 0.3, 0.35, 1.2);
+                tone(b, 0.2, 0.9, hz(74), hz(74), Wave.TRI, 0.22, 0.35, 1.3);
+                tone(b, 0.3, 0.8, hz(79), hz(79), Wave.SINE, 0.18, 0.3, 1.4);
+                smooth(b, 0.5f);
+                return finish(b, 0.20);
+
+            case NEBULA_OUT:                        // out of it: the rush fading and a falling pair of notes
+                b = buf(0.9);
+                noise(b, 0, 0.8, 0.3, 1.6, 0.1, 0.02);
+                tone(b, 0.0, 0.5, hz(74), hz(74), Wave.SINE, 0.3, 0.02, 1.5);
+                tone(b, 0.18, 0.6, hz(67), hz(67), Wave.SINE, 0.3, 0.02, 1.5);
+                smooth(b, 0.5f);
+                return finish(b, 0.16);
+
+            case REBOOT:                            // a system coming back: a rising power-up whirr and a bright two-note chime
+                b = buf(0.8);
+                tone(b, 0, 0.45, 90, 700, Wave.SINE, 0.7, 0.05, 0.4);
+                tone(b, 0, 0.45, 180, 1400, Wave.TRI, 0.2, 0.05, 0.4);
+                tone(b, 0.40, 0.3, hz(84), hz(84), Wave.TRI, 0.5, 0.003, 1.4);
+                tone(b, 0.50, 0.3, hz(91), hz(91), Wave.TRI, 0.5, 0.003, 1.2);
+                tone(b, 0.50, 0.3, hz(96), hz(96), Wave.SINE, 0.25, 0.003, 1.5);
+                smooth(b, 0.5f);
+                return finish(b, 0.28);
+
             case VICTORY:
                 b = buf(3.4);
                 int[] notes = {72, 76, 79, 84, 79, 84, 88, 91};

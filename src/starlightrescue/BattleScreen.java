@@ -38,6 +38,18 @@ final class BattleScreen extends Screen {
             world.translate(game.random.nextInt(7) - 3, game.random.nextInt(7) - 3);
         }
 
+        // A solar flare's star swells at the edge of the screen, behind everything
+        SolarFlare flare = game.flares.flare;
+        if (flare != null) {
+            flare.drawBehind(world, game.frame);
+        }
+
+        // A nebula drifting across, behind the aliens
+        Nebula nebula = game.nebulae.nebula;
+        if (nebula != null) {
+            nebula.drawBack(world, game.frame);
+        }
+
         for (Hazard hazard : game.hazards) {
             if (!hazard.isWarning()) {
                 hazard.draw(world);
@@ -62,6 +74,11 @@ final class BattleScreen extends Screen {
             }
 
             game.boss.draw(world);
+        }
+
+        // A thin veil of the nebula over the aliens in it (shots and your ship stay clear)
+        if (nebula != null) {
+            nebula.drawVeil(world);
         }
 
         if (game.ally != null && game.currentState != GamePanel.GameState.GAME_OVER) {
@@ -93,6 +110,13 @@ final class BattleScreen extends Screen {
             game.shopFx.drawBehind(world, game.player);
             game.player.draw(world);
             game.shopFx.drawFront(world, game.player);
+
+            // Systems a solar flare knocked out crackle with the star's light
+            for (int part = 0; part < ShipParts.COUNT; part++) {
+                if (game.flares.offline(part) && (game.frame / 5 + part) % 4 != 0) {
+                    SolarFlare.drawSparks(world, game.player, part, game.flares.offlineColor(part), game.frame);
+                }
+            }
         }
 
         for (Explosion explosion : game.explosions) {
@@ -118,6 +142,17 @@ final class BattleScreen extends Screen {
 
         world.dispose();
 
+        // The flare's wave sweeps over the battle, and the screen lights up as it hits
+        if (flare != null) {
+            flare.drawFront(g);
+        }
+        SolarFlare.drawFlash(g, game.flares.flashColor, game.flares.flash / (double) FlareDirector.FLASH_TICKS);
+
+        // Inside a nebula, the edges of the screen take on its colour
+        if (nebula != null && game.nebulae.inside) {
+            nebula.drawInside(g, game.frame);
+        }
+
         // Meteor warnings sit on the screen edge, so they don't shake
         for (Hazard hazard : game.hazards) {
             if (hazard.isWarning()) {
@@ -130,6 +165,14 @@ final class BattleScreen extends Screen {
         drawQuestTracker(g);
         drawAbilities(g);
         drawBottomHud(g);
+
+        boolean inPlay = game.currentState == GamePanel.GameState.PLAYING || game.currentState == GamePanel.GameState.PAUSED;
+        if (flare != null && inPlay) {
+            flare.drawWarning(g, game.frame);
+        }
+        if (nebula != null && inPlay && (game.nebulae.inside || nebula.justArrived())) {
+            nebula.drawNotice(g, game.nebulae.inside, game.frame);
+        }
 
         if (game.currentState != GamePanel.GameState.PAUSED) {
             if (game.warningTimer <= 0) {
@@ -573,10 +616,11 @@ final class BattleScreen extends Screen {
             c1 = UI.ORANGE;
             c2 = UI.GOLD;
         } else if (game.reloadTimer > 0) {
+            boolean stalled = game.flares.offline(ShipParts.FEED);       // a solar flare stopped the reload
             fraction = 1.0 - game.reloadTimer / (double) game.reloadTotal;
-            value = "Reloading";
-            c1 = UI.mix(UI.GOLD, UI.DARK, 0.3);
-            c2 = UI.GOLD;
+            value = stalled ? "Feed offline" : "Reloading";
+            c2 = stalled ? game.flares.offlineColor(ShipParts.FEED) : UI.GOLD;
+            c1 = UI.mix(c2, UI.DARK, 0.3);
         } else {
             fraction = game.ammo / (double) max;
             value = game.ammo + " / " + max;
@@ -588,7 +632,8 @@ final class BattleScreen extends Screen {
         // With CANNONS maxed, the label names the max weapon in use (C switches it)
         hudLabel(g, game.upgrades.maxWeaponReady() ? game.upgrades.getMaxWeapon().title : "Ammo", 20, 563);
 
-        boolean low = game.reloadTimer == 0 && game.rapidTimer == 0 && game.ammo <= max / 4;
+        boolean low = game.reloadTimer == 0 && game.rapidTimer == 0 && game.ammo <= max / 4
+                      && !game.flares.offline(ShipParts.FEED);
 
         if (low && (game.frame / 20) % 2 == 0) {
             g.setFont(UI.bold(11f));
@@ -619,7 +664,9 @@ final class BattleScreen extends Screen {
         int total = Math.max(1, game.upgrades.getBoostCooldown());
         double ready = 1.0 - game.boostCooldown / (double) total;
         boolean broken = game.parts.enginesBroken();
-        Color c = broken ? UI.RED : (ready >= 1.0 ? UI.CYAN : UI.MUTED);
+        boolean offline = game.flares.offline(ShipParts.ENGINES);        // a solar flare knocked the engines out
+        Color c = offline ? game.flares.offlineColor(ShipParts.ENGINES)
+                : broken ? UI.RED : (ready >= 1.0 ? UI.CYAN : UI.MUTED);
 
         g.setStroke(new BasicStroke(3f));
         g.setColor(new Color(255, 255, 255, 30));
@@ -631,7 +678,7 @@ final class BattleScreen extends Screen {
 
         g.setFont(UI.bold(9f));
         g.setColor(c);
-        UI.center(g, broken ? "Broken" : "Shift", cx, 591);
+        UI.center(g, offline ? "Offline" : broken ? "Broken" : "Shift", cx, 591);
     }
 
     private void drawSystems(Graphics2D g) {
@@ -645,6 +692,11 @@ final class BattleScreen extends Screen {
             boolean blink = (state == ShipParts.State.BROKEN || state == ShipParts.State.CRITICAL)
                             && (game.frame / 15) % 2 == 0;
 
+            if (game.flares.offline(part)) {
+                drawOfflineSystem(g, part, y);
+                continue;
+            }
+
             UI.icon(g, PART_ICONS[part], 220, y + 1, 10, blink ? Color.WHITE : c);
             UI.bar(g, 232, y - 3, 76, 7, game.parts.get(part) / 100.0, UI.mix(c, UI.DARK, 0.3), c, null);
 
@@ -652,6 +704,32 @@ final class BattleScreen extends Screen {
             g.setColor(c);
             UI.right(g, game.parts.percent(part) + "%", 338, y + 4);
         }
+    }
+
+    /**
+     * A system a solar flare knocked out: its row turns the star's colour, the bar fills as it
+     * reboots (faster with AUTO-REPAIR), and the seconds left show where the percent was.
+     */
+    private void drawOfflineSystem(Graphics2D g, int part, int y) {
+
+        Color c = game.flares.offlineColor(part);
+        boolean blink = (game.frame / 12) % 2 == 0;
+        boolean auto = game.flares.autoRepair() > 0;
+
+        UI.icon(g, PART_ICONS[part], 220, y + 1, 10, blink ? Color.WHITE : c);
+
+        // The label, with a thin line under it filling up as the system reboots
+        g.setFont(UI.bold(9f));
+        g.setColor(blink ? Color.WHITE : c);
+        g.drawString(auto ? "AUTO-REBOOT" : "OFFLINE", 232, y + 2);
+        g.setColor(UI.mix(c, UI.DARK, 0.7));
+        g.fillRect(232, y + 4, 76, 2);
+        g.setColor(c);
+        g.fillRect(232, y + 4, (int) Math.round(76 * game.flares.rebootProgress(part)), 2);
+
+        g.setFont(UI.bold(10f));
+        g.setColor(c);
+        UI.right(g, game.flares.secondsOffline(part) + "s", 338, y + 4);
     }
 
     private void drawQuickSlot(Graphics2D g, int i) {
@@ -809,20 +887,27 @@ final class BattleScreen extends Screen {
         int width = tw + 50;
         double pulse = 0.5 + 0.5 * Math.sin(game.frame * 0.3);
 
-        g.setColor(new Color(40, 12, 10, 210));
-        UI.pixelFill(g, x, 74, width, 28, 28);
-        g.setStroke(new BasicStroke(1.6f));
-        g.setColor(UI.alpha(UI.ORANGE, (int) (120 + 135 * pulse)));
-        UI.pixelDraw(g, x, 74, width, 28, 28);
+        // Under a solar flare's warning while it shows
+        Graphics2D d = (Graphics2D) g.create();
+        if (game.flares.flare != null && game.flares.flare.warning()) {
+            d.translate(0, 60);
+        }
 
-        g.setColor(UI.ORANGE);
-        UI.pixelOval(g, x + 9, 80, 16, 16, true);
-        g.setColor(UI.DARK);
-        g.fillRect(x + 16, 83, 2, 6);
-        g.fillRect(x + 16, 91, 2, 2);
+        d.setColor(new Color(40, 12, 10, 210));
+        UI.pixelFill(d, x, 74, width, 28, 28);
+        d.setStroke(new BasicStroke(1.6f));
+        d.setColor(UI.alpha(UI.ORANGE, (int) (120 + 135 * pulse)));
+        UI.pixelDraw(d, x, 74, width, 28, 28);
 
-        g.setColor(Color.WHITE);
-        g.drawString(game.moveWarning, x + 34, 93);
+        d.setColor(UI.ORANGE);
+        UI.pixelOval(d, x + 9, 80, 16, 16, true);
+        d.setColor(UI.DARK);
+        d.fillRect(x + 16, 83, 2, 6);
+        d.fillRect(x + 16, 91, 2, 2);
+
+        d.setColor(Color.WHITE);
+        d.drawString(game.moveWarning, x + 34, 93);
+        d.dispose();
     }
 
     private void drawRadio(Graphics2D g) {
@@ -890,11 +975,13 @@ final class BattleScreen extends Screen {
 
         if (game.pickupTimer > 0) {
             int a = (int) (255 * Math.min(1.0, game.pickupTimer / 30.0));
+            boolean flareWarning = game.flares.flare != null && game.flares.flare.warning();
+            int y = flareWarning ? 186 : 128;               // below a solar flare's warning while it shows
             g.setFont(UI.bold(15f));
             g.setColor(new Color(0, 0, 0, a / 2));
-            UI.center(g, game.pickupText, W / 2 + 1, 129);
+            UI.center(g, game.pickupText, W / 2 + 1, y + 1);
             g.setColor(UI.alpha(Color.WHITE, a));
-            UI.center(g, game.pickupText, W / 2, 128);
+            UI.center(g, game.pickupText, W / 2, y);
         }
 
         if (game.systemAlertTimer > 0) {

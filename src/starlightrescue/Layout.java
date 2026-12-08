@@ -95,10 +95,10 @@ final class Layout {
         }
     }
 
-    // How to play: four tabs and a back button
+    // How to play: six tabs and a back button
     static final Rectangle[] HELP_TABS = {
-        new Rectangle(160, 76, 111, 34), new Rectangle(283, 76, 111, 34),
-        new Rectangle(406, 76, 111, 34), new Rectangle(529, 76, 111, 34)
+        new Rectangle(68, 76, 104, 34), new Rectangle(180, 76, 104, 34), new Rectangle(292, 76, 104, 34),
+        new Rectangle(404, 76, 104, 34), new Rectangle(516, 76, 104, 34), new Rectangle(628, 76, 104, 34)
     };
 
     static final Rectangle HELP_BACK_BUTTON = new Rectangle(320, 546, 160, 40);
