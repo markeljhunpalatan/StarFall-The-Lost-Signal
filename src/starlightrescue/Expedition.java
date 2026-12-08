@@ -49,6 +49,17 @@ final class Expedition {
     static final int DRONE_COST = 150;
     static final int BOT_COST = 250;
 
+    // The Expedition's own ship: it starts fitted out for deep space (cannons, ammo,
+    // engines, hull), at the usual prices. It keeps its own credits and upgrades, which
+    // the upgrade station between sectors spends (see ExpeditionFlow.openSectorStation).
+    static final int[] SHIP_LOADOUT = {2, 2, 2, 1};
+    static final double SHIP_PRICES = 1.0;
+
+    /** A new Expedition ship, as it first comes out of the hangar. */
+    static Upgrades newShip() {
+        return Upgrades.levelShip(SHIP_LOADOUT, SHIP_PRICES);
+    }
+
     Expedition(long seed) {
         this.seed = seed;
         random = new Random(seed);

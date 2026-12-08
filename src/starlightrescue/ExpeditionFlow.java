@@ -46,17 +46,33 @@ final class ExpeditionFlow {
 
         game.selectedMode = GamePanel.GameMode.EXPEDITION;
         game.selectedDifficulty = GamePanel.Difficulty.MODERATE;
-        game.station.setHangarShip(GamePanel.GameMode.ADVENTURE, game.hangarDifficulty);     // the flights use the Adventure ship and wallet
+        game.station.setHangarShip(GamePanel.GameMode.EXPEDITION, game.hangarDifficulty);   // the Expedition's own ship and wallet
         game.initializeGameObjects();
         game.planetLevel = null;
         game.mission = null;
         game.expedition = new Expedition(System.nanoTime());
 
+        // Fit out the ship before the first sector, as before a Level run
         if (intro != null) {
-            game.showStory(intro, this::openRadar);
+            game.showStory(intro, this::openSectorStation);
         } else {
-            openRadar();
+            openSectorStation();
         }
+    }
+
+    /**
+     * The upgrade station between sectors, like the one between Level rounds: spend the
+     * credits from the flights and planets on the ship, and repair it. SET COURSE opens
+     * the radar on the next sector.
+     */
+    void openSectorStation() {
+
+        game.planetLevel = null;
+        game.mission = null;
+        game.boss = null;
+        game.shooting = false;
+        game.saves.saveProgress();
+        game.station.openUpgradeStation(this::openRadar, false);
     }
 
     /** Adventure ended without her ("The End?"): he goes back out on an Expedition to find her. */
@@ -281,7 +297,7 @@ final class ExpeditionFlow {
     void takeOff() {
 
         if (game.planetLevel == null) {
-            openRadar();
+            openSectorStation();
             return;
         }
         game.planetLevel.cinematic = true;
@@ -319,11 +335,11 @@ final class ExpeditionFlow {
         }
     }
 
-    /** Ends the take-off (at its end, or skipped): the radar, and the next sector. */
+    /** Ends the take-off (at its end, or skipped): the upgrade station, then the next sector. */
     void finishTakeoff() {
 
         if (game.currentState == GamePanel.GameState.TAKEOFF) {
-            openRadar();
+            openSectorStation();
         }
     }
 

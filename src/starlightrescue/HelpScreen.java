@@ -354,6 +354,10 @@ final class HelpScreen extends Screen {
 
         // Quick shop
         helpHeading(g, "Quick shop", 430, 348);
+        g.setFont(UI.bold(10f));
+        g.setColor(UI.MUTED);
+        g.drawString("Restock", 660, 348);          // after buying one, how long until the next
+        UI.right(g, "Cost", 730, 348);
 
         UI.Icon[] shopIcons = {UI.Icon.BOLT, UI.Icon.SHIELD, UI.Icon.WRENCH, UI.Icon.AMMO, UI.Icon.SHIP};
         String[] shopText = {"Rapid fire, unlimited ammo", "Shield blocks one hit", "Repair kit, +1 life and parts",
@@ -366,6 +370,10 @@ final class HelpScreen extends Screen {
             g.setFont(UI.plain(12f));
             g.setColor(UI.TEXT);
             g.drawString(shopText[i], 490, y + 16);
+            UI.icon(g, UI.Icon.CLOCK, 668, y + 11, 10, UI.MUTED);
+            g.setFont(UI.bold(11f));
+            g.setColor(UI.MUTED);
+            g.drawString(QuickShop.QUICK_COOLDOWNS[i] + "s", 676, y + 16);
             g.setFont(UI.bold(12f));
             g.setColor(UI.GOLD);
             UI.right(g, String.valueOf(QuickShop.QUICK_COSTS[i]), 730, y + 16);

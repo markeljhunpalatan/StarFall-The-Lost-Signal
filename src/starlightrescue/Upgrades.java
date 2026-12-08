@@ -74,7 +74,7 @@ public class Upgrades {
     private int questProgress = 0;      // how far through the current level's quest (see Quest)
 
     /**
-     * A LEVEL ship: each difficulty has its own. It starts with the given levels
+     * A LEVEL ship (each difficulty has its own) or the Expedition's. It starts with the given levels
      * (cannons, ammo, engines, hull) instead of a brand new ship, and every upgrade
      * costs priceScale times the usual price. Those starting levels are free: they
      * can't be sold, and a reset goes back to them.

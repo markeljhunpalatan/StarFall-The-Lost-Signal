@@ -34,8 +34,10 @@ public final class SoundManager {
         SHOOT, EMPTY, RELOAD_START, RELOAD_DONE, EXPLODE, BIG_EXPLODE, HIT, SHIELD_BREAK,
         PICKUP, UPGRADE, WARNING, BOSS_HIT, CLICK, COIN, ALERT, CHARGE, LASER, MISSILE, BOOST,
         TELEPORT, REFUND, UNDO, MISSION_COMPLETE, GAME_OVER, VICTORY,
+        // Metal at work: welding, a part locking in, a spark (the quick shop, the ally, landings)
+        BAY_WELD, BAY_CLUNK, BAY_ZAP,
         // The hangar's robot arms at work (see HangarBay)
-        BAY_SERVO, BAY_RETRACT, BAY_WELD, BAY_RATCHET, BAY_CLUNK, BAY_ZAP
+        BAY_SERVO, BAY_RETRACT, BAY_RATCHET, BAY_TORCH, BAY_LOCK, BAY_BLIP
     }
 
     // INTRO plays on the title screen; OPENING on the story pages, the wormhole flight and the ending;
@@ -43,9 +45,10 @@ public final class SoundManager {
     // LEVEL missions have a track for each difficulty, each Adventure mission has its own
     // (EARTH_DEFENSE, DEEP_SPACE, MOTHERSHIP, WORMHOLE), and Hardcore has one.
     // BOSS_FIGHT takes over in Adventure and Hardcore while a boss is on screen.
+    // HANGAR (Drydock) is the upgrade station's theme once a run has begun.
     public enum Track {
         NONE, INTRO, OPENING, MENU, LEVEL_EASY, LEVEL_MODERATE, LEVEL_HARD,
-        EARTH_DEFENSE, DEEP_SPACE, MOTHERSHIP, WORMHOLE, HARDCORE, BOSS_FIGHT
+        EARTH_DEFENSE, DEEP_SPACE, MOTHERSHIP, WORMHOLE, HARDCORE, BOSS_FIGHT, HANGAR
     }
 
     private static final int CHUNK = 512;                 // samples mixed per step

@@ -158,6 +158,11 @@ final class SaveGame {
         game.achievements.reset();
         game.blaster.reset();
         game.saveData.clear();
+
+        // Back to pilot level 1: if the ship on show is locked again, show Adventure's
+        if (!game.progression.shipOpen(game.hangarMode)) {
+            game.station.setHangarShip(GamePanel.GameMode.ADVENTURE, game.hangarDifficulty);
+        }
         game.previewPlayer.setLoadout(game.hangar);
         saveProgress();
     }

@@ -134,6 +134,7 @@ final class SpaceBattle {
                 game.quickFlash[i]--;
             }
         }
+        game.quickShop.updateCooldowns();
 
         updateFloatingTexts();
         updateShipParts();

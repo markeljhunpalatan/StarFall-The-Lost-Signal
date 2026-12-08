@@ -659,7 +659,8 @@ final class BattleScreen extends Screen {
         Rectangle r = Layout.QUICK_SLOTS[i];
         int cost = game.quickShop.quickCost(i);
         boolean onWing = (i == 4 && game.ally != null);      // already hired: nothing to buy
-        boolean afford = !onWing && game.hangar.getCredits() >= cost;
+        boolean cooling = !onWing && game.quickShop.coolingDown(i);
+        boolean afford = !onWing && !cooling && game.hangar.getCredits() >= cost;
         Color accent = QUICK_COLORS[i];
 
         UI.glass(g, r.x, r.y, r.width, r.height, 14, afford ? accent : new Color(90, 98, 130));
@@ -687,6 +688,18 @@ final class BattleScreen extends Screen {
             barColor = (active > 0.5) ? UI.GREEN : (active > 0.25 ? UI.GOLD : UI.RED);
         }
 
+        // Restocking: a dark shade that drains away from the bottom up as the item gets ready
+        if (cooling) {
+            int shade = (int) Math.ceil(r.height * game.quickShop.cooldownLeft(i));
+            Graphics2D d = (Graphics2D) g.create();
+            d.clipRect(r.x, r.y, r.width, shade);
+            d.setColor(new Color(4, 6, 16, 195));
+            UI.pixelFill(d, r.x, r.y, r.width, r.height, 14);
+            d.setColor(UI.alpha(accent, 90));
+            d.fillRect(r.x + 8, r.y + shade - 2, r.width - 16, 2);           // the edge of the shade
+            d.dispose();
+        }
+
         if (active > 0) {
             g.setColor(barColor);
             UI.pixelFill(g, r.x + 10, r.y + r.height - 6, (int) ((r.width - 20) * active), 3, 3);
@@ -709,6 +722,11 @@ final class BattleScreen extends Screen {
             g.setFont(UI.bold(10f));
             g.setColor(UI.GREEN);
             g.drawString("On wing", r.x + 42, r.y + 36);
+        } else if (cooling) {
+            UI.icon(g, UI.Icon.CLOCK, r.x + 47, r.y + 32, 9, UI.alpha(accent, 220));
+            g.setFont(UI.bold(11f));
+            g.setColor(UI.TEXT);
+            g.drawString(game.quickShop.cooldownSeconds(i) + "s", r.x + 55, r.y + 36);
         } else {
             UI.icon(g, UI.Icon.COIN, r.x + 47, r.y + 32, 9, UI.GOLD);
             g.setFont(UI.bold(11f));

@@ -324,6 +324,24 @@ abstract class Screen {
         UI.center(g, label, r.x + r.width / 2, r.y + r.height / 2 + (int) (size * 0.36f));
     }
 
+    /** A tab that can't be picked yet: dim, with a lock before its label. */
+    protected void lockedTab(Graphics2D g, Rectangle r, String label, float size) {
+
+        g.setColor(new Color(255, 255, 255, 6));
+        UI.pixelFill(g, r.x, r.y, r.width, r.height, 14);
+        g.setStroke(new BasicStroke(1.2f));
+        g.setColor(UI.alpha(UI.MUTED, 60));
+        UI.pixelDraw(g, r.x, r.y, r.width, r.height, 14);
+
+        int iconSize = Math.round(size);
+        UI.fit(g, label, true, size, r.width - iconSize - 14);
+        int textW = UI.width(g, label);
+        int left = r.x + (r.width - (iconSize + 4 + textW)) / 2;
+        UI.icon(g, UI.Icon.LOCK, left + iconSize / 2, r.y + r.height / 2, iconSize, UI.alpha(UI.MUTED, 200));
+        g.setColor(UI.alpha(UI.MUTED, 170));
+        g.drawString(label, left + iconSize + 4, r.y + r.height / 2 + (int) (size * 0.36f));
+    }
+
     protected static Color stateColor(ShipParts.State state) {
 
         switch (state) {

@@ -42,7 +42,11 @@ final class ProgressScreen extends Screen {
         UI.title(g, "Pilot level", W / 2, 44, 1.5f, Color.WHITE, new Color(200, 220, 255), 0);
 
         for (int i = 0; i < Layout.PROGRESS_SHIP_TABS.length; i++) {
-            pillTab(g, Layout.PROGRESS_SHIP_TABS[i], Progression.progressShipName(i), UI.GOLD, game.progressShip == i, 11.5f);
+            if (game.progression.shipOpen(GamePanel.shipModeAt(i))) {
+                pillTab(g, Layout.PROGRESS_SHIP_TABS[i], Progression.progressShipName(i), UI.GOLD, game.progressShip == i, 11.5f);
+            } else {
+                lockedTab(g, Layout.PROGRESS_SHIP_TABS[i], Progression.progressShipName(i), 11.5f);
+            }
         }
 
         drawLevelTrack(g, ship, level);

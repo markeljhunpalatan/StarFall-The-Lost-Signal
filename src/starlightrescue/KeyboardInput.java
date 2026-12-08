@@ -274,7 +274,7 @@ final class KeyboardInput {
                 if (game.currentState == GamePanel.GameState.INSTRUCTIONS) {
                     game.helpPage = Math.max(0, game.helpPage - 1);
                 } else if (game.currentState == GamePanel.GameState.PROGRESS) {
-                    game.progression.showProgressShip(game.progressShip - 1);
+                    game.progression.stepProgressShip(-1);
                 } else if (game.currentState == GamePanel.GameState.MENU) {
                     game.station.cycleLobbyShip(-1);                     // the arrow keys pick the lobby's ship
                     game.sound.play(SoundManager.Sfx.CLICK);
@@ -289,7 +289,7 @@ final class KeyboardInput {
                 if (game.currentState == GamePanel.GameState.INSTRUCTIONS) {
                     game.helpPage = Math.min(Layout.HELP_TABS.length - 1, game.helpPage + 1);
                 } else if (game.currentState == GamePanel.GameState.PROGRESS) {
-                    game.progression.showProgressShip(game.progressShip + 1);
+                    game.progression.stepProgressShip(1);
                 } else if (game.currentState == GamePanel.GameState.MENU) {
                     game.station.cycleLobbyShip(1);
                     game.sound.play(SoundManager.Sfx.CLICK);

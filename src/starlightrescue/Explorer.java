@@ -257,11 +257,11 @@ final class Explorer extends GroundUnit {
 
         double base = aimAngle();
         int n = blaster.shots();
-        Color bolt = Sprites.vivid(Color.RGBtoHSB(suit.getRed(), suit.getGreen(), suit.getBlue(), null)[0], 0.55f);
+        Color bolt = boltColor();
         for (int i = 0; i < n; i++) {
             double a = base + (i - (n - 1) / 2.0) * 0.11;
             PlanetShot s = new PlanetShot(PlanetShot.Kind.BOLT, true,
-                gunX() + Math.cos(a) * 15, gunY() + Math.sin(a) * 15,
+                gunX() + Math.cos(a) * gunLength(blaster), gunY() + Math.sin(a) * gunLength(blaster),
                 Math.cos(a) * 11, Math.sin(a) * 11, blaster.damage(), bolt);
             s.pierceLeft = blaster.pierce();
             level.shots.add(s);
@@ -424,20 +424,73 @@ final class Explorer extends GroundUnit {
 
     /** The blaster in the pilot's hand, pointing where they aim, with a flash when it fires. */
     private void drawBlaster(Graphics2D d, int camX) {
-        double a = aimAngle();
-        int gx = (int) Math.round(gunX()) - camX;
-        int gy = (int) Math.round(gunY());
+        drawGun(d, (int) Math.round(gunX()) - camX, (int) Math.round(gunY()), aimAngle(), blaster, boltColor(), muzzle > 0);
+    }
+
+    /** The colour of the pilot's bolts: a bright shade of their suit's colour. */
+    Color boltColor() {
+        return Sprites.vivid(Color.RGBtoHSB(suit.getRed(), suit.getGreen(), suit.getBlue(), null)[0], 0.55f);
+    }
+
+    /** How long the gun is: every Power level makes the barrel longer (15 - 27 pixels). */
+    static int gunLength(Blaster blaster) {
+        return 12 + 3 * blaster.level(Blaster.POWER);
+    }
+
+    /**
+     * A blaster from (gx, gy), pointing at angle a. Every upgrade shows: Power makes the
+     * barrel longer, Rate of fire adds cooling rings, Spread adds prongs round the muzzle
+     * and Pierce lights a core along the barrel. Also drawn in the hangar (see HangarScreen).
+     */
+    static void drawGun(Graphics2D d, int gx, int gy, double a, Blaster blaster, Color glow, boolean flash) {
+
+        int len = gunLength(blaster);
+        double cos = Math.cos(a);
+        double sin = Math.sin(a);
+
         d.setColor(new Color(14, 16, 30));
-        for (int k = 0; k <= 15; k += 3) {
-            d.fillRect(gx + (int) Math.round(Math.cos(a) * k) - 3, gy + (int) Math.round(Math.sin(a) * k) - 3, 6, 6);
+        for (int k = 0; k <= len; k += 3) {
+            d.fillRect(gx + (int) Math.round(cos * k) - 3, gy + (int) Math.round(sin * k) - 3, 6, 6);
         }
         d.setColor(new Color(170, 180, 206));
-        for (int k = 0; k <= 15; k += 3) {
-            d.fillRect(gx + (int) Math.round(Math.cos(a) * k) - 1, gy + (int) Math.round(Math.sin(a) * k) - 2, 3, 3);
+        for (int k = 0; k <= len; k += 3) {
+            d.fillRect(gx + (int) Math.round(cos * k) - 1, gy + (int) Math.round(sin * k) - 2, 3, 3);
         }
-        if (muzzle > 0) {
-            int mx = gx + (int) Math.round(Math.cos(a) * 19);
-            int my = gy + (int) Math.round(Math.sin(a) * 19);
+
+        // Pierce: a glowing core, brighter with every level
+        int pierce = blaster.level(Blaster.PIERCE);
+        if (pierce > 1) {
+            d.setColor(UI.alpha(glow, 110 + 35 * pierce));
+            for (int k = 6; k <= len; k += 3) {
+                d.fillRect(gx + (int) Math.round(cos * k) - 1, gy + (int) Math.round(sin * k) - 1, 2, 2);
+            }
+        }
+
+        // Rate of fire: gold cooling rings round the barrel
+        d.setColor(new Color(255, 206, 110));
+        for (int i = 1; i < blaster.level(Blaster.RATE); i++) {
+            int k = 2 + i * 3;
+            for (int side = -1; side <= 1; side += 2) {
+                d.fillRect(gx + (int) Math.round(cos * k - sin * 4 * side) - 1, gy + (int) Math.round(sin * k + cos * 4 * side) - 1, 2, 2);
+            }
+        }
+
+        // Spread: prongs either side of the muzzle, longer and wider with each level
+        int prongs = blaster.level(Blaster.SPREAD) - 1;
+        if (prongs > 0) {
+            d.setColor(new Color(110, 120, 150));
+            int reach = 3 + 3 * prongs;
+            int off = (prongs > 2) ? 6 : 5;
+            for (int k = len - reach; k <= len; k += 2) {
+                for (int side = -1; side <= 1; side += 2) {
+                    d.fillRect(gx + (int) Math.round(cos * k - sin * off * side) - 1, gy + (int) Math.round(sin * k + cos * off * side) - 1, 2, 2);
+                }
+            }
+        }
+
+        if (flash) {
+            int mx = gx + (int) Math.round(cos * (len + 4));
+            int my = gy + (int) Math.round(sin * (len + 4));
             d.setColor(new Color(255, 250, 200, 200));
             d.fillRect(mx - 4, my - 4, 9, 9);
         }

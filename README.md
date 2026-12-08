@@ -26,7 +26,7 @@ Run it from the project folder so the game can find the `resources` folder. The 
 |---|---|---|
 | **Adventure** | from the start | The story campaign: four missions with story scenes, an upgrade station between missions, a flight through the wormhole and an ending. There is a chance she is not in the escape pod, and he flies home alone; the ending then offers **FIND HER**, which takes him straight back out on an Expedition to search for her. |
 | **Level** | pilot level 2 | Easy, Moderate or Hard. Each runs until your ship is destroyed, in rounds that get faster and tougher, with the upgrade station between rounds. Each difficulty has its own ship, credits and upgrade prices. |
-| **Expedition** | pilot level 3, or finishing Adventure | Search uncharted planets for her ship. The radar finds planets, you fight your way there in space, scan them from orbit, then land and fight on foot. Every planet, creature and monster is made at random, so no two runs are the same. |
+| **Expedition** | pilot level 3, or finishing Adventure | Search uncharted planets for her ship. The radar finds planets, you fight your way there in space, scan them from orbit, then land and fight on foot. Every planet, creature and monster is made at random, so no two runs are the same. Expedition has its own ship, credits and pilot level, with the upgrade station before the first sector and between sectors. |
 | **Hardcore** | pilot level 5 | Endless survival. A boss arrives every few waves, taking turns through all seven bosses and coming back stronger (MK-2, MK-3, ...). Guardians shield later bosses and aliens learn to dodge. |
 
 A new pilot can only play Adventure. Your **pilot level** is the highest level of any of your ships, and each mode opens once it is high enough. Finishing Adventure also opens Expedition, whatever your level. Locked modes show a lock, the level they open at and how close you are; the level-up banner tells you when a new mode opens. To open every mode at once (for testing or showing the game), start it with `java -Dstarfall.unlockall=true -cp out starlightrescue.SpaceShooter`. To play without any sound (for example while testing), add `-Dstarfall.mute=true`. The levels are set in one place, the `GameMode` enum in `GamePanel.java`.
@@ -51,6 +51,8 @@ After the last mission the ship flies home through the wormhole, in a cut scene 
 | Hard | 32 aliens | 2 each round | Starhawk class | 25% higher |
 
 ### Expedition
+
+Expedition flies its **own ship**, like the Level difficulties: it starts fitted out (cannons 2, ammo core 2, engines 2, hull armour 1) at the usual prices, with its own wallet, upgrades and pilot level, and it is saved with the others. Everything earned on the flights and planets goes into its wallet, which also pays for blaster upgrades and allies. The **upgrade station** opens before the first sector and again each time you move on to a new sector (after taking off from a planet, or leaving one without landing); SET COURSE then opens the radar. In the main-menu hangar its tab sits next to Adventure, Hardcore and Level, and it can be reset there too. The lobby's arrows and the Quests screen show it as the sixth ship. Like the mode, the ship stays **locked** until Expedition opens (pilot level 3, or finishing Adventure): the lobby's arrows step over it, and its hangar and Quests tabs show a lock and say when it opens.
 
 1. **Radar**: the deep-space radar finds three planets. Each card shows the planet's kind of world, its danger (1 - 5), how strong her signal looks there, and what waits on the way (a warship, an asteroid field). Stray echoes can fool the radar. Behind it hangs the last planet you reached, whether you landed on it or not (Earth before your first trip).
 2. **Flight**: a space battle on the way to the planet you picked, longer and fiercer in every new sector. The planet you left falls behind you and the one you are flying to grows ahead.
@@ -81,7 +83,8 @@ After the last mission the ship flies home through the wormhole, in a cut scene 
 | Bone Drake | 1.25x | 1.25x | A winged dragon with horns and spines of bone. It breathes along the ground, beats up a gale full of bone shards, and hovers to rain bone spears. It also flies out of sight (shots can't reach it): its shadow hunts you, then it dives where the shadow stops and lies winded after |
 
 - Planets in later sectors have more dangers on their surface (up to three): meteor showers, endless night, storms that push you about, low gravity, elite creatures (glowing, twice as tough, with better drops) and nests that hatch swarmers.
-- The **blaster** has four upgrade tracks (Power, Rate of fire, Spread and Pierce) bought on the Outfit screen and kept between runs.
+- The **blaster** (the spaceman's weapon) has four upgrade tracks (Power, Rate of fire, Spread and Pierce), kept between runs. Buy them in the hangar: with the Expedition ship on show, a second row of tabs picks **Ship** or **Spaceman** (in the main-menu hangar, and at the upgrade station between sectors). Spaceman shows the pilot on a firing range, shooting the way the upgrades say, with a card for each track. They can be sold back for 70% of their price, undone and reset, like the ship's upgrades, and are paid from the Expedition wallet. The Outfit screen sells them too, during a run.
+- The weapon's name changes as the upgrades add up (Pulse pistol, Ion blaster at 3 upgrades, Plasma carbine at 7, Photon rifle at 11, Nova lance at all 16), and every upgrade shows on the gun in the pilot's hand: Power makes the barrel longer, Rate of fire adds cooling rings, Spread adds prongs round the muzzle and Pierce lights a core along the barrel.
 - **Allies** can be hired for a landing: a scout drone that flies at your shoulder, or a battle bot that walks and jumps with you.
 - Spare ships become spare suits on a planet: lose your suit and you drop back in, until none are left.
 - Her ship is in a random sector (the 2nd to the 6th), on a random one of its three planets. With a clue, the radar can tell when she is one sector away. Go to the wrong planet in her sector and her signal moves on, up to two sectors further. The run ends when you find her, or when you fall.
@@ -120,18 +123,18 @@ On a **planet** (Expedition):
 
 On the **radar**: 1 - 3 or W / S pick a planet, Enter launch. On the **Outfit** screen: 1 - 4 buy a blaster upgrade.
 
-In the **hangar**: 1 - 4 buy an upgrade, Shift + 1 - 4 sell one, Z undo.
+In the **hangar**: 1 - 4 buy an upgrade, Shift + 1 - 4 sell one, Z undo (on the Spaceman tab, the same keys work the blaster).
 In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switch ship.
 
 ## Features
 
 ### Your ship and upgrades
 - Four upgrade tracks, each with a basic phase and an **MK II** phase: Cannons, Ammo Core, Engines and Hull Armor. Every upgrade changes how the ship looks and plays, and the ship class goes up as you buy more (Scout up to Celestial).
-- Upgrades can be sold back and undone. Robot arms in the hangar fit each part onto the ship.
+- Upgrades can be sold back and undone. Robot arms in the hangar fit each part onto the ship, and you can hear them: hydraulics, a plasma torch, a power wrench and a magnetic lock.
 - With Cannons maxed you pick a **max weapon** and can switch it any time: **Omega Cannon** (piercing orbs that burst), **Nova Swarm** (homing stars that split) or **Starfall Lance** (hold to charge a beam).
 - With every track maxed you unlock two abilities: **Nova blast** (Q) and **Overdrive** (E).
 - Ship parts (cannons, ammo feed, engines) wear down in battle and are repaired at the upgrade station.
-- Quick shop in battle: rapid fire, shield, repair kit, ammo and hiring an ally ship. Buying shows on the ship: rapid fire charges the guns and fires a burst of chevrons, the shield's ring closes in and snaps on, rounds of ammo fly out of the gauge into the ship, the repair kit scans and welds the hull, and a hired wingman streaks in out of hyperspace.
+- Quick shop in battle: rapid fire, shield, repair kit, ammo and hiring an ally ship. After you buy one, that item restocks before you can buy it again (rapid fire 20 s, shield 30 s, repair kit 30 s, ammo 12 s, ally 45 s): its button shows a shade draining away and the seconds left. Buying shows on the ship: rapid fire charges the guns and fires a burst of chevrons, the shield's ring closes in and snaps on, rounds of ammo fly out of the gauge into the ship, the repair kit scans and welds the hull, and a hired wingman streaks in out of hyperspace.
 
 ### Enemies and bosses
 - Seven alien types: Scout, Zig-zag, Gunner, Diver, Looper, Dasher and Exploder, plus asteroids and meteors.
@@ -143,6 +146,7 @@ In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switc
 - **Pilot level 1 - 10** for each ship. Earn XP, then finish that level's **quest** to level up. Higher levels open more upgrades.
 - The **Quests** screen shows the level bar and all nine quests: done, in progress or locked.
 - **20 achievements** as bronze, silver and gold medals (510 points in all).
+- Six ships, each with its own credits, upgrades and pilot level: Adventure, Hardcore, the Easy, Moderate and Hard Level ships, and the Expedition ship.
 - Best scores (Adventure, Hardcore and Expedition), and the furthest round in each Level difficulty.
 - Progress saves by itself to `savedata.properties`, which stays on your computer and is not uploaded to GitHub.
 
@@ -158,7 +162,7 @@ All the code is in `src/starlightrescue`:
 | Start and window | `SpaceShooter` (main), `GameFrame` |
 | Game loop and state | `GamePanel` (the loop, the game's state and the story flow; it is built from the parts below) |
 | Game rules | `SpaceBattle` (a battle in space: hits, scoring, game over), `WeaponSystem` (shooting, reloading, the max weapons and abilities), `SpawnDirector` (which aliens and hazards come, and when), `BossDirector` (bosses and guardians), `AllyWing` (the hired ally), `QuickShop`, `LevelRounds` (Level mode's rounds), `ExpeditionFlow` (radar, flight, scan, landing and takeoff), `MusicDirector` |
-| Progress and saving | `Progression` (pilot level, unlocks and quests), `UpgradeStation` (buying, selling and undo in the hangar), `SaveGame` |
+| Progress and saving | `Progression` (pilot level, unlocks and quests), `UpgradeStation` (buying, selling and undo in the hangar), `SpacemanGear` (the hangar's Spaceman tab: the blaster's upgrades), `SaveGame` |
 | Input | `KeyboardInput`, `MouseInput`, `Navigation` (Enter, Esc and pause), `Controls` (the changeable keys), `Layout` (where every button is, for the screens and the mouse) |
 | Screens | `Screens` (picks the screen for the game's state), the abstract `Screen`, and one class per screen: `OpeningScreen`, `LobbyScreen`, `ModeSelectScreen`, `SettingsScreen`, `HelpScreen`, `StoryScreen`, `HangarScreen`, `TitleCardScreen`, `BattleScreen` (the battle and its HUD), `ResultsScreen` (pause, mission results and victory), `GameOverScreen`, `AchievementsScreen`, `ProgressScreen` |
 | Drawing helpers | `UI`, `PixelFont` (the game's own pixel font), `IntroShip` (your ship circling the Earth on the title screen) |
@@ -171,6 +175,8 @@ All the code is in `src/starlightrescue`:
 | Art | `SpaceBackground`, `PlanetArt`, `BlackHoleArt`, `MothershipArt`, `AlienArt`, `AsteroidArt`, `BossArt`, `GolemArt`, `ExecutionerArt`, `AllyArt`, `ShieldArt`, `LobbyBackdrop` (the lobby's spiral galaxy), `Sprites` |
 
 Sprites are in `resources/sprites`. All sound effects and music are generated in code, so there are no audio files.
+
+The upgrade station has its own theme once a run has begun (Drydock, a steady workshop groove, also on the Expedition's Outfit screen); the hangar you open from the lobby keeps the lobby's music. The sound moves smoothly through the game. Each change of music blends into the next in its own way: one track melts into the other between screens, a boss's music comes in fast, the story and the radar's calm music come in slowly, and the music dies away under the fanfare at the results. A track that comes back soon after (the mission's music after a boss, for example) carries on where it left off instead of starting over. The music dips while the game is paused, and sounds still ringing from a run fade away when you go back to the lobby. `MusicDirector` picks the music and how it blends, and `SoundManager` mixes the fades.
 
 ### Object-oriented design
 - **Classes and objects**: each thing in the game is its own class (the player's ship, each alien, each boss, bullets, power-ups, hazards).

@@ -487,10 +487,12 @@ final class UI {
         int end = vertical ? b.y + b.height : b.x + b.width;
         Shape clip = g.getClip();
 
-        // Each run of bands that share a colour is filled in one go
+        // Each run of bands that share a colour is filled in one go. The last step always
+        // lands exactly on the far edge (even when the size isn't a whole number of bands),
+        // so the last run is always filled too.
         int runStart = start;
         int runLevel = -1;
-        for (int pos = start; pos <= end; pos += band) {
+        for (int pos = start; ; pos = Math.min(pos + band, end)) {
             int level = -1;
             if (pos < end) {
                 double t = (span == 0) ? 0 : ((pos + band / 2.0) - from) / span;
@@ -506,6 +508,9 @@ final class UI {
                 }
                 runStart = pos;
                 runLevel = level;
+            }
+            if (pos >= end) {
+                break;
             }
         }
         g.setClip(clip);

@@ -25,7 +25,7 @@ final class LobbyScreen extends Screen {
 
     /**
      * The lobby. Your ship on the left, on a hologram stand, with its level, quest and
-     * credits (the arrows switch between your five ships). On the right: a big PLAY, five
+     * credits (the arrows switch between your six ships). On the right: a big PLAY, five
      * tiles that each show something live, and your records. Key hints along the bottom.
      */
     void drawMainMenu(Graphics2D g) {
@@ -80,12 +80,16 @@ final class LobbyScreen extends Screen {
         lobbyArrow(g, Layout.LOBBY_SHIP_PREV, false);
         lobbyArrow(g, Layout.LOBBY_SHIP_NEXT, true);
 
-        // Which of the five ships this is
-        int ships = 5;
-        int index = (game.hangarMode == GamePanel.GameMode.LEVEL) ? 2 + game.hangarDifficulty.ordinal()
-                  : (game.hangarMode == GamePanel.GameMode.HARDCORE ? 1 : 0);
+        // Which of the six ships this is
+        int ships = GamePanel.SHIP_COUNT;
+        int index = GamePanel.shipIndex(game.hangarMode, game.hangarDifficulty);
         for (int i = 0; i < ships; i++) {
             int dx = cx - (ships - 1) * 6 + i * 12;
+            if (!game.progression.shipOpen(GamePanel.shipModeAt(i))) {
+                g.setColor(new Color(255, 255, 255, 40));         // a locked ship: just a ring
+                UI.pixelOval(g, dx - 3, 194, 6, 6, false);
+                continue;
+            }
             g.setColor(i == index ? UI.CYAN : new Color(255, 255, 255, 50));
             UI.pixelOval(g, dx - 3, 194, 6, 6, true);
         }

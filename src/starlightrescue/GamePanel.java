@@ -158,7 +158,40 @@ public class GamePanel extends JPanel {
     static final boolean UNLOCK_ALL = Boolean.getBoolean("starfall.unlockall");
 
     /** The modes with a single ship each (LEVEL has one per difficulty, see levelProfiles). */
-    static final GameMode[] SHIP_MODES = {GameMode.ADVENTURE, GameMode.HARDCORE};
+    static final GameMode[] SHIP_MODES = {GameMode.ADVENTURE, GameMode.HARDCORE, GameMode.EXPEDITION};
+
+    /**
+     * Every ship, in the order the lobby's arrows and the Quests screen's tabs show them:
+     * Adventure, Hardcore, the Easy, Moderate and Hard Level ships, then the Expedition ship.
+     */
+    static final int SHIP_COUNT = 6;
+
+    /** Where a ship comes in that order (difficulty only counts for LEVEL). */
+    static int shipIndex(GameMode mode, Difficulty difficulty) {
+        switch (mode) {
+            case HARDCORE:   return 1;
+            case LEVEL:      return 2 + difficulty.ordinal();
+            case EXPEDITION: return 5;
+            default:         return 0;
+        }
+    }
+
+    /** The mode of the ship at this place in that order. */
+    static GameMode shipModeAt(int index) {
+        switch (index) {
+            case 1:  return GameMode.HARDCORE;
+            case 2:
+            case 3:
+            case 4:  return GameMode.LEVEL;
+            case 5:  return GameMode.EXPEDITION;
+            default: return GameMode.ADVENTURE;
+        }
+    }
+
+    /** The Level difficulty of the ship at this place, or "otherwise" when it isn't a Level ship. */
+    static Difficulty shipDifficultyAt(int index, Difficulty otherwise) {
+        return (index >= 2 && index <= 4) ? Difficulty.values()[index - 2] : otherwise;
+    }
 
     enum Difficulty {
         EASY, MODERATE, HARD
@@ -193,6 +226,7 @@ public class GamePanel extends JPanel {
     final transient SaveGame saves = new SaveGame(this);
     final transient Progression progression = new Progression(this);
     final transient UpgradeStation station = new UpgradeStation(this);
+    final transient SpacemanGear gear = new SpacemanGear(this);
     final transient LevelRounds rounds = new LevelRounds(this);
     final transient KeyboardInput keyboard = new KeyboardInput(this);
     final transient Navigation navigation = new Navigation(this);
@@ -238,13 +272,15 @@ public class GamePanel extends JPanel {
     /** Everything an undo in the hangar needs to put back. */
     static final class HangarState {
         final int[] levels;
+        final int[] gear;           // the spaceman's blaster levels (see SpacemanGear)
         final int credits;
         final double[] parts;
         final int lives;
         final String label;
 
-        HangarState(int[] levels, int credits, double[] parts, int lives, String label) {
+        HangarState(int[] levels, int[] gear, int credits, double[] parts, int lives, String label) {
             this.levels = levels;
+            this.gear = gear;
             this.credits = credits;
             this.parts = parts;
             this.lives = lives;
@@ -307,11 +343,12 @@ public class GamePanel extends JPanel {
     // Upgrades and money.
     //   hangar   = your wallet and your ship. It is SAVED to disk.
     //   upgrades = the ship used in the current run (the hangar ship).
-    // ADVENTURE and HARDCORE each have a profile, and so does every LEVEL difficulty:
-    // Easy, Moderate and Hard each keep their own ship and credits, starting from that
-    // difficulty's ship, at that difficulty's prices (see Mission.LEVELS).
+    // ADVENTURE, HARDCORE and EXPEDITION each have a profile, and so does every LEVEL
+    // difficulty: Easy, Moderate and Hard each keep their own ship and credits, starting
+    // from that difficulty's ship, at that difficulty's prices (see Mission.LEVELS).
+    // The Expedition ship starts as a fitted-out ship too (see Expedition.newShip).
     // "hangar" is the profile in use right now.
-    final EnumMap<GameMode, Upgrades> profiles = new EnumMap<>(GameMode.class);          // ADVENTURE and HARDCORE
+    final EnumMap<GameMode, Upgrades> profiles = new EnumMap<>(GameMode.class);          // ADVENTURE, HARDCORE and EXPEDITION
     final EnumMap<Difficulty, Upgrades> levelProfiles = new EnumMap<>(Difficulty.class);  // EASY, MODERATE and HARD
     GameMode hangarMode = GameMode.ADVENTURE;     // which profile the hangar shows
     Difficulty hangarDifficulty = Difficulty.EASY;  // ... and which Level ship, when that is LEVEL
@@ -409,6 +446,7 @@ public class GamePanel extends JPanel {
     boolean upgradeMessageGood = true;
     int upgradeMessageTimer = 0;
     Runnable upgradeOnFinish;
+    boolean hangarGear = false;         // the Expedition hangar shows the spaceman's gear instead of the ship
     boolean hangarFromMenu = false;     // true when opened from the main menu
     final ArrayDeque<HangarState> undoStack = new ArrayDeque<>();
 
@@ -421,6 +459,7 @@ public class GamePanel extends JPanel {
     int quickBuyCooldown = 0;
     final int[] quickFlash = new int[Layout.QUICK_SLOTS.length];
     final int[] quickBought = new int[Layout.QUICK_SLOTS.length];     // how many of each item were bought this mission
+    final int[] quickCooldown = new int[Layout.QUICK_SLOTS.length];   // ticks until each item can be bought again (see QuickShop)
     int dropCooldown = 0;                     // at most one alien power-up drop every few seconds
     int resetConfirmTimer = 0;
     int helpPage = 0;
@@ -542,7 +581,7 @@ public class GamePanel extends JPanel {
         setFocusable(true);
 
         for (GameMode mode : SHIP_MODES) {
-            profiles.put(mode, new Upgrades());
+            profiles.put(mode, (mode == GameMode.EXPEDITION) ? Expedition.newShip() : new Upgrades());
         }
 
         bay.setSound(sound::play);              // the hangar's robot arms are heard at work
@@ -688,6 +727,7 @@ public class GamePanel extends JPanel {
         xpEarned = 0;
         quickBuyCooldown = 0;
         java.util.Arrays.fill(quickBought, 0);
+        java.util.Arrays.fill(quickCooldown, 0);
         asteroidTimer = 0;
         meteorTimer = 0;
         asteroidEvery = 0;
@@ -772,9 +812,6 @@ public class GamePanel extends JPanel {
 
     /** The ship and wallet of a mode (for LEVEL, of one difficulty). */
     Upgrades profileFor(GameMode mode, Difficulty difficulty) {
-        if (mode == GameMode.EXPEDITION) {
-            return profiles.get(GameMode.ADVENTURE);        // the expedition flies the Adventure ship
-        }
         return (mode == GameMode.LEVEL) ? levelProfiles.get(difficulty) : profiles.get(mode);
     }
 
@@ -971,6 +1008,7 @@ public class GamePanel extends JPanel {
         bossesDestroyed = 0;
         xpEarned = 0;
         java.util.Arrays.fill(quickBought, 0);
+        java.util.Arrays.fill(quickCooldown, 0);
         guardianCount = 0;
         boostCooldown = 0;
         resetRunExtras();

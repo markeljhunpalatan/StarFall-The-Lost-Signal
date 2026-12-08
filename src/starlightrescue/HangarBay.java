@@ -92,9 +92,14 @@ final class HangarBay {
 
     /** How many rows of ship tabs show above the bay (0, 1 or 2): the bay starts just below them. */
     void setUnderTabs(int rows) {
-        top = (rows <= 0) ? BAY_TOP : (rows == 1 ? TABS_TOP : TWO_ROWS_TOP);
+        top = topFor(rows);
         height = BAY_BOTTOM - top;
         shipY = shipYFor(top);
+    }
+
+    /** Where the bay starts below 0, 1 or 2 rows of tabs. */
+    static int topFor(int rows) {
+        return (rows <= 0) ? BAY_TOP : (rows == 1 ? TABS_TOP : TWO_ROWS_TOP);
     }
 
     private static int shipYFor(int top) {
@@ -243,7 +248,7 @@ final class HangarBay {
                 spark(tips[1][0], tips[1][1]);
             }
             if (touchUpTimer == 13) {
-                sound.accept(SoundManager.Sfx.BAY_ZAP);
+                sound.accept(SoundManager.Sfx.BAY_BLIP);
             }
         }
 
@@ -266,9 +271,9 @@ final class HangarBay {
             sound.accept(SoundManager.Sfx.BAY_SERVO);                       // the arm reaches out
         } else if (jobTick == REACH_TICKS + 1) {
             sound.accept(job.kind == Kind.REMOVE ? SoundManager.Sfx.BAY_RATCHET   // unbolting
-                                                 : SoundManager.Sfx.BAY_WELD);    // welding (or patching)
+                                                 : SoundManager.Sfx.BAY_TORCH);   // welding (or patching)
         } else if (jobTick == REACH_TICKS + WORK_TICKS) {
-            sound.accept(SoundManager.Sfx.BAY_CLUNK);                       // it locks in (or comes free)
+            sound.accept(SoundManager.Sfx.BAY_LOCK);                        // it locks in (or comes free)
         } else if (jobTick == REACH_TICKS + WORK_TICKS + 4) {
             sound.accept(SoundManager.Sfx.BAY_RETRACT);                     // the arm winds back
         }
@@ -623,13 +628,17 @@ final class HangarBay {
             g.drawLine(bx, floor + 4, WIDTH / 2 + (i - 4) * 46, roomHeight);
         }
 
-        // Little warning lights and labels on the wall
+        // Little warning lights and a label on the wall, kept above the deck. A short bay
+        // (under two rows of ship tabs) has no wall left under the window, so it has no label.
+        int lightY = Math.min(70, floor - 8);
         g.setColor(new Color(255, 80, 80, 200));
-        g.fillOval(8, 70, 5, 5);
-        g.fillOval(WIDTH - 13, 70, 5, 5);
-        g.setFont(UI.bold(9f));
-        g.setColor(new Color(150, 160, 190, 150));
-        g.drawString("BAY 03", 10, 86);
+        g.fillOval(8, lightY, 5, 5);
+        g.fillOval(WIDTH - 13, lightY, 5, 5);
+        if (floor - 6 >= 84) {
+            g.setFont(UI.bold(9f));
+            g.setColor(new Color(150, 160, 190, 150));
+            g.drawString("BAY 03", 10, 86);
+        }
 
         g.dispose();
         return img;

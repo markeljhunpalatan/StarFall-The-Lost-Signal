@@ -18,8 +18,7 @@ final class Progression {
     void openProgress(GamePanel.GameState returnTo) {
 
         game.progressReturn = returnTo;
-        game.progressShip = (game.hangarMode == GamePanel.GameMode.LEVEL) ? 2 + game.hangarDifficulty.ordinal()
-                     : (game.hangarMode == GamePanel.GameMode.HARDCORE ? 1 : 0);
+        game.progressShip = GamePanel.shipIndex(game.hangarMode, game.hangarDifficulty);
         game.shooting = false;
         game.currentState = GamePanel.GameState.PROGRESS;
     }
@@ -28,19 +27,53 @@ final class Progression {
         game.currentState = game.progressReturn;
     }
 
-    /** Shows another ship's level (just to look: the ship in use does not change). */
+    /** Shows another ship's level (just to look: the ship in use does not change). A locked ship's tab only buzzes. */
     void showProgressShip(int index) {
-        game.progressShip = Math.floorMod(index, Layout.PROGRESS_SHIP_TABS.length);
+
+        int i = Math.floorMod(index, GamePanel.SHIP_COUNT);
+        if (!shipOpen(GamePanel.shipModeAt(i))) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            return;
+        }
+        game.progressShip = i;
+    }
+
+    /** The arrow keys: the next (or previous) ship's level, stepping over a locked ship. */
+    void stepProgressShip(int step) {
+
+        int i = game.progressShip;
+        for (int tries = 0; tries < GamePanel.SHIP_COUNT; tries++) {
+            i = Math.floorMod(i + step, GamePanel.SHIP_COUNT);
+            if (shipOpen(GamePanel.shipModeAt(i))) {
+                break;
+            }
+        }
+        game.progressShip = i;
+    }
+
+    /**
+     * Whether a ship can be picked in the lobby, the hangar and the Quests screen. The
+     * Expedition ship waits until Expedition itself opens (pilot level 3, or finishing
+     * Adventure), so it can't be built up before the mode can be played.
+     */
+    boolean shipOpen(GamePanel.GameMode mode) {
+        return mode != GamePanel.GameMode.EXPEDITION || modeUnlocked(mode);
+    }
+
+    /** What a locked ship's tab says when it is clicked. */
+    static String lockedShipMessage(GamePanel.GameMode mode) {
+        return mode.title.toUpperCase() + " OPENS AT PILOT LEVEL " + mode.unlockLevel
+             + (mode == GamePanel.GameMode.EXPEDITION ? " OR BY FINISHING ADVENTURE" : "");
     }
 
     /** The ship the pilot level screen shows. */
     Upgrades progressProfile() {
-        return (game.progressShip < 2) ? game.profiles.get(GamePanel.SHIP_MODES[game.progressShip])
-                                  : game.levelProfiles.get(GamePanel.Difficulty.values()[game.progressShip - 2]);
+        int i = game.progressShip;
+        return game.profileFor(GamePanel.shipModeAt(i), GamePanel.shipDifficultyAt(i, game.hangarDifficulty));
     }
 
     static String progressShipName(int index) {
-        String[] names = {"Adventure", "Hardcore", "Easy level", "Moderate level", "Hard level"};
+        String[] names = {"Adventure", "Hardcore", "Easy level", "Moderate level", "Hard level", "Expedition"};
         return names[index];
     }
 

@@ -22,6 +22,9 @@ final class UpgradeStation {
     /** Switches to a profile: a mode's ship, or for LEVEL a difficulty's ship. Undo can't cross profiles, so its history is cleared. */
     void setHangarShip(GamePanel.GameMode mode, GamePanel.Difficulty difficulty) {
 
+        if (mode != game.hangarMode) {
+            game.hangarGear = false;         // another ship: back to its SHIP tab
+        }
         game.hangarMode = mode;
         game.hangarDifficulty = difficulty;
         game.hangar = game.profileFor(mode, difficulty);
@@ -29,10 +32,16 @@ final class UpgradeStation {
         game.previewPlayer.setLoadout(game.hangar);
     }
 
-    /** A hangar tab was clicked: show that ship (a half-done reset is cancelled). */
+    /** A hangar tab was clicked: show that ship (a half-done reset is cancelled). A locked ship's tab only says when it opens. */
     void switchHangarShip(GamePanel.GameMode mode, GamePanel.Difficulty difficulty) {
 
         if (mode == game.hangarMode && difficulty == game.hangarDifficulty) {
+            return;
+        }
+
+        if (!game.progression.shipOpen(mode)) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage(Progression.lockedShipMessage(mode), false);
             return;
         }
 
@@ -40,6 +49,18 @@ final class UpgradeStation {
         game.resetConfirmTimer = 0;
         game.bay.reset();
         setHangarShip(mode, difficulty);
+    }
+
+    /** Which mode tab of the main-menu hangar (see Layout.HANGAR_TAB_MODES) is at this point, or -1. */
+    static int hangarTabAt(int x, int y) {
+
+        for (int i = 0; i < Layout.HANGAR_TABS.length; i++) {
+            if (Layout.HANGAR_TABS[i].contains(x, y)) {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /** Which Level ship tab (0 = Easy, 1 = Moderate, 2 = Hard) is at this point, or -1. */
@@ -55,20 +76,21 @@ final class UpgradeStation {
     }
 
     /**
-     * The lobby's arrows: the next (or previous) ship of the five, Adventure, Hardcore and
-     * the Easy, Moderate and Hard Level ships. The hangar then opens on that ship too.
+     * The lobby's arrows: the next (or previous) ship of the six, Adventure, Hardcore, the
+     * Easy, Moderate and Hard Level ships, and the Expedition ship. A locked ship (the
+     * Expedition ship, before Expedition opens) is stepped over. The hangar then opens on
+     * that ship too.
      */
     void cycleLobbyShip(int step) {
 
-        int index = (game.hangarMode == GamePanel.GameMode.LEVEL) ? 2 + game.hangarDifficulty.ordinal()
-                  : (game.hangarMode == GamePanel.GameMode.HARDCORE ? 1 : 0);
-        index = Math.floorMod(index + step, 5);
-
-        if (index < 2) {
-            setHangarShip(GamePanel.SHIP_MODES[index], game.hangarDifficulty);
-        } else {
-            setHangarShip(GamePanel.GameMode.LEVEL, GamePanel.Difficulty.values()[index - 2]);
+        int index = GamePanel.shipIndex(game.hangarMode, game.hangarDifficulty);
+        for (int tries = 0; tries < GamePanel.SHIP_COUNT; tries++) {
+            index = Math.floorMod(index + step, GamePanel.SHIP_COUNT);
+            if (game.progression.shipOpen(GamePanel.shipModeAt(index))) {
+                break;
+            }
         }
+        setHangarShip(GamePanel.shipModeAt(index), GamePanel.shipDifficultyAt(index, game.hangarDifficulty));
     }
 
     /**
@@ -119,8 +141,8 @@ final class UpgradeStation {
     /** Remembers the hangar as it is now, so the next action can be undone. */
     void pushUndo(String label) {
 
-        game.undoStack.push(new GamePanel.HangarState(game.hangar.levelsSnapshot(), game.hangar.getCredits(),
-                                       game.parts.snapshot(), game.lives, label));
+        game.undoStack.push(new GamePanel.HangarState(game.hangar.levelsSnapshot(), game.blaster.levelsSnapshot(),
+                                       game.hangar.getCredits(), game.parts.snapshot(), game.lives, label));
 
         while (game.undoStack.size() > 30) {
             game.undoStack.removeLast();
@@ -128,6 +150,11 @@ final class UpgradeStation {
     }
 
     void buyUpgrade(int track) {
+
+        if (game.gear.showing()) {
+            game.gear.buy(track);            // the SPACEMAN tab: the blaster's upgrades
+            return;
+        }
 
         if (game.hangar.isMaxed(track)) {
 
@@ -178,20 +205,25 @@ final class UpgradeStation {
         }
     }
 
-    /** The main-menu hangar can reset the Adventure ship and each Level ship (not Hardcore's). */
+    /** The main-menu hangar can reset the Adventure, Level and Expedition ships (not Hardcore's). */
     boolean canResetShip() {
         return game.hangarFromMenu && game.hangarMode != GamePanel.GameMode.HARDCORE;
     }
 
     /**
-     * From the main-menu hangar (Adventure or a Level ship): every upgrade goes back
-     * to how the ship started (brand new, or the Level difficulty's ship). The full
+     * From the main-menu hangar (Adventure, a Level ship or the Expedition ship): every upgrade
+     * goes back to how the ship started (brand new, or the ship that mode starts with). The full
      * price is refunded, so the next build starts from scratch.
      * Asks for a second click first, so it can't happen by accident.
      */
     void resetAdventureUpgrades() {
 
         if (!canResetShip()) {
+            return;
+        }
+
+        if (game.gear.showing()) {
+            game.gear.reset();               // the SPACEMAN tab resets the blaster instead
             return;
         }
 
@@ -226,6 +258,11 @@ final class UpgradeStation {
 
     /** Sells the top level of an upgrade for part of its price. */
     void sellUpgrade(int track) {
+
+        if (game.gear.showing()) {
+            game.gear.sell(track);
+            return;
+        }
 
         if (!game.hangar.canRefund(track)) {
             game.sound.play(SoundManager.Sfx.EMPTY);
@@ -290,6 +327,7 @@ final class UpgradeStation {
         GamePanel.HangarState state = game.undoStack.pop();
 
         game.hangar.restoreLevels(state.levels);
+        game.blaster.restoreLevels(state.gear);
         game.hangar.setCredits(state.credits);
         game.parts.restore(state.parts);
         game.lives = state.lives;

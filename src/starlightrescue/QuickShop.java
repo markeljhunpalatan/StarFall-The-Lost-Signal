@@ -4,7 +4,9 @@ import starlightrescue.Achievements.Achievement;
 
 /**
  * The quick shop in the bottom bar: rapid fire, a shield, a repair kit, ammo and an ally,
- * bought in the middle of a battle (shields and repair kits cost more each time).
+ * bought in the middle of a battle (shields and repair kits cost more each time). After
+ * you buy one, that item needs time to restock before you can buy it again (its cooldown,
+ * shown draining on its button); the others can still be bought.
  */
 final class QuickShop {
 
@@ -15,6 +17,9 @@ final class QuickShop {
     static final int[] QUICK_COSTS = {75, 90, 120, 40, 180};
 
     static final double[] QUICK_PRICE_GROWTH = {1.0, 1.5, 1.5, 1.0, 1.0};
+
+    /** How long each item takes to restock after you buy it, in seconds. */
+    static final int[] QUICK_COOLDOWNS = {20, 30, 30, 12, 45};
 
     QuickShop(GamePanel game) {
         this.game = game;
@@ -44,6 +49,34 @@ final class QuickShop {
         return (int) Math.round(QUICK_COSTS[slot] * Math.pow(QUICK_PRICE_GROWTH[slot], game.quickBought[slot]));
     }
 
+    /** True while an item is still restocking after the last time it was bought. */
+    boolean coolingDown(int slot) {
+        return game.quickCooldown[slot] > 0;
+    }
+
+    /** How far its restock has to go: 1 just bought, down to 0 ready. */
+    double cooldownLeft(int slot) {
+        return game.quickCooldown[slot] / (double) (QUICK_COOLDOWNS[slot] * GamePanel.TICKS_PER_SECOND);
+    }
+
+    /** The seconds left before it can be bought again, rounded up. */
+    int cooldownSeconds(int slot) {
+        return (int) Math.ceil(game.quickCooldown[slot] / (double) GamePanel.TICKS_PER_SECOND);
+    }
+
+    /** Counts the cooldowns down (each battle tick). A button flashes as its item is ready again. */
+    void updateCooldowns() {
+
+        for (int i = 0; i < game.quickCooldown.length; i++) {
+            if (game.quickCooldown[i] > 0) {
+                game.quickCooldown[i]--;
+                if (game.quickCooldown[i] == 0) {
+                    game.quickFlash[i] = 14;
+                }
+            }
+        }
+    }
+
     void quickBuy(int slot) {
 
         if (game.currentState != GamePanel.GameState.PLAYING || game.quickBuyCooldown > 0 || game.bossDeathTimer > 0) {
@@ -63,6 +96,8 @@ final class QuickShop {
             problem = "YOUR SHIP IS ALREADY IN PERFECT SHAPE";
         } else if (slot == 3 && game.ammo >= game.upgrades.getAmmoMax() && game.reloadTimer == 0) {
             problem = "MAGAZINE ALREADY FULL";
+        } else if (coolingDown(slot)) {
+            problem = QUICK_NAMES[slot] + " RESTOCKING - READY IN " + cooldownSeconds(slot) + "s";
         } else if (game.hangar.getCredits() < cost) {
             problem = "NOT ENOUGH CREDITS - NEED " + cost;
         }
@@ -119,6 +154,7 @@ final class QuickShop {
         game.pickupTimer = 80;
         game.quickFlash[slot] = 24;
         game.quickBought[slot]++;
+        game.quickCooldown[slot] = QUICK_COOLDOWNS[slot] * GamePanel.TICKS_PER_SECOND;
         game.floatingTexts.add(new GamePanel.FloatingText("-" + cost, game.player.getCenterX() + 20, game.player.getCenterY() - 24, UI.RED));
         game.sound.play(SoundManager.Sfx.PICKUP);
     }

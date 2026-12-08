@@ -1,8 +1,8 @@
 package starlightrescue;
 
 /**
- * Picks the music for what is on screen: the intro, the lobby, each mission and Level, a boss
- * fight, or the planet you are on (see SoundManager for how it is played).
+ * Picks the music for what is on screen: the intro, the lobby, the upgrade station, each
+ * mission and Level, a boss fight, or the planet you are on (see SoundManager for how it is played).
  */
 final class MusicDirector {
 
@@ -81,6 +81,16 @@ final class MusicDirector {
                 track = SoundManager.Track.INTRO;     // the quiet of deep space
                 break;
 
+            case UPGRADE:
+                // The upgrade station once a run has begun (before Level rounds, between
+                // Expedition sectors) has its own theme, Drydock; the lobby's hangar keeps the lounge
+                track = game.hangarFromMenu ? SoundManager.Track.MENU : SoundManager.Track.HANGAR;
+                break;
+
+            case OUTFIT:
+                track = SoundManager.Track.HANGAR;    // the spaceman's outfitting during an Expedition
+                break;
+
             case PROGRESS:
                 track = (game.progressReturn == GamePanel.GameState.PAUSED) ? battleTrack() : SoundManager.Track.MENU;
                 break;
@@ -106,7 +116,7 @@ final class MusicDirector {
                 break;
 
             default:
-                track = SoundManager.Track.MENU;      // menus, settings, upgrade station, achievements, help
+                track = SoundManager.Track.MENU;      // menus, settings, achievements, help
                 break;
         }
 

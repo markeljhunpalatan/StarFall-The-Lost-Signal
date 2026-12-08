@@ -23,15 +23,16 @@ final class Layout {
 
     static final Rectangle HOWTO_BUTTON = new Rectangle(555, 354, 221, 60);
 
-    // The arrows either side of the ship's name: show another ship (Adventure, Hardcore, Easy, Moderate, Hard)
+    // The arrows either side of the ship's name: show another ship (Adventure, Hardcore, Easy, Moderate, Hard, Expedition)
     static final Rectangle LOBBY_SHIP_PREV = new Rectangle(36, 150, 30, 30);
 
     static final Rectangle LOBBY_SHIP_NEXT = new Rectangle(262, 150, 30, 30);
 
-    // The pilot level screen: one tab per ship (each levels up on its own), and the button on the pause screen
+    // The pilot level screen: one tab per ship (each levels up on its own, see GamePanel.shipIndex),
+    // and the button on the pause screen
     static final Rectangle[] PROGRESS_SHIP_TABS = {
-        new Rectangle(64, 62, 128, 26), new Rectangle(200, 62, 128, 26), new Rectangle(336, 62, 128, 26),
-        new Rectangle(472, 62, 128, 26), new Rectangle(608, 62, 128, 26)
+        new Rectangle(56, 62, 108, 26), new Rectangle(172, 62, 108, 26), new Rectangle(288, 62, 108, 26),
+        new Rectangle(404, 62, 108, 26), new Rectangle(520, 62, 108, 26), new Rectangle(636, 62, 108, 26)
     };
 
     static final Rectangle PAUSE_QUESTS_BUTTON = new Rectangle(300, 372, 200, 32);
@@ -118,18 +119,34 @@ final class Layout {
 
     static final Rectangle[] SELL_BUTTONS = new Rectangle[Upgrades.TRACKS];
 
+    // The Expedition's SPACEMAN tab: the blaster's four upgrades, on bigger 2 x 2 cards
+    static final Rectangle[] GEAR_CARDS = new Rectangle[Blaster.TRACKS];
+
+    static final Rectangle[] GEAR_BUY = new Rectangle[Blaster.TRACKS];
+
+    static final Rectangle[] GEAR_SELL = new Rectangle[Blaster.TRACKS];
+
     static final Rectangle UNDO_BUTTON = new Rectangle(520, 16, 104, 36);
 
     static final Rectangle REPAIR_BUTTON = new Rectangle(30, 478, 290, 38);
 
     static final Rectangle LAUNCH_BUTTON = new Rectangle(300, 540, 200, 46);
 
-    // The hangar's profile tabs (main-menu hangar only), and the Adventure reset (same spot as repair)
-    static final Rectangle HANGAR_TAB_ADVENTURE = new Rectangle(32, 80, 92, 28);
+    // The hangar's profile tabs (main-menu hangar only): one per mode, in this order
+    static final Rectangle[] HANGAR_TABS = {
+        new Rectangle(32, 80, 68, 28), new Rectangle(106, 80, 68, 28),
+        new Rectangle(180, 80, 68, 28), new Rectangle(254, 80, 68, 28)
+    };
 
-    static final Rectangle HANGAR_TAB_HARDCORE = new Rectangle(130, 80, 92, 28);
+    static final GamePanel.GameMode[] HANGAR_TAB_MODES = {
+        GamePanel.GameMode.ADVENTURE, GamePanel.GameMode.HARDCORE, GamePanel.GameMode.LEVEL, GamePanel.GameMode.EXPEDITION
+    };
 
-    static final Rectangle HANGAR_TAB_LEVEL = new Rectangle(228, 80, 94, 28);
+    // With the Expedition ship on show: SHIP or SPACEMAN (see SpacemanGear). In the menu hangar
+    // they sit under the mode tabs; at the upgrade station between sectors, at the top.
+    static final Rectangle[] GEAR_TABS = {new Rectangle(32, 113, 142, 22), new Rectangle(180, 113, 142, 22)};
+
+    static final Rectangle[] GEAR_TABS_STATION = {new Rectangle(32, 80, 142, 28), new Rectangle(180, 80, 142, 28)};
 
     // Under the LEVEL tab, when it is picked: the Easy, Moderate and Hard ships
     static final Rectangle[] LEVEL_SHIP_TABS = {
@@ -209,6 +226,15 @@ final class Layout {
             Rectangle c = UPGRADE_CARDS[i];
             BUY_BUTTONS[i] = new Rectangle(c.x + 12, c.y + c.height - 46, c.width - 24 - 72, 34);
             SELL_BUTTONS[i] = new Rectangle(c.x + c.width - 12 - 66, c.y + c.height - 46, 66, 34);
+        }
+
+        for (int i = 0; i < Blaster.TRACKS; i++) {
+
+            GEAR_CARDS[i] = new Rectangle(345 + (i % 2) * 226, 72 + (i / 2) * 230, 214, 220);
+
+            Rectangle c = GEAR_CARDS[i];
+            GEAR_BUY[i] = new Rectangle(c.x + 12, c.y + c.height - 46, c.width - 24 - 72, 34);
+            GEAR_SELL[i] = new Rectangle(c.x + c.width - 12 - 66, c.y + c.height - 46, 66, 34);
         }
 
         // Five quick-shop slots share the bottom bar, right of the ammo and systems panel

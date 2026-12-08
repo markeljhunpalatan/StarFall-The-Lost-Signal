@@ -197,7 +197,7 @@ final class MouseInput {
                     game.expeditionFlow.landOnPlanet();
                 } else if (Layout.SCAN_LEAVE.contains(x, y) && !game.expedition.current.herShip) {
                     game.sound.play(SoundManager.Sfx.BOOST);
-                    game.expeditionFlow.openRadar();
+                    game.expeditionFlow.openSectorStation();
                 } else if (Layout.SCAN_OUTFIT.contains(x, y)) {
                     game.expeditionFlow.openOutfit(GamePanel.GameState.SCAN);
                 }
@@ -331,7 +331,7 @@ final class MouseInput {
 
             case UPGRADE:
                 for (int i = 0; i < Upgrades.TRACKS; i++) {
-                    if (Layout.BUY_BUTTONS[i].contains(x, y) && i == Upgrades.CANNONS && game.hangar.isMaxed(i)) {
+                    if (Layout.BUY_BUTTONS[i].contains(x, y) && i == Upgrades.CANNONS && game.hangar.isMaxed(i) && !game.gear.showing()) {
                         game.weapons.cycleMaxWeapon();                    // a maxed Cannons card switches the max weapon
                     } else if (Layout.BUY_BUTTONS[i].contains(x, y)) {
                         game.station.buyUpgrade(i);
@@ -346,12 +346,10 @@ final class MouseInput {
                     game.station.repairAllParts();
                 } else if (Layout.MENU_RESET_BUTTON.contains(x, y) && game.hangarFromMenu) {
                     game.station.resetAdventureUpgrades();
-                } else if (Layout.HANGAR_TAB_ADVENTURE.contains(x, y) && game.hangarFromMenu) {
-                    game.station.switchHangarShip(GamePanel.GameMode.ADVENTURE, game.hangarDifficulty);
-                } else if (Layout.HANGAR_TAB_HARDCORE.contains(x, y) && game.hangarFromMenu) {
-                    game.station.switchHangarShip(GamePanel.GameMode.HARDCORE, game.hangarDifficulty);
-                } else if (Layout.HANGAR_TAB_LEVEL.contains(x, y) && game.hangarFromMenu) {
-                    game.station.switchHangarShip(GamePanel.GameMode.LEVEL, game.hangarDifficulty);
+                } else if (game.gear.tabsShown() && game.gear.tabAt(x, y) >= 0) {
+                    game.gear.show(game.gear.tabAt(x, y) == 1);
+                } else if (game.hangarFromMenu && UpgradeStation.hangarTabAt(x, y) >= 0) {
+                    game.station.switchHangarShip(Layout.HANGAR_TAB_MODES[UpgradeStation.hangarTabAt(x, y)], game.hangarDifficulty);
                 } else if (game.hangarFromMenu && game.hangarMode == GamePanel.GameMode.LEVEL && UpgradeStation.levelShipTabAt(x, y) >= 0) {
                     game.station.switchHangarShip(GamePanel.GameMode.LEVEL, GamePanel.Difficulty.values()[UpgradeStation.levelShipTabAt(x, y)]);
                 } else if (Layout.LAUNCH_BUTTON.contains(x, y)) {
@@ -477,12 +475,13 @@ final class MouseInput {
                     list.add(Layout.SELL_BUTTONS[i]);
                 }
                 list.add(Layout.UNDO_BUTTON);
+                if (game.gear.tabsShown()) {
+                    list.addAll(java.util.Arrays.asList(game.gear.tabs()));
+                }
                 if (!game.hangarFromMenu) {
                     list.add(Layout.REPAIR_BUTTON);
                 } else {
-                    list.add(Layout.HANGAR_TAB_ADVENTURE);
-                    list.add(Layout.HANGAR_TAB_HARDCORE);
-                    list.add(Layout.HANGAR_TAB_LEVEL);
+                    list.addAll(java.util.Arrays.asList(Layout.HANGAR_TABS));
                     if (game.hangarMode == GamePanel.GameMode.LEVEL) {
                         list.addAll(java.util.Arrays.asList(Layout.LEVEL_SHIP_TABS));
                     }

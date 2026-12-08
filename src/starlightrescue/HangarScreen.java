@@ -34,7 +34,9 @@ final class HangarScreen extends Screen {
         int titleWidth = UI.width(g, title);
 
         String subtitle;
-        if (fromMenu && game.hangarMode == GamePanel.GameMode.LEVEL) {
+        if (fromMenu && game.gear.showing()) {
+            subtitle = "Spaceman: the blaster for fighting on foot, from the Expedition wallet.";
+        } else if (fromMenu && (game.hangarMode == GamePanel.GameMode.LEVEL || game.hangarMode == GamePanel.GameMode.EXPEDITION)) {
             subtitle = game.shipName() + " ship: its own credits, " + priceNote(game.hangar) + ".";
         } else if (fromMenu) {
             subtitle = "Build your ship. Each mode, and each level, keeps its own.";
@@ -69,9 +71,18 @@ final class HangarScreen extends Screen {
         if (fromMenu) {
             drawHangarTabs(g);
         }
+        if (game.gear.tabsShown()) {
+            drawGearTabs(g);
+        }
 
-        for (int i = 0; i < Upgrades.TRACKS; i++) {
-            drawUpgradeCard(g, i);
+        if (game.gear.showing()) {
+            for (int i = 0; i < Blaster.TRACKS; i++) {
+                drawGearCard(g, i);
+            }
+        } else {
+            for (int i = 0; i < Upgrades.TRACKS; i++) {
+                drawUpgradeCard(g, i);
+            }
         }
 
         // Launch / back
@@ -82,6 +93,8 @@ final class HangarScreen extends Screen {
             launch = "BACK TO BATTLE";
         } else if (game.selectedMode == GamePanel.GameMode.LEVEL) {
             launch = game.levelStationMidRun ? "BACK TO BATTLE" : "LAUNCH LEVEL";
+        } else if (game.selectedMode == GamePanel.GameMode.EXPEDITION) {
+            launch = "SET COURSE";
         } else {
             launch = "LAUNCH MISSION";
         }
@@ -116,6 +129,13 @@ final class HangarScreen extends Screen {
             return game.shipName() + " next  ·  its own ship, " + priceNote(game.hangar);
         }
 
+        if (game.selectedMode == GamePanel.GameMode.EXPEDITION && game.expedition != null) {
+            int searched = game.expedition.round;
+            return (searched == 0)
+                ? "Fit out your ship before the search."
+                : "Sector " + searched + " searched. Sector " + (searched + 1) + " is tougher.";
+        }
+
         int next = game.missionIndex + 1;
 
         if (next < Mission.CAMPAIGN.length) {
@@ -132,10 +152,16 @@ final class HangarScreen extends Screen {
         Upgrades ship = game.hangar;
         int cx = 175;
 
-        UI.glass(g, 16, 72, 318, 450, 20, UI.CYAN);
+        UI.glass(g, 16, 72, 318, 450, 20, game.gear.showing() ? UI.GREEN : UI.CYAN);
+
+        if (game.gear.showing()) {
+            drawSpacemanBay(g, cx);
+            drawPanelButton(g, cx);
+            return;
+        }
 
         // The ship in its bay, with the robot arms that fit your upgrades (below the ship tabs, if they show)
-        game.bay.setUnderTabs(!game.hangarFromMenu ? 0 : (game.hangarMode == GamePanel.GameMode.LEVEL ? 2 : 1));
+        game.bay.setUnderTabs(tabRows());
         game.bay.draw(g, game.previewPlayer);
 
         g.setFont(UI.bold(17f));
@@ -171,6 +197,21 @@ final class HangarScreen extends Screen {
             partRow(g, part, 34, 424 + part * 18, 282);
         }
 
+        drawPanelButton(g, cx);
+    }
+
+    /** How many rows of tabs sit above the bay: mode tabs in the menu hangar, plus Level's or Expedition's second row. */
+    private int tabRows() {
+        boolean secondRow = game.hangarMode == GamePanel.GameMode.LEVEL || game.gear.tabsShown();
+        if (game.hangarFromMenu) {
+            return secondRow ? 2 : 1;
+        }
+        return game.gear.tabsShown() ? 1 : 0;
+    }
+
+    /** The button at the bottom of the left panel: reset (menu hangar), or repair (between fights). */
+    private void drawPanelButton(Graphics2D g, int cx) {
+
         if (game.station.canResetShip()) {
             drawResetButton(g);
         } else if (game.hangarFromMenu) {
@@ -197,16 +238,20 @@ final class HangarScreen extends Screen {
     }
 
     /**
-     * The ship tabs of the main-menu hangar: Adventure, Hardcore and Level. Under Level,
-     * a second row picks the Easy, Moderate or Hard ship (each has its own).
+     * The ship tabs of the main-menu hangar: Adventure, Hardcore, Level and Expedition.
+     * Under Level, a second row picks the Easy, Moderate or Hard ship (each has its own).
      */
     private void drawHangarTabs(Graphics2D g) {
 
-        Rectangle[] tabs = {Layout.HANGAR_TAB_ADVENTURE, Layout.HANGAR_TAB_HARDCORE, Layout.HANGAR_TAB_LEVEL};
-        GamePanel.GameMode[] modes = {GamePanel.GameMode.ADVENTURE, GamePanel.GameMode.HARDCORE, GamePanel.GameMode.LEVEL};
+        Rectangle[] tabs = Layout.HANGAR_TABS;
+        GamePanel.GameMode[] modes = Layout.HANGAR_TAB_MODES;
 
         for (int i = 0; i < tabs.length; i++) {
-            pillTab(g, tabs[i], modeName(modes[i]), UI.CYAN, game.hangarMode == modes[i], 12f);
+            if (game.progression.shipOpen(modes[i])) {
+                pillTab(g, tabs[i], modeName(modes[i]), UI.CYAN, game.hangarMode == modes[i], 10.5f);
+            } else {
+                lockedTab(g, tabs[i], modeName(modes[i]), 10.5f);
+            }
         }
 
         if (game.hangarMode != GamePanel.GameMode.LEVEL) {
@@ -225,11 +270,221 @@ final class HangarScreen extends Screen {
     private void drawResetButton(Graphics2D g) {
 
         boolean armed = game.resetConfirmTimer > 0;
-        boolean canReset = game.hangar.creditsSpent() > 0;
+        boolean spaceman = game.gear.showing();
+        boolean canReset = spaceman ? game.gear.canReset() : game.hangar.creditsSpent() > 0;
 
-        String label = armed ? "CLICK AGAIN TO CONFIRM" : "RESET " + game.shipName().toUpperCase() + " UPGRADES";
+        String label = armed ? "CLICK AGAIN TO CONFIRM"
+                     : "RESET " + (spaceman ? "SPACEMAN" : game.shipName().toUpperCase()) + " UPGRADES";
         UI.button(g, Layout.MENU_RESET_BUTTON, label, UI.VIOLET,
                   hover(Layout.MENU_RESET_BUTTON) && canReset, canReset, game.frame);
+    }
+
+    /** SHIP or SPACEMAN, with the Expedition ship on show (see SpacemanGear). */
+    private void drawGearTabs(Graphics2D g) {
+
+        Rectangle[] tabs = game.gear.tabs();
+        float size = game.hangarFromMenu ? 11f : 12f;
+        pillTab(g, tabs[0], "Ship", UI.CYAN, !game.hangarGear, size);
+        pillTab(g, tabs[1], "Spaceman", UI.GREEN, game.hangarGear, size);
+    }
+
+    /**
+     * The SPACEMAN tab's left panel: the pilot in their suit on a firing range, shooting
+     * the way the blaster's upgrades say (how fast, how many bolts, and whether they go
+     * through the target), then the weapon's name and stats.
+     */
+    private void drawSpacemanBay(Graphics2D g, int cx) {
+
+        Blaster b = game.blaster;
+        int left = HangarBay.LEFT;
+        int width = HangarBay.WIDTH;
+        int top = HangarBay.topFor(tabRows());
+        int bottom = HangarBay.BAY_BOTTOM;
+        int floor = bottom - 14;
+        int t = game.frame;
+
+        Graphics2D d = (Graphics2D) g.create();
+        d.clip(new Rectangle(left, top, width, bottom - top));
+
+        // The range: a dark wall with ribs, a floor with distance marks and a target at the end
+        d.setPaint(new java.awt.GradientPaint(0, top, new Color(28, 36, 50), 0, bottom, new Color(10, 14, 22)));
+        d.fillRect(left, top, width, bottom - top);
+        for (int x = left + 10; x < left + width; x += 38) {
+            d.setColor(new Color(8, 10, 20, 170));
+            d.fillRect(x, top, 5, floor - top);
+            d.setColor(new Color(80, 110, 100, 70));
+            d.fillRect(x + 5, top, 1, floor - top);
+        }
+        d.setColor(new Color(34, 42, 52));
+        d.fillRect(left, floor, width, bottom - floor);
+        d.setColor(UI.alpha(UI.GREEN, 140));
+        d.fillRect(left, floor, width, 2);
+        d.setColor(new Color(255, 255, 255, 34));
+        for (int x = left + 120; x < left + width - 40; x += 30) {
+            d.fillRect(x, floor + 6, 12, 2);
+        }
+        d.setFont(UI.bold(9f));
+        d.setColor(new Color(150, 190, 170, 150));
+        UI.right(d, "SUIT LOCKER  ·  FIRING RANGE", left + width - 8, top + 14);
+
+        // The pilot stands on a lit pad, 2x size, the blaster pointing down the range
+        int px = left + 62;
+        Explorer pilot = new Explorer(-Explorer.WIDTH / 2.0, -Explorer.HEIGHT, b, game.expeditionFlow.suitColor());
+        pilot.onGround = true;
+        d.setColor(UI.alpha(UI.GREEN, 60));
+        UI.pixelOval(d, px - 30, floor - 5, 60, 10, true);
+
+        int delay = b.fireDelay();
+        int sinceShot = Math.floorMod(t, delay);
+        boolean flash = sinceShot < 3;
+
+        Graphics2D p = (Graphics2D) d.create();
+        p.translate(px, floor);
+        p.scale(2, 2);
+        p.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        pilot.draw(p, 0, t);
+        if (flash) {
+            Explorer.drawGun(p, (int) Math.round(pilot.gunX()), (int) Math.round(pilot.gunY()), 0, b, pilot.boltColor(), true);
+        }
+        p.dispose();
+
+        // The target, and the bolts flying at it: one every shot, in a fan with Spread
+        int tipX = px + (int) Math.round((pilot.gunX() + Explorer.gunLength(b) + 2) * 2);
+        int tipY = floor + (int) Math.round(pilot.gunY() * 2);
+        int targetX = left + width - 26;
+        boolean pierce = b.pierce() > 0;
+
+        d.setColor(new Color(60, 66, 84));
+        d.fillRect(targetX - 2, floor - 64, 4, 64);
+        int[] rings = {18, 13, 8, 3};
+        for (int i = 0; i < rings.length; i++) {
+            d.setColor(i % 2 == 0 ? new Color(220, 226, 236) : new Color(230, 80, 80));
+            UI.pixelOval(d, targetX - rings[i], tipY - rings[i], rings[i] * 2, rings[i] * 2, true);
+        }
+
+        Color bolt = pilot.boltColor();
+        int n = b.shots();
+        double speed = 9;
+        for (int volley = 0; volley * delay < 60; volley++) {
+            int age = sinceShot + volley * delay;
+            for (int i = 0; i < n; i++) {
+                double a = (i - (n - 1) / 2.0) * 0.11;
+                double bx = tipX + Math.cos(a) * speed * age;
+                double by = tipY + Math.sin(a) * speed * age;
+                if (!pierce && bx > targetX - 4) {
+                    if (bx < targetX + speed) {                      // it just hit: a spark
+                        d.setColor(new Color(255, 250, 210, 220));
+                        d.fillRect(targetX - 6, (int) by - 4, 8, 8);
+                    }
+                    continue;
+                }
+                d.setColor(UI.alpha(bolt, 90));
+                d.fillRect((int) Math.round(bx - 9 * Math.cos(a)) - 1, (int) Math.round(by - 9 * Math.sin(a)) - 2, 10, 4);
+                d.setColor(Color.WHITE);
+                d.fillRect((int) Math.round(bx) - 2, (int) Math.round(by) - 1, 5, 3);
+            }
+        }
+        d.dispose();
+
+        // The weapon's name, its upgrades, and the next weapon
+        g.setFont(UI.bold(17f));
+        g.setColor(Color.WHITE);
+        UI.center(g, b.weaponName(), cx, 254);
+
+        UI.segments(g, 40, 263, 270, 7, Blaster.STEPS, b.purchases(), UI.GREEN);
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.MUTED);
+        UI.center(g, "Spaceman  ·  " + b.purchases() + " of " + Blaster.STEPS + " upgrades  ·  fights on foot", cx, 283);
+
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.GOLD);
+        String next = b.nextWeaponName();
+        UI.center(g, next == null ? "Top weapon: every upgrade bought"
+                                  : "Next weapon: " + next + " at " + b.nextWeaponAt() + " upgrades", cx, 299);
+
+        // Stats
+        statRow(g, "Damage", b.damage() / 26.0, String.valueOf(b.damage()), 318);
+        double perSecond = 60.0 / b.fireDelay();
+        statRow(g, "Fire rate", perSecond / 10.0, String.format("%.1f/s", perSecond), 340);
+        statRow(g, "Bolts", b.shots() / 5.0, String.valueOf(b.shots()), 362);
+        statRow(g, "Pierce", b.pierce() / 4.0, String.valueOf(b.pierce()), 384);
+
+        g.setColor(UI.alpha(Color.WHITE, 24));
+        g.fillRect(34, 396, 282, 1);
+
+        g.setFont(UI.bold(13f));
+        g.setColor(UI.TEXT);
+        g.drawString("On the planet", 34, 414);
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.MUTED);
+        g.drawString("Suit: " + Explorer.MAX_HEALTH + " health, jets to double jump and dash", 34, 432);
+        g.drawString("Allies: hire them on the Outfit screen, from the radar", 34, 448);
+        g.drawString("Bought with the Expedition ship's credits", 34, 464);
+    }
+
+    /** A card for one of the blaster's upgrades (the SPACEMAN tab). */
+    private void drawGearCard(Graphics2D g, int track) {
+
+        Blaster b = game.blaster;
+        Rectangle r = Layout.GEAR_CARDS[track];
+        Rectangle buy = Layout.GEAR_BUY[track];
+        Rectangle sell = Layout.GEAR_SELL[track];
+
+        int level = b.level(track);
+        boolean maxed = b.maxed(track);
+        Color accent = maxed ? UI.GOLD : UI.GREEN;
+        boolean active = hover(buy) || hover(sell);
+
+        UI.glass(g, r.x, r.y, r.width, r.height, 18, active ? accent : UI.mix(accent, UI.DARK, 0.45));
+
+        iconBadge(g, Blaster.icon(track), r.x + 30, r.y + 30, 17, accent);
+        g.setFont(UI.bold(15f));
+        g.setColor(Color.WHITE);
+        g.drawString(Blaster.NAMES[track], r.x + 56, r.y + 28);
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.MUTED);
+        g.drawString("Level " + level + " of " + Blaster.MAX, r.x + 56, r.y + 46);
+        UI.keycap(g, String.valueOf(track + 1), r.x + r.width - 38, r.y + 14);
+
+        UI.segments(g, r.x + 16, r.y + 60, r.width - 32, 7, Blaster.MAX - 1, level - 1, accent);
+
+        g.setFont(UI.bold(11f));
+        g.setColor(UI.MUTED);
+        g.drawString("Now", r.x + 16, r.y + 88);
+        g.setFont(UI.plain(13f));
+        g.setColor(UI.TEXT);
+        paragraph(g, Blaster.describe(track, level), r.x + 16, r.y + 104, r.width - 32, 15);
+
+        g.setFont(UI.bold(11f));
+        g.setColor(UI.MUTED);
+        g.drawString(maxed ? "Status" : "Next", r.x + 16, r.y + 136);
+        g.setFont(UI.plain(13f));
+        g.setColor(maxed ? UI.GOLD : UI.mix(accent, Color.WHITE, 0.45));
+        paragraph(g, maxed ? "Fully upgraded" : Blaster.describe(track, level + 1), r.x + 16, r.y + 152, r.width - 32, 15);
+
+        if (maxed) {
+            UI.button(g, buy, "MAXED", UI.GOLD, false, false, game.frame);
+        } else {
+            boolean afford = game.hangar.getCredits() >= b.nextCost(track);
+            UI.button(g, buy, "", UI.GREEN, hover(buy), afford, game.frame);
+            g.setFont(UI.bold(13f));
+            g.setColor(afford ? Color.WHITE : UI.MUTED);
+            g.drawString("BUY", buy.x + 14, buy.y + 22);
+            String price = fmt(b.nextCost(track));
+            int pw = UI.width(g, price);
+            UI.icon(g, UI.Icon.COIN, buy.x + buy.width - 14 - pw - 10, buy.y + 17, 12, UI.GOLD);
+            g.setColor(afford ? UI.GOLD : UI.RED);
+            g.drawString(price, buy.x + buy.width - 12 - pw, buy.y + 22);
+        }
+
+        boolean canSell = b.canSell(track);
+        UI.button(g, sell, "", UI.ORANGE, hover(sell) && canSell, canSell, game.frame);
+        g.setFont(UI.bold(10f));
+        g.setColor(canSell ? Color.WHITE : UI.MUTED);
+        UI.center(g, "SELL", sell.x + sell.width / 2, sell.y + 14);
+        g.setFont(UI.bold(11f));
+        g.setColor(canSell ? UI.GOLD : UI.MUTED);
+        UI.center(g, canSell ? "+" + b.refundValue(track) : "-", sell.x + sell.width / 2, sell.y + 27);
     }
 
     private void statRow(Graphics2D g, String label, double fraction, String value, int y) {

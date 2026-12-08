@@ -190,23 +190,9 @@ final class SoundSynth {
                 tone(b, 1.20, 0.75, hz(43), hz(36), Wave.SINE, 0.8, 0.01, 0.7);
                 return finish(b, 0.45);
 
-            // ----- The hangar's robot arms (see HangarBay) -----
+            // ----- Metal at work: the quick shop, the ally docking, landings -----
 
-            case BAY_SERVO:                         // an arm's motor whirring as it reaches out
-                b = buf(0.42);
-                tone(b, 0, 0.42, 170, 400, Wave.SAW, 0.5, 0.03, 0.6);
-                tone(b, 0, 0.42, 340, 800, Wave.SINE, 0.15, 0.03, 0.6);
-                smooth(b, 0.25f);
-                return finish(b, 0.12);
-
-            case BAY_RETRACT:                       // ...and winding back
-                b = buf(0.36);
-                tone(b, 0, 0.36, 380, 150, Wave.SAW, 0.5, 0.02, 0.8);
-                tone(b, 0, 0.36, 760, 300, Wave.SINE, 0.12, 0.02, 0.8);
-                smooth(b, 0.25f);
-                return finish(b, 0.10);
-
-            case BAY_WELD:                          // welding a new part on: an electric hum, a hiss, and crackles
+            case BAY_WELD:                          // an arc welder: an electric hum, a hiss, and crackles (the repair kit)
                 b = buf(1.0);
                 tone(b, 0, 1.0, 120, 120, Wave.SQUARE, 0.12, 0.02, 0.3);
                 noise(b, 0, 1.0, 0.25, 0.4, 0.9, 0.9);
@@ -215,21 +201,7 @@ final class SoundSynth {
                 }
                 return finish(b, 0.16);
 
-            case BAY_RATCHET: {                     // unbolting a part: a ratchet, faster and faster
-                b = buf(0.9);
-                double t = 0;
-                double gap = 0.11;
-                while (t < 0.85) {
-                    noise(b, t, 0.02, 0.9, 2.5, 1.0, 0.7);
-                    tone(b, t, 0.03, 1800, 1200, Wave.SQUARE, 0.25, 0.001, 2.0);
-                    t += gap;
-                    gap = Math.max(0.05, gap * 0.9);
-                }
-                smooth(b, 0.6f);
-                return finish(b, 0.14);
-            }
-
-            case BAY_CLUNK:                         // the part locks in place: a thump, ringing metal, a little ding
+            case BAY_CLUNK:                         // metal locking in place: a thump, ringing metal, a little ding (the ally docking, landings)
                 b = buf(0.7);
                 tone(b, 0, 0.25, 140, 60, Wave.SINE, 1.0, 0.002, 2.0);
                 noise(b, 0, 0.05, 0.6, 2.0, 0.5, 0.3);
@@ -238,11 +210,77 @@ final class SoundSynth {
                 tone(b, 0.08, 0.55, hz(84), hz(84), Wave.SINE, 0.22, 0.003, 2.0);
                 return finish(b, 0.28);
 
-            case BAY_ZAP:                           // an idle arm touching something up
+            case BAY_ZAP:                           // a spark (the shield snapping on)
                 b = buf(0.12);
                 noise(b, 0, 0.1, 1.0, 2.0, 1.0, 0.8);
                 tone(b, 0, 0.08, 2400, 900, Wave.SQUARE, 0.2, 0.001, 2.0);
                 return finish(b, 0.05);
+
+            // ----- The hangar's robot arms (see HangarBay): smooth hydraulics, a plasma torch, a magnetic lock -----
+
+            case BAY_SERVO:                         // hydraulics pushing the arm out, with a breath of air
+                b = buf(0.45);
+                tone(b, 0, 0.45, 210, 320, Wave.SINE, 0.5, 0.04, 0.7);
+                tone(b, 0, 0.45, 212, 323, Wave.SINE, 0.4, 0.04, 0.7);
+                tone(b, 0, 0.45, 420, 640, Wave.TRI, 0.08, 0.04, 0.9);
+                noise(b, 0, 0.45, 0.12, 1.0, 0.12, 0.2);
+                return finish(b, 0.10);
+
+            case BAY_RETRACT:                       // ...drawing back, ending on a little puff of air
+                b = buf(0.42);
+                tone(b, 0, 0.32, 330, 200, Wave.SINE, 0.5, 0.02, 0.8);
+                tone(b, 0, 0.32, 333, 202, Wave.SINE, 0.4, 0.02, 0.8);
+                noise(b, 0.28, 0.14, 0.5, 2.0, 0.6, 0.3);
+                return finish(b, 0.09);
+
+            case BAY_TORCH: {                       // welding a part on with a plasma torch: a warm, wavering hum, a soft breath, and sparkles
+                b = buf(1.0);
+                for (int i = 0; i < b.length; i++) {
+                    double sec = (double) i / RATE;
+                    double wobble = 1.0 + 0.02 * Math.sin(2 * Math.PI * 7 * sec);
+                    double env = Math.min(1.0, sec / 0.05) * Math.min(1.0, (1.0 - sec) / 0.1);
+                    b[i] += (float) ((0.35 * Math.sin(2 * Math.PI * 95 * wobble * sec)
+                                    + 0.18 * Math.sin(2 * Math.PI * 190 * wobble * sec)) * env);
+                }
+                noise(b, 0, 1.0, 0.2, 0.3, 0.25, 0.25);
+                for (double t = 0.05; t < 0.9; t += 0.06 + RNG.nextDouble() * 0.09) {
+                    double f = 3000 + RNG.nextDouble() * 1800;
+                    tone(b, t, 0.05, f, f * 0.9, Wave.SINE, 0.12, 0.001, 4.0);
+                }
+                return finish(b, 0.12);
+            }
+
+            case BAY_RATCHET: {                     // unbolting a part with a power wrench: soft ticks, faster and faster, then it spins free
+                b = buf(0.9);
+                double t = 0;
+                double gap = 0.1;
+                boolean high = true;
+                while (t < 0.7) {
+                    double f = high ? 950 : 760;
+                    tone(b, t, 0.04, f, f * 0.8, Wave.SINE, 0.6, 0.001, 3.0);
+                    noise(b, t, 0.012, 0.25, 2.0, 0.6, 0.4);
+                    t += gap;
+                    gap = Math.max(0.045, gap * 0.88);
+                    high = !high;
+                }
+                tone(b, 0.7, 0.2, 500, 900, Wave.SINE, 0.3, 0.01, 1.2);
+                return finish(b, 0.12);
+            }
+
+            case BAY_LOCK:                          // the part locks in with a magnetic lock: a soft, deep thunk, a whump of air, and a two-note chime
+                b = buf(0.8);
+                tone(b, 0, 0.3, 120, 55, Wave.SINE, 1.0, 0.002, 2.2);
+                noise(b, 0, 0.12, 0.35, 2.0, 0.25, 0.1);
+                tone(b, 0.10, 0.5, hz(79), hz(79), Wave.SINE, 0.22, 0.003, 2.5);
+                tone(b, 0.22, 0.55, hz(86), hz(86), Wave.SINE, 0.22, 0.003, 2.5);
+                tone(b, 0.22, 0.4, hz(98), hz(98), Wave.SINE, 0.05, 0.003, 3.0);
+                return finish(b, 0.24);
+
+            case BAY_BLIP:                          // an idle arm touching something up: a tiny soft blip
+                b = buf(0.1);
+                tone(b, 0, 0.08, 1800, 2600, Wave.SINE, 0.6, 0.002, 2.0);
+                noise(b, 0, 0.03, 0.3, 2.0, 0.9, 0.7);
+                return finish(b, 0.04);
 
             case VICTORY:
                 b = buf(3.4);
@@ -608,6 +646,8 @@ final class SoundSynth {
                 return synthHardcore();
             case BOSS_FIGHT:
                 return bossFight();
+            case HANGAR:
+                return synthDrydock();
             case LEVEL_MODERATE:
                 return synthGame();
             case LEVEL_HARD:
@@ -1587,6 +1627,112 @@ final class SoundSynth {
         echo(b, beat * 0.75, 0.22, 2);
         hall(b, 0.35);
         level(b, 2.3);
+        return finish(b, 0.42);
+    }
+
+    /**
+     * DRYDOCK, the upgrade station's theme once a run has begun (before Level rounds and
+     * between Expedition sectors). A steady workshop groove in D minor: a pulsing bass,
+     * soft pads, a plucked arpeggio, and a beat with metal clinks and air-tool hisses in
+     * it; a calm lead comes in for the second half. 16 bars at 104 beats a minute (about
+     * 37 seconds).
+     */
+    private static short[] synthDrydock() {
+
+        double beat = 60.0 / 104;
+        double bar = beat * 4;
+        int bars = 16;
+        float[] b = buf(bar * bars);
+        float[] low = buf(bar * bars);          // the bass, softened on its own
+        float[] lead = buf(bar * bars);         // the lead, softened on its own
+        float[] warm = buf(bar * bars);         // the pads, softened a lot, so they glow instead of buzz
+
+        int[][] chords = {
+            {50, 53, 57, 64}, {50, 53, 57, 64},     // Dm9
+            {46, 50, 53, 57}, {46, 50, 53, 57},     // Bbmaj7
+            {43, 46, 50, 57}, {43, 46, 50, 57},     // Gm9
+            {45, 50, 52, 55}, {45, 49, 52, 55}      // A7sus4, A7
+        };
+        int[] roots = {38, 38, 34, 34, 31, 31, 33, 33};
+        int[] bassSteps = {0, 0, 12, 0, 0, 7, 12, 0};            // eighth notes: root, octave, fifth
+        int[] arp = {0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 3, 2, 1};
+
+        for (int i = 0; i < bars; i++) {
+
+            double t0 = i * bar;
+            int[] c = chords[i % 8];
+            int root = roots[i % 8];
+
+            // Pads, warm and low
+            for (int n : c) {
+                pad(warm, t0, bar * 1.02, n, 0.09);
+            }
+
+            // Bass: a pulsing line in eighths
+            for (int e = 0; e < 8; e++) {
+                double t = t0 + e * beat / 2;
+                int n = root + bassSteps[e];
+                tone(low, t, beat * 0.45, hz(n), hz(n), Wave.SAW, 0.20, 0.004, 1.6);
+                tone(low, t, beat * 0.45, hz(n - 12), hz(n - 12), Wave.SINE, 0.32, 0.004, 1.2);
+            }
+
+            // A plucked arpeggio in sixteenths, from the third bar
+            if (i >= 2) {
+                for (int s = 0; s < 16; s++) {
+                    int n = c[arp[s]] + 12;
+                    tone(b, t0 + s * beat / 4, beat * 0.2, hz(n), hz(n), Wave.TRI, (s % 4 == 0) ? 0.055 : 0.038, 0.002, 2.6);
+                }
+            }
+
+            // The beat: kick, a soft snare, and hats
+            kick(b, t0, 0.6);
+            kick(b, t0 + beat * 2, 0.5);
+            if (i % 2 == 1) {
+                kick(b, t0 + beat * 3.5, 0.35);
+            }
+            snare(b, t0 + beat, 0.16);
+            snare(b, t0 + beat * 3, 0.16);
+            for (int h = 0; h < 8; h++) {
+                hat(b, t0 + h * beat / 2, (h % 2 == 1) ? 0.03 : 0.018);
+            }
+
+            // The workshop: a metal clink on the "a" of two...
+            double clink = t0 + beat * 1.75;
+            tone(b, clink, 0.3, 1870, 1870, Wave.SINE, 0.05, 0.001, 6.0);
+            tone(b, clink, 0.25, 2710, 2710, Wave.SINE, 0.035, 0.001, 7.0);
+            tone(b, clink, 0.2, 4120, 4120, Wave.SINE, 0.02, 0.001, 9.0);
+
+            // ...an air tool's hiss closing every fourth bar, and a ratchet every eighth
+            if (i % 4 == 3) {
+                noise(b, t0 + beat * 3.5, beat * 0.5, 0.07, 1.5, 0.9, 0.7);
+            }
+            if (i % 8 == 7) {
+                for (int k = 0; k < 6; k++) {
+                    noise(b, t0 + beat * 3 + k * beat / 12, 0.015, 0.08, 2.5, 1.0, 0.7);
+                }
+            }
+        }
+
+        // The lead, in the second half (a MIDI note starts a note, 0 holds it, -1 rests)
+        int[] tune = {
+            69, 0, 72, 0, 74, 0, 72, 0,    69, 0, 0, 0, -1, 0, 65, 67,
+            69, 0, 70, 0, 72, 0, 70, 69,   65, 0, 0, 0, -1, 0, 0, 0,
+            67, 0, 70, 0, 74, 0, 72, 70,   69, 0, 0, 0, 67, 0, 65, 0,
+            64, 0, 67, 0, 69, 0, 73, 0,    76, 0, 0, 0, 0, 0, -1, 0
+        };
+        leadLine(lead, bar * 8, beat / 2, tune, 0.08);
+        bell(b, bar * 15 + beat * 2, 81, 0.03);
+
+        smooth(low, 0.3f);
+        smooth(lead, 0.3f);
+        smooth(warm, 0.08f);
+        for (int i = 0; i < b.length; i++) {
+            b[i] += low[i] + lead[i] + warm[i];
+        }
+
+        echo(b, beat * 0.75, 0.22, 2);
+        hall(b, 0.22);
+        level(b, 1.6);
         return finish(b, 0.42);
     }
 
