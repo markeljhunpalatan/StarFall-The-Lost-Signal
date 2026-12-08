@@ -71,6 +71,11 @@ abstract class Transition {
             return null;                        // pausing has to be instant
         }
 
+        // The opening story fades to black as the title screen rises out of it
+        if (from == GamePanel.GameState.STORY && to == GamePanel.GameState.OPENING) {
+            return new FadeOut();
+        }
+
         // These play their own animation, so nothing is put in front of them
         switch (to) {
             case OPENING:
@@ -162,6 +167,27 @@ abstract class Transition {
 
     static double clamp(double v) {
         return Math.max(0.0, Math.min(1.0, v));
+    }
+
+    // ===============================================================
+    // 0. FADE OUT: from the opening story to the title screen
+    // ===============================================================
+
+    /** The screen you left fades slowly away over the new one (the title screen rises from black under it). */
+    static final class FadeOut extends Transition {
+
+        FadeOut() {
+            super(36, 0);
+        }
+
+        @Override
+        void draw(Graphics2D g, BufferedImage before, int tick) {
+            double t = (tick + 1) / (double) length;
+            Graphics2D d = (Graphics2D) g.create();
+            d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) clamp(1.0 - easeOut(t))));
+            d.drawImage(before, 0, 0, null);
+            d.dispose();
+        }
     }
 
     // ===============================================================

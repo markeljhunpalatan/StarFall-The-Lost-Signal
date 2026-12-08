@@ -32,6 +32,7 @@ public class Bullet {
     private final double phase;   // where a weaving shot starts in its wave
     private int age = 0;          // ticks since it was fired
     private float hue = -1f;      // the colour of the ship that fired it (0 - 1); below 0 = the weapon's own colours
+    private boolean critical = false;   // a TARGETING critical hit: its damage is already multiplied, and it glows gold
 
     private Enemy target;                                              // a Nova star's own alien
     private final java.util.Set<Enemy> pierced = new java.util.HashSet<>();   // aliens an Omega orb has gone through
@@ -105,6 +106,15 @@ public class Bullet {
         return hue;
     }
 
+    /** A critical hit (see Upgrades.TARGETING): it glows gold and bursts gold when it lands. */
+    public void setCritical(boolean critical) {
+        this.critical = critical;
+    }
+
+    public boolean isCritical() {
+        return critical;
+    }
+
     public int getDamage() {
         return damage;
     }
@@ -146,6 +156,40 @@ public class Bullet {
         return new Rectangle((int) x, (int) y - 4, 14, 8);
     }
 
+    private static final Color CRIT_GOLD = new Color(255, 205, 70);
+
+    /** A critical hit's gold halo, flickering, with a bright streak behind it. */
+    private void drawCriticalGlow(Graphics2D g2) {
+
+        Rectangle r = getBounds();
+        double cx = r.getCenterX();
+        double cy = r.getCenterY();
+        int glow = Math.max(r.width, r.height) + 12 + (age % 4 < 2 ? 2 : 0);
+
+        Graphics2D h = (Graphics2D) g2.create();
+        h.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        h.setColor(new Color(255, 190, 60, 95));
+        h.fill(new Ellipse2D.Double(cx - glow / 2.0, cy - glow / 3.0, glow, glow * 2 / 3.0));
+        h.setColor(new Color(255, 225, 120, 150));
+        h.fill(new Ellipse2D.Double(cx - glow / 4.0, cy - glow / 6.0, glow / 2.0, glow / 3.0));
+
+        // A four-point twinkle at the front, flickering
+        double tip = r.getMaxX() + 2;
+        double arm = (age % 6 < 3) ? 6 : 4;
+        h.setColor(new Color(255, 240, 170, 230));
+        h.fill(new java.awt.geom.Path2D.Double(new java.awt.Polygon(
+            new int[]{(int) tip, (int) (tip + 1.5), (int) (tip + arm), (int) (tip + 1.5), (int) tip, (int) (tip - 1.5), (int) (tip - arm), (int) (tip - 1.5)},
+            new int[]{(int) (cy - arm), (int) (cy - 1.5), (int) cy, (int) (cy + 1.5), (int) (cy + arm), (int) (cy + 1.5), (int) cy, (int) (cy - 1.5)}, 8)));
+
+        // The streak trails behind the shot, the way it is flying
+        double back = Math.atan2(-dy, -weapon.speed);
+        h.setStroke(new java.awt.BasicStroke(2f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+        h.setPaint(new GradientPaint((float) cx, (float) cy, new Color(255, 230, 140, 200),
+                                     (float) (cx + Math.cos(back) * 22), (float) (cy + Math.sin(back) * 22), new Color(255, 190, 60, 0)));
+        h.draw(new java.awt.geom.Line2D.Double(cx, cy, cx + Math.cos(back) * 22, cy + Math.sin(back) * 22));
+        h.dispose();
+    }
+
     private static final RadialGradientPaint ENERGY_GLOW = new RadialGradientPaint(
         new Point2D.Double(0, 0), 16f, new float[]{0f, 1f},
         new Color[]{new Color(90, 230, 255, 120), new Color(90, 230, 255, 0)});
@@ -157,6 +201,10 @@ public class Bullet {
 
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+
+        if (critical) {
+            drawCriticalGlow(g2);
+        }
 
         // The wingman fires its auto cannon's own bullets (see AllyArt)
         if (weapon == Weapon.ALLY && AllyArt.drawBullet(g2, x, y, age)) {

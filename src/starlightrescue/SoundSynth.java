@@ -392,6 +392,24 @@ final class SoundSynth {
                 smooth(b, 0.55f);
                 return finish(b, 0.42);
 
+            case CRIT:                              // a critical hit: a sharp crack and a bright ping ringing out
+                b = buf(0.32);
+                noise(b, 0, 0.04, 0.7, 2.0, 0.95, 0.6);
+                tone(b, 0, 0.06, 2200, 900, Wave.SQUARE, 0.22, 0.001, 2.0);
+                tone(b, 0.01, 0.30, hz(93), hz(93), Wave.SINE, 0.5, 0.002, 2.2);
+                tone(b, 0.01, 0.24, hz(100), hz(100), Wave.TRI, 0.16, 0.002, 2.6);
+                return finish(b, 0.15);
+
+            case TRACTOR:                           // the tractor beam catches a pickup: a soft warble rising as it draws it in
+                b = buf(0.5);
+                tone(b, 0, 0.45, 300, 900, Wave.SINE, 0.5, 0.04, 0.8);
+                tone(b, 0, 0.45, 450, 1350, Wave.TRI, 0.14, 0.04, 0.9);
+                for (int i = 0; i < 6; i++) {
+                    tone(b, i * 0.07, 0.06, 1200 + i * 120, 1300 + i * 120, Wave.SINE, 0.12, 0.003, 1.5);
+                }
+                smooth(b, 0.4f);
+                return finish(b, 0.16);
+
             case REBOOT:                            // a system coming back: a rising power-up whirr and a bright two-note chime
                 b = buf(0.8);
                 tone(b, 0, 0.45, 90, 700, Wave.SINE, 0.7, 0.05, 0.4);

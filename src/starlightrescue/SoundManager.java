@@ -44,7 +44,9 @@ public final class SoundManager {
         NEBULA_IN, NEBULA_OUT,
         // The wormhole: its hum (looped, see setAmbience), a surge building and bursting
         // (see WormholeSurges), and being swallowed by it (the way into its mission, and the flight through)
-        WORMHOLE_HUM, WORMHOLE_CHARGE, WORMHOLE_SURGE, WORMHOLE_ENTER
+        WORMHOLE_HUM, WORMHOLE_CHARGE, WORMHOLE_SURGE, WORMHOLE_ENTER,
+        // The support upgrades: a TARGETING critical hit, and the TRACTOR BEAM catching a pickup
+        CRIT, TRACTOR
     }
 
     // INTRO plays on the title screen; OPENING on the story pages, the wormhole flight and the ending;

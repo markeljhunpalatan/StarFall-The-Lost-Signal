@@ -50,7 +50,7 @@ final class BossDirector {
 
             Mission.BossSpec spec = list.get(game.nextBossIndex);
 
-            if (game.enemiesDefeated < game.levelRound * game.missionTarget + spec.atKills) {
+            if (game.rounds.roundKills() < spec.atKills) {
                 return null;
             }
 

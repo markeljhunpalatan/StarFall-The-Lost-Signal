@@ -27,7 +27,8 @@ abstract class Screen {
     /** Paints this screen for the game's current state. */
     abstract void draw(Graphics2D g);
 
-    protected static final UI.Icon[] TRACK_ICONS = {UI.Icon.CANNON, UI.Icon.AMMO, UI.Icon.ENGINE, UI.Icon.ARMOR};
+    protected static final UI.Icon[] TRACK_ICONS =
+        {UI.Icon.CANNON, UI.Icon.AMMO, UI.Icon.ENGINE, UI.Icon.ARMOR, UI.Icon.TARGET, UI.Icon.MAGNET};
 
     protected static final UI.Icon[] PART_ICONS = {UI.Icon.CANNON, UI.Icon.AMMO, UI.Icon.ENGINE};
 

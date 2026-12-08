@@ -59,6 +59,11 @@ final class BattleScreen extends Screen {
             }
         }
 
+        // The TRACTOR BEAM's light goes under the pickups it holds
+        for (PowerUp powerUp : game.powerUps) {
+            powerUp.drawBeam(world, game.player.getCenterX(), game.player.getCenterY() + 6);
+        }
+
         for (PowerUp powerUp : game.powerUps) {
             powerUp.draw(world);
         }
@@ -557,7 +562,7 @@ final class BattleScreen extends Screen {
             c2 = UI.CYAN;
 
             if (game.rounds.endlessLevel()) {
-                int inRound = Math.max(0, game.enemiesDefeated - game.levelRound * game.missionTarget);
+                int inRound = Math.max(0, game.rounds.roundKills());
                 barText = (inRound >= game.missionTarget)
                     ? "Destroy the boss to end the round"
                     : inRound + " / " + game.missionTarget + " aliens this round";

@@ -334,12 +334,15 @@ final class MouseInput {
                 break;
 
             case UPGRADE:
-                for (int i = 0; i < Upgrades.TRACKS; i++) {
-                    if (Layout.BUY_BUTTONS[i].contains(x, y) && i == Upgrades.CANNONS && game.hangar.isMaxed(i) && !game.gear.showing()) {
+                Rectangle[] buyButtons = game.station.buyButtons();
+                Rectangle[] sellButtons = game.station.sellButtons();
+
+                for (int i = 0; i < buyButtons.length; i++) {
+                    if (buyButtons[i].contains(x, y) && i == Upgrades.CANNONS && game.hangar.isMaxed(i) && !game.gear.showing()) {
                         game.weapons.cycleMaxWeapon();                    // a maxed Cannons card switches the max weapon
-                    } else if (Layout.BUY_BUTTONS[i].contains(x, y)) {
+                    } else if (buyButtons[i].contains(x, y)) {
                         game.station.buyUpgrade(i);
-                    } else if (Layout.SELL_BUTTONS[i].contains(x, y)) {
+                    } else if (sellButtons[i].contains(x, y)) {
                         game.station.sellUpgrade(i);
                     }
                 }
@@ -477,9 +480,10 @@ final class MouseInput {
             }
             case UPGRADE: {
                 ArrayList<Rectangle> list = new ArrayList<>();
-                for (int i = 0; i < Upgrades.TRACKS; i++) {
-                    list.add(Layout.BUY_BUTTONS[i]);
-                    list.add(Layout.SELL_BUTTONS[i]);
+                Rectangle[] buyButtons = game.station.buyButtons();
+                for (int i = 0; i < buyButtons.length; i++) {
+                    list.add(buyButtons[i]);
+                    list.add(game.station.sellButtons()[i]);
                 }
                 list.add(Layout.UNDO_BUTTON);
                 if (game.gear.tabsShown()) {

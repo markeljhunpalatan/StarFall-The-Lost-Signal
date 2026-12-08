@@ -795,7 +795,7 @@ final class UI {
     // ---------------------------------------------------------------
     enum Icon {
         HEART, COIN, BOLT, SHIELD, REPAIR, AMMO, CANNON, ENGINE, ARMOR, WRENCH,
-        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR, CLOCK, LOCK
+        PLAY, SHIP, GEAR, HELP, PLANET, SKULL, TARGET, ROCK, UNDO, STAR, CLOCK, LOCK, MAGNET
     }
 
     /**
@@ -826,6 +826,7 @@ final class UI {
         "....#..../...###.../...#+#.../####+####/.#######./..#####../..##.##../.##...##./.#.....#.",
         "..#####../.#.....#./#...#...#/#...#...#/#...###.#/#.......#/#.......#/.#.....#./..#####..",
         "...###.../..#...#../..#...#../.#######./.#+++++#./.#++k++#./.#++k++#./.#######./.-------.",
+        "..#####../.##+++##./##-...-##/##.....##/##.....##/##.....##/++.....++/++.....++",
     };
 
     /** Icons, painted once per kind, size and colour, then copied. */

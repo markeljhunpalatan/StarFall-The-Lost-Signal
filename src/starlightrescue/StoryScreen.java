@@ -88,6 +88,58 @@ final class StoryScreen extends Screen {
         UI.keycap(g, "Enter", 714, 567);
     }
 
+    /**
+     * The lost signal: a faint star far away, its signal rippling out in rings, and below
+     * it the trace of those same few notes, coming round again and again.
+     */
+    private void drawSignal(Graphics2D g, int frame) {
+
+        int cx = 400;
+        int cy = 200;
+        Color signal = new Color(140, 220, 255);
+
+        g.setPaint(new RadialGradientPaint(new Point2D.Float(cx, cy), 110, new float[]{0f, 1f},
+            new Color[]{UI.alpha(signal, 110), UI.alpha(signal, 0)}));
+        UI.pixelOval(g, cx - 110, cy - 110, 220, 220, true);
+
+        Graphics2D rings = (Graphics2D) g.create();
+        rings.setStroke(new BasicStroke(2f));
+        for (int i = 0; i < 4; i++) {
+            double p = ((frame + i * 35) % 140) / 140.0;
+            int r = (int) (12 + p * 140);
+            rings.setColor(UI.alpha(signal, (int) (190 * (1 - p))));
+            UI.pixelOval(rings, cx - r, cy - r, r * 2, r * 2, false);
+        }
+        rings.dispose();
+
+        // The star itself, twinkling
+        double twinkle = 0.6 + 0.4 * Math.sin(frame * 0.15);
+        int arm = (int) (6 + 6 * twinkle);
+        g.setColor(UI.alpha(Color.WHITE, (int) (200 * twinkle)));
+        g.fillRect(cx - arm, cy - 1, arm * 2, 2);
+        g.fillRect(cx - 1, cy - arm, 2, arm * 2);
+        g.setColor(Color.WHITE);
+        g.fillRect(cx - 3, cy - 3, 6, 6);
+
+        // The signal's trace: short bursts of notes scrolling past
+        Graphics2D trace = (Graphics2D) g.create();
+        trace.setStroke(new BasicStroke(1.5f));
+        int baseY = 330;
+        int lastX = 250;
+        int lastY = baseY;
+        for (int x = 252; x <= 550; x += 2) {
+            double beat = Math.floorMod(x - 250 + frame * 2, 100) / 100.0;
+            double burst = (beat < 0.32) ? Math.sin(beat / 0.32 * Math.PI) : 0;
+            int y = baseY - (int) Math.round(burst * 16 * Math.sin(x * 0.55));
+            double edge = Math.min(1, Math.min(x - 250, 550 - x) / 40.0);
+            trace.setColor(UI.alpha(signal, (int) (60 + 150 * edge)));
+            trace.drawLine(lastX, lastY, x, y);
+            lastX = x;
+            lastY = y;
+        }
+        trace.dispose();
+    }
+
     private void drawStoryArt(Graphics2D g, Story.Art art) {
 
         int frame = game.frame;
@@ -210,6 +262,10 @@ final class StoryScreen extends Screen {
 
             case WORMHOLE:
                 game.background.drawWormhole(g, 400, 220, 135);
+                break;
+
+            case SIGNAL:
+                drawSignal(g, frame);
                 break;
 
             default:

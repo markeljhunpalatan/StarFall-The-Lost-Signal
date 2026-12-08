@@ -22,8 +22,14 @@ final class WeaponSystem {
 
         // Fired in an ion cloud, the shot is charged: more damage, and it glows the cloud's pink
         double charge = game.nebulae.damageFactor();
-        Bullet shot = new Bullet(x, y, dy, weapon, (int) Math.round(damage * charge), phase);
+
+        // TARGETING: some shots are critical hits, for double damage (more with TARGETING MK II)
+        boolean critical = game.upgrades.rollCritical(game.random);
+        double power = charge * (critical ? game.upgrades.getCritDamage() : 1.0);
+
+        Bullet shot = new Bullet(x, y, dy, weapon, (int) Math.round(damage * power), phase);
         shot.setHue(charge > 1 ? Nebula.ION_HUE : game.player.getShotHue());
+        shot.setCritical(critical);
         return shot;
     }
 
@@ -624,7 +630,7 @@ final class WeaponSystem {
 
     /** True once CANNONS, AMMO CORE, ENGINES and HULL ARMOR are all at their top level. */
     boolean hasFullPower() {
-        return game.upgrades.isFullyUpgraded();
+        return game.upgrades.coreMaxed();
     }
 
     /** Q: a shockwave. It burns up enemy shots and hurts every alien and rock on screen. */

@@ -10,7 +10,7 @@ import java.util.Properties;
  *
  * A few keys always do the same thing and can't be given to an action: Enter (confirm),
  * Esc (back, pause or skip), Backspace and Delete (they clear a key on the Controls
- * screen) and 1 - 5 (the quick shop). The arrow keys also always work in the menus.
+ * screen) and 1 - 6 (the quick shop, and the upgrades at the station). The arrow keys also always work in the menus.
  *
  * Giving an action a key that another action already has swaps the two, so no key
  * ever does two things at once.
@@ -87,6 +87,7 @@ final class Controls {
             case KeyEvent.VK_3:
             case KeyEvent.VK_4:
             case KeyEvent.VK_5:
+            case KeyEvent.VK_6:
                 return true;
             default:
                 return false;

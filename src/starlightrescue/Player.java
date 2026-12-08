@@ -123,6 +123,10 @@ public class Player {
     private int boostLevel = 0;
     private int nano = 0;
     private boolean laserCannon = false;   // CANNONS fully upgraded: a laser emitter under the nose
+    private int targeting = 0;             // TARGETING: a sight beam ahead of the nose (gold for MK II)
+    private boolean targetingMk2 = false;
+    private int tractor = 0;               // TRACTOR BEAM: an emitter dish under the belly (two rings for the salvage beam)
+    private boolean salvage = false;
 
     // Part damage: 0 = OK, 1 = damaged, 2 = critical, 3 = broken
     private int cannonDamage = 0;
@@ -410,6 +414,10 @@ public class Player {
         nano = upgrades.getNanoLevel();
         speed = upgrades.getSpeed();
         laserCannon = upgrades.isMaxed(Upgrades.CANNONS);
+        targeting = upgrades.getTargetingLevel();
+        targetingMk2 = upgrades.phase2Level(Upgrades.TARGETING) > 0;
+        tractor = upgrades.getTractorLevel();
+        salvage = upgrades.getSalvageLevel() > 0;
 
         refreshLook();
 
@@ -532,6 +540,8 @@ public class Player {
 
         // Back to screen pixels for the effects that are drawn at fixed spots
         g2.setTransform(screen);
+
+        drawSupportSystems(g2, bob, tilt);
 
         drawNanoSparkles(g2);
         drawDamage(g2);
@@ -868,6 +878,62 @@ public class Player {
 
         g2.setColor(Color.WHITE);
         g2.fillRect(nx - 9, ny + 10, 4, 4);
+    }
+
+    // TARGETING: a faint sight beam ahead of the nose with a reticle at its end (red, gold for MK II).
+    // TRACTOR BEAM: an emitter dish under the belly, its glow pulsing (a second ring for the salvage beam).
+
+    private void drawSupportSystems(Graphics2D screen, double bob, double tilt) {
+
+        if (targeting <= 0 && tractor <= 0) {
+            return;
+        }
+
+        Graphics2D g = (Graphics2D) screen.create();
+        g.translate(x + width / 2.0, y + height / 2.0 + bob);
+        g.rotate(tilt);
+
+        double halfH = hull.drawHeight / 2.0;
+
+        if (targeting > 0 && !plain) {
+
+            Color sight = targetingMk2 ? new Color(255, 205, 70) : new Color(255, 80, 80);
+            double nose = hull.drawWidth * (NOSE_X - 0.5) + 4;
+            double reach = 26 + 12 * targeting;
+            int pulse = (int) (Math.sin(tick * 0.2) * 25);
+
+            g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[]{4f, 3f}, (tick % 7)));
+            g.setColor(new Color(sight.getRed(), sight.getGreen(), sight.getBlue(), 70 + pulse));
+            g.draw(new java.awt.geom.Line2D.Double(nose, 0, nose + reach, 0));
+
+            g.setStroke(new BasicStroke(1.2f));
+            g.setColor(new Color(sight.getRed(), sight.getGreen(), sight.getBlue(), 150 + pulse));
+            double rx = nose + reach + 5;
+            g.draw(new Ellipse2D.Double(rx - 4, -4, 8, 8));
+            g.draw(new java.awt.geom.Line2D.Double(rx - 7, 0, rx - 5, 0));
+            g.draw(new java.awt.geom.Line2D.Double(rx + 5, 0, rx + 7, 0));
+            g.draw(new java.awt.geom.Line2D.Double(rx, -7, rx, -5));
+            g.draw(new java.awt.geom.Line2D.Double(rx, 5, rx, 7));
+        }
+
+        if (tractor > 0) {
+
+            double by = halfH * 0.62;
+            int glow = 90 + (int) (Math.sin(tick * 0.18) * 60);
+
+            g.setColor(new Color(70, 85, 105));
+            g.fill(new java.awt.geom.RoundRectangle2D.Double(-7, by - 2, 14, 4, 3, 3));
+            g.setColor(new Color(110, 240, 210, glow));
+            g.fill(new Ellipse2D.Double(-5, by, 10, 5 + tractor));
+
+            if (salvage) {
+                g.setStroke(new BasicStroke(1f));
+                g.setColor(new Color(110, 240, 210, glow / 2));
+                g.draw(new Ellipse2D.Double(-9, by + 1, 18, 8));
+            }
+        }
+
+        g.dispose();
     }
 
     // HULL MK II: green nano-repair sparkles travelling around the hull

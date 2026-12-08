@@ -13,9 +13,10 @@ public class PowerUp {
     public static final int SIZE = 28;
 
     private double x;
-    private final double y;
+    private double y;
     private final Type type;
     private int tick = 0;
+    private boolean pulled = false;     // caught by the TRACTOR BEAM (see SpaceBattle.tractorPull)
 
     public PowerUp(double x, double y, Type type) {
         this.x = x;
@@ -26,6 +27,38 @@ public class PowerUp {
     public void update() {
         x -= 2;
         tick++;
+    }
+
+    /** Moves toward a point (the ship) by up to this many pixels: the tractor beam pulling it in. */
+    public void pullToward(double tx, double ty, double speed) {
+
+        double dx = tx - getCenterX();
+        double dy = ty - getCenterY();
+        double far = Math.hypot(dx, dy);
+
+        if (far <= speed) {
+            x += dx;
+            y += dy;
+        } else {
+            x += dx / far * speed;
+            y += dy / far * speed;
+        }
+    }
+
+    public boolean isPulled() {
+        return pulled;
+    }
+
+    public void setPulled(boolean pulled) {
+        this.pulled = pulled;
+    }
+
+    public double getCenterX() {
+        return x + SIZE / 2.0;
+    }
+
+    public double getCenterY() {
+        return y + SIZE / 2.0;
     }
 
     public boolean isOffScreen() {
@@ -42,8 +75,60 @@ public class PowerUp {
 
     public void draw(Graphics2D g2) {
 
-        int bob = (int) (Math.sin(tick * 0.1) * 4);
+        int bob = pulled ? 0 : (int) (Math.sin(tick * 0.1) * 4);     // a caught pickup stops bobbing
         drawIcon(g2, type, (int) x, (int) y + bob, SIZE, tick);
+    }
+
+    private static final Color BEAM = new Color(110, 240, 210);
+
+    /**
+     * The TRACTOR BEAM holding a caught pickup: a cone of light from the ship's belly
+     * (sx, sy) that widens round the pickup, with rings of light running down it to the ship.
+     */
+    public void drawBeam(Graphics2D g2, double sx, double sy) {
+
+        if (!pulled) {
+            return;
+        }
+
+        double cx = getCenterX();
+        double cy = getCenterY();
+        double dx = cx - sx;
+        double dy = cy - sy;
+        double length = Math.hypot(dx, dy);
+
+        if (length < 6) {
+            return;
+        }
+
+        Graphics2D g = (Graphics2D) g2.create();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        g.translate(sx, sy);
+        g.rotate(Math.atan2(dy, dx));
+
+        // The cone, brightest at the ship
+        double wide = SIZE * 0.75;
+        java.awt.geom.Path2D cone = new java.awt.geom.Path2D.Double();
+        cone.moveTo(0, -3);
+        cone.lineTo(length, -wide);
+        cone.lineTo(length, wide);
+        cone.lineTo(0, 3);
+        cone.closePath();
+        g.setPaint(new java.awt.GradientPaint(0, 0, new Color(BEAM.getRed(), BEAM.getGreen(), BEAM.getBlue(), 110),
+                                              (float) length, 0, new Color(BEAM.getRed(), BEAM.getGreen(), BEAM.getBlue(), 25)));
+        g.fill(cone);
+
+        // Rings running down the beam to the ship
+        g.setStroke(new BasicStroke(1.6f));
+        for (int i = 0; i < 3; i++) {
+            double t = 1.0 - ((tick * 0.05 + i / 3.0) % 1.0);
+            double along = length * t;
+            double half = 3 + (wide - 3) * t;
+            g.setColor(new Color(BEAM.getRed(), BEAM.getGreen(), BEAM.getBlue(), (int) (60 + 140 * (1 - t))));
+            g.drawLine((int) along, (int) -half, (int) along, (int) half);
+        }
+
+        g.dispose();
     }
 
     /** Also used by the HOW TO PLAY screen, so it is static. */

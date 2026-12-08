@@ -13,6 +13,8 @@ import java.util.Properties;
  *             (for example: stronger bullets)
  *
  * Every purchase changes how the ship LOOKS (see Player.draw) and how it PLAYS.
+ * The first four tracks are the ship's core systems; TARGETING and TRACTOR BEAM are
+ * support systems that start uninstalled (level 0).
  * Upgrades can be refunded for part of their price (REFUND_RATE).
  * Edit the arrays below to rebalance.
  */
@@ -22,29 +24,36 @@ public class Upgrades {
     public static final int AMMO = 1;
     public static final int ENGINES = 2;
     public static final int HULL = 3;
-    public static final int TRACKS = 4;
+    public static final int TARGETING = 4;   // critical hits
+    public static final int TRACTOR = 5;     // pulls pickups in, then salvages extra credits
+    public static final int TRACKS = 6;
 
-    public static final String[] NAMES = {"CANNONS", "AMMO CORE", "ENGINES", "HULL ARMOR"};
+    /** The first four tracks: the ship's core systems (maxing them unlocks the Q shockwave). */
+    public static final int CORE_TRACKS = 4;
+
+    public static final String[] NAMES = {"CANNONS", "AMMO CORE", "ENGINES", "HULL ARMOR", "TARGETING", "TRACTOR BEAM"};
     public static final String[] PHASE2_NAMES =
-        {"CANNONS MK II", "AMMO CORE MK II", "ENGINES MK II", "HULL MK II"};
+        {"CANNONS MK II", "AMMO CORE MK II", "ENGINES MK II", "HULL MK II", "TARGETING MK II", "SALVAGE BEAM"};
 
     /** Refunding an upgrade gives back this share of its price. */
     public static final double REFUND_RATE = 0.7;
 
     // Names used in the save file
-    private static final String[] KEYS = {"cannons", "ammo", "engines", "hull"};
+    private static final String[] KEYS = {"cannons", "ammo", "engines", "hull", "targeting", "tractor"};
 
     // Levels: START = brand new ship, PHASE1 = end of phase 1, MAX = end of phase 2 (MK II)
-    private static final int[] START  = {1, 1, 1, 0};
-    private static final int[] PHASE1 = {4, 4, 3, 2};
-    private static final int[] MAX    = {7, 7, 6, 5};
+    private static final int[] START  = {1, 1, 1, 0, 0, 0};
+    private static final int[] PHASE1 = {4, 4, 3, 2, 3, 2};
+    private static final int[] MAX    = {7, 7, 6, 5, 5, 4};
 
     // Price of each step up: the phase 1 steps first, then the MK II steps
     private static final int[][] COSTS = {
         {150, 280, 450,   550, 750, 950},      // cannons
         {100, 180, 280,   350, 500, 650},      // ammo core
         {120, 240,        400, 550, 700},      // engines
-        {150, 300,        350, 500, 650}       // hull armor
+        {150, 300,        350, 500, 650},      // hull armor
+        {180, 320, 480,   650, 850},           // targeting
+        {120, 260,        420, 600}            // tractor beam
     };
 
     // ---- Phase 1 effects ----
@@ -58,6 +67,12 @@ public class Upgrades {
     private static final int[] SHOT_DELAY = {12, 11, 10, 9};            // ticks between volleys
     private static final int[] BOOST_COOLDOWN = {0, 240, 180, 120};     // SHIFT boost recharge time
     private static final double[] NANO_REPAIR = {0, 0.6, 1.2, 1.8};     // parts repaired, % per second
+
+    // ---- The two support systems; index 0 = not bought yet ----
+    private static final int[] CRIT_CHANCE = {0, 8, 15, 22};            // TARGETING: % of shots that are critical hits
+    private static final double[] CRIT_DAMAGE = {2.0, 2.5, 3.0};        // TARGETING MK II: a critical hit's damage multiplier
+    private static final int[] PULL_RANGE = {0, 150, 260};              // TRACTOR BEAM: how far away pickups are pulled in
+    private static final int[] SALVAGE = {0, 15, 30};                   // SALVAGE BEAM: % extra credits for everything destroyed
 
     // Ship classes: the name and colour scheme change as you buy more upgrades
     private static final String[] SHIP_CLASS =
@@ -83,8 +98,9 @@ public class Upgrades {
 
         Upgrades u = new Upgrades();
 
+        // A loadout that leaves out a track (TARGETING and TRACTOR BEAM came later) starts it brand new
         for (int t = 0; t < TRACKS; t++) {
-            u.base[t] = clamp(t, startLevels[t]);
+            u.base[t] = clamp(t, t < startLevels.length ? startLevels[t] : START[t]);
             u.level[t] = u.base[t];
         }
 
@@ -213,6 +229,30 @@ public class Upgrades {
     public int getNanoLevel()     { return phase2Level(HULL); }
     public double getNanoRepair() { return NANO_REPAIR[getNanoLevel()]; }
 
+    public int getTargetingLevel() { return Math.min(level[TARGETING], PHASE1[TARGETING]); }
+    /** % of the ship's shots that are critical hits (0 without TARGETING). */
+    public int getCritChance()     { return CRIT_CHANCE[getTargetingLevel()]; }
+    /** How many times its damage a critical hit does (TARGETING MK II raises it). */
+    public double getCritDamage()  { return CRIT_DAMAGE[phase2Level(TARGETING)]; }
+
+    /** Rolls whether a shot is a critical hit. Without TARGETING it never is, and draws no random number. */
+    public boolean rollCritical(java.util.Random random) {
+        int chance = getCritChance();
+        return chance > 0 && random.nextInt(100) < chance;
+    }
+
+    public int getTractorLevel()   { return Math.min(level[TRACTOR], PHASE1[TRACTOR]); }
+    /** How far away (in pixels) the tractor beam pulls pickups in from (0 without it). */
+    public int getPullRange()      { return PULL_RANGE[getTractorLevel()]; }
+    public int getSalvageLevel()   { return phase2Level(TRACTOR); }
+    /** % extra credits the SALVAGE BEAM gets from everything destroyed. */
+    public int getSalvageBonus()   { return SALVAGE[getSalvageLevel()]; }
+
+    /** Credits for destroying something worth this much, with the salvage bonus added. */
+    public int withSalvage(int amount) {
+        return amount + (int) Math.round(amount * getSalvageBonus() / 100.0);
+    }
+
     /** How many upgrades have been bought in total (0 for a brand new ship). */
     public int purchases() {
 
@@ -281,7 +321,9 @@ public class Upgrades {
         {1, 2, 3, 4, 6, 8},     // cannons
         {1, 2, 3, 5, 7, 9},     // ammo core
         {1, 3, 5, 7, 9},        // engines
-        {1, 3, 5, 7, 9}         // hull armor
+        {1, 3, 5, 7, 9},        // hull armor
+        {2, 3, 5, 7, 9},        // targeting
+        {1, 3, 6, 8}            // tractor beam
     };
 
     /**
@@ -555,8 +597,17 @@ public class Upgrades {
 
     /** True when every track is at its top level (phase 2 maxed out). */
     public boolean isFullyUpgraded() {
+        return maxedUpTo(TRACKS);
+    }
 
-        for (int t = 0; t < TRACKS; t++) {
+    /** True when CANNONS, AMMO CORE, ENGINES and HULL ARMOR are at their top level (the Q shockwave's rule). */
+    public boolean coreMaxed() {
+        return maxedUpTo(CORE_TRACKS);
+    }
+
+    private boolean maxedUpTo(int tracks) {
+
+        for (int t = 0; t < tracks; t++) {
             if (!isMaxed(t)) {
                 return false;
             }
@@ -648,12 +699,32 @@ public class Upgrades {
                 }
                 return "Boost dash, recharges in " + seconds(BOOST_COOLDOWN[p2]);
 
-            default:        // (from level 2, systems knocked out by a solar flare also reboot faster: see FlareDirector)
+            case HULL:      // (from level 2, systems knocked out by a solar flare also reboot faster: see FlareDirector)
                 if (p2 == 0) {
                     return (4 + p1) + " lives per mission" + (p1 >= 2 ? ", solar flare auto-repair" : "");
                 }
                 return "Nano-repair fixes parts " + NANO_REPAIR[p2] + "% per second, fast flare auto-repair";
+
+            case TARGETING:
+                if (p1 == 0) {
+                    return "No targeting computer";
+                }
+                return CRIT_CHANCE[p1] + "% of shots are critical hits, " + times(CRIT_DAMAGE[p2]) + " damage";
+
+            default:        // TRACTOR BEAM
+                if (p1 == 0) {
+                    return "No tractor beam";
+                }
+                if (p2 == 0) {
+                    return "Pulls in pickups up to " + PULL_RANGE[p1] + " away";
+                }
+                return "Pulls in pickups, +" + SALVAGE[p2] + "% credits from everything you destroy";
         }
+    }
+
+    /** 2.0 -> "x2", 2.5 -> "x2.5". */
+    private static String times(double factor) {
+        return (factor == Math.rint(factor)) ? "x" + (int) factor : "x" + factor;
     }
 
     private static String seconds(int ticks) {

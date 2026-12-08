@@ -298,7 +298,7 @@ final class SettingsScreen extends Screen {
         // The keys that never change
         g.setFont(UI.plain(11f));
         g.setColor(UI.MUTED);
-        UI.center(g, "Always the same:  Enter confirm  ·  Esc back / pause  ·  1-5 quick shop  ·  arrow keys in menus", W / 2, 498);
+        UI.center(g, "Always the same:  Enter confirm  ·  Esc back / pause  ·  1-6 shop and upgrades  ·  arrow keys in menus", W / 2, 498);
 
         // What the last change did
         if (game.controlsMessage != null) {

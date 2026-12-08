@@ -1,5 +1,7 @@
 package starlightrescue;
 
+import java.awt.Rectangle;
+
 import starlightrescue.Achievements.Achievement;
 
 /**
@@ -149,10 +151,21 @@ final class UpgradeStation {
         }
     }
 
+    /** The BUY buttons on the cards showing: the ship's six, or the blaster's four on the SPACEMAN tab. */
+    Rectangle[] buyButtons() {
+        return game.gear.showing() ? Layout.GEAR_BUY : Layout.BUY_BUTTONS;
+    }
+
+    Rectangle[] sellButtons() {
+        return game.gear.showing() ? Layout.GEAR_SELL : Layout.SELL_BUTTONS;
+    }
+
     void buyUpgrade(int track) {
 
         if (game.gear.showing()) {
-            game.gear.buy(track);            // the SPACEMAN tab: the blaster's upgrades
+            if (track < Blaster.TRACKS) {
+                game.gear.buy(track);        // the SPACEMAN tab: the blaster's upgrades
+            }
             return;
         }
 
@@ -260,7 +273,9 @@ final class UpgradeStation {
     void sellUpgrade(int track) {
 
         if (game.gear.showing()) {
-            game.gear.sell(track);
+            if (track < Blaster.TRACKS) {
+                game.gear.sell(track);
+            }
             return;
         }
 

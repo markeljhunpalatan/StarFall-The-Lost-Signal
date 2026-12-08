@@ -221,7 +221,7 @@ final class KeyboardInput {
         bind("pressed BACK_SPACE", undo);
         bindExact("ctrl pressed Z", undo);
 
-        // 1 - 4: buy an upgrade (hangar), use the quick shop (playing), or pick a help page
+        // 1 - 6: buy an upgrade (hangar), use the quick shop (playing: 1 - 5, 5 hires an ally), or pick a help page
         for (int i = 0; i < Upgrades.TRACKS; i++) {
 
             final int slot = i;
@@ -229,9 +229,9 @@ final class KeyboardInput {
             bind("pressed " + (i + 1), () -> {
                 if (game.currentState == GamePanel.GameState.UPGRADE) {
                     game.station.buyUpgrade(slot);
-                } else if (game.currentState == GamePanel.GameState.PLAYING) {
+                } else if (game.currentState == GamePanel.GameState.PLAYING && slot < Layout.QUICK_SLOTS.length) {
                     game.quickShop.quickBuy(slot);
-                } else if (game.currentState == GamePanel.GameState.OUTFIT) {
+                } else if (game.currentState == GamePanel.GameState.OUTFIT && slot < Blaster.TRACKS) {
                     game.expeditionFlow.buyBlaster(slot);
                 } else if (game.currentState == GamePanel.GameState.RADAR && slot < Expedition.CHOICES) {
                     game.expeditionFlow.selectRadarPlanet(slot);
@@ -240,22 +240,15 @@ final class KeyboardInput {
                 }
             });
 
-            // SHIFT + 1 - 4 sells an upgrade in the hangar (bound after the line above on purpose)
+            // SHIFT + 1 - 6 sells an upgrade in the hangar (bound after the line above on purpose)
             bindExact("shift pressed " + (i + 1), () -> {
                 if (game.currentState == GamePanel.GameState.UPGRADE) {
                     game.station.sellUpgrade(slot);
-                } else if (game.currentState == GamePanel.GameState.PLAYING) {
+                } else if (game.currentState == GamePanel.GameState.PLAYING && slot < Layout.QUICK_SLOTS.length) {
                     game.quickShop.quickBuy(slot);
                 }
             });
         }
-
-        // 5 = hire an ally (quick shop, in play only)
-        bind("pressed 5", () -> {
-            if (game.currentState == GamePanel.GameState.PLAYING) {
-                game.quickShop.quickBuy(4);
-            }
-        });
     }
 
     /** A direction key in the menus: pages, ships, the spawn amount, the radar's planets. */

@@ -21,9 +21,18 @@ final class LevelRounds {
         return game.selectedMode == GamePanel.GameMode.LEVEL && game.mission != null;
     }
 
+    /**
+     * Aliens destroyed so far in this LEVEL round. Each round counts from 0: aliens shot down
+     * during the last round's boss fight (its escorts, the final wave) don't count towards
+     * this one, so its boss never arrives early.
+     */
+    int roundKills() {
+        return game.enemiesDefeated - game.roundStartKills;
+    }
+
     /** The kill count at which this LEVEL round ends. */
     int roundEnd() {
-        return (game.levelRound + 1) * game.missionTarget;
+        return game.roundStartKills + game.missionTarget;
     }
 
     /** How far through this LEVEL round (0.0 - 1.0). Anywhere else, the mission's progress. */
@@ -33,7 +42,7 @@ final class LevelRounds {
             return game.progress();
         }
 
-        double done = (game.enemiesDefeated - game.levelRound * game.missionTarget) / (double) game.missionTarget;
+        double done = roundKills() / (double) game.missionTarget;
         return Math.max(0.0, Math.min(1.0, done));
     }
 
@@ -80,6 +89,7 @@ final class LevelRounds {
 
         // The next round: its bosses come again, the aliens come sooner, and a final wave waits at its end
         game.levelRound++;
+        game.roundStartKills = game.enemiesDefeated;
         game.nextBossIndex = 0;
         game.finalWaveSprung = false;
         game.finalWaveLeft = 0;

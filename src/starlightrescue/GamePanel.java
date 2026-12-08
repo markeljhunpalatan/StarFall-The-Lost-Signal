@@ -110,6 +110,9 @@ public class GamePanel extends JPanel {
     /** Tests can switch saving off with  -Dstarfall.nosave=true */
     static final boolean NO_SAVE = Boolean.getBoolean("starfall.nosave");
 
+    /** In the save file once the opening story (Story.PROLOGUE) has been seen, so it plays only once. */
+    static final String PROLOGUE_SEEN = "prologue_seen";
+
     enum GameState {
         OPENING,        // the title screen the game starts on
         LAUNCH,         // from the title screen to the lobby: the camera follows your ship up to the stars (see OpeningScreen)
@@ -220,6 +223,7 @@ public class GamePanel extends JPanel {
     }
 
     GameState currentState = GameState.OPENING;
+    int openingStart = 0;                       // the frame the title screen began on (its animation starts from there)
 
     // The parts of the game, each in a class of its own (they share this panel's state)
     final transient MusicDirector music = new MusicDirector(this);
@@ -406,6 +410,7 @@ public class GamePanel extends JPanel {
     // LEVEL mode runs until the ship is destroyed, in rounds: a round is the level's aliens and
     // bosses, and each one after is faster and tougher (see completeLevelRound)
     int levelRound = 0;                 // 0 = the first round
+    int roundStartKills = 0;            // aliens destroyed before this round began (a round counts its own from 0)
     boolean levelStationMidRun = false; // the station between rounds (not the one before a run)
     int boostCooldown = 0;              // SHIFT boost recharge (ENGINES MK II)
 
@@ -610,6 +615,7 @@ public class GamePanel extends JPanel {
         galaxy.setDaemon(true);
         galaxy.start();
         initializeGameObjects();
+        openGame();
 
         keyboard.setupControls();
         keyboard.listenForRebinds();
@@ -842,6 +848,43 @@ public class GamePanel extends JPanel {
         return name.charAt(0) + name.substring(1).toLowerCase();
     }
 
+    // ---------- The opening story and the title screen ----------
+
+    /**
+     * The game opens on the title screen. The very first time (and again after the progress
+     * is reset, which clears the save), the opening story plays before it.
+     */
+    void openGame() {
+        if (prologueSeen()) {
+            showTitleScreen();
+        } else {
+            showStory(Story.PROLOGUE, this::finishPrologue);
+        }
+    }
+
+    /**
+     * True once the opening story has been seen (or skipped). Tests, which don't save, skip
+     * it too, unless they start with  -Dstarfall.prologue=true
+     */
+    boolean prologueSeen() {
+        return "yes".equals(saveData.getProperty(PROLOGUE_SEEN))
+            || (NO_SAVE && !Boolean.getBoolean("starfall.prologue"));
+    }
+
+    /** The opening story is over (or skipped): it won't play again, and the title screen rises. */
+    void finishPrologue() {
+        saveData.setProperty(PROLOGUE_SEEN, "yes");
+        saves.saveProgress();
+        showTitleScreen();
+    }
+
+    /** The title screen, starting from its beginning (it fades up from black). */
+    void showTitleScreen() {
+        openingStart = frame;
+        background.setScene(SpaceBackground.Scene.DEFAULT);
+        currentState = GameState.OPENING;
+    }
+
     // ---------- The launch from the title screen to the lobby ----------
 
     void startLaunch() {
@@ -1005,6 +1048,7 @@ public class GamePanel extends JPanel {
         missionSummary = "";
         nextBossIndex = 0;
         levelRound = 0;
+        roundStartKills = 0;
         nextRadio = 0;
 
         zigzagAt = m.zigzagAt;

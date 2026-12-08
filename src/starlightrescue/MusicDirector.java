@@ -3,6 +3,10 @@ package starlightrescue;
 /**
  * Picks the music for what is on screen: the intro, the lobby, the upgrade station, each
  * mission and Level, a boss fight, or the planet you are on (see SoundManager for how it is played).
+ *
+ * It also keeps the sound smooth from one screen to the next: each change of music blends
+ * in its own way (see fadeFor), the music dips while the game is paused, and the sounds of
+ * a run still ringing fade away when you go back to the lobby.
  */
 final class MusicDirector {
 

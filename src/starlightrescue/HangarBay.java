@@ -300,7 +300,8 @@ final class HangarBay {
 
     /**
      * The spot on the ship an arm works on. The ship faces right: the cannons are at the
-     * nose, the engines at the tail, the ammo core in the middle, the armour along the hull.
+     * nose, the engines at the tail, the ammo core in the middle, the armour along the hull,
+     * the targeting sight on top of the nose and the tractor dish under the belly.
      * main = the arm doing the job, otherwise the one helping.
      */
     private double[] target(Job j, boolean main) {
@@ -314,6 +315,10 @@ final class HangarBay {
                 return main ? new double[]{SHIP_X + 8, shipY - 14} : new double[]{SHIP_X - 28, shipY - 8};
             case Upgrades.ENGINES:
                 return main ? new double[]{SHIP_X - 66, shipY + 2} : new double[]{SHIP_X - 24, shipY + 14};
+            case Upgrades.TARGETING:        // the sight sits on top of the nose
+                return main ? new double[]{SHIP_X + 50, shipY - 10} : new double[]{SHIP_X + 14, shipY - 18};
+            case Upgrades.TRACTOR:          // the emitter dish under the belly
+                return main ? new double[]{SHIP_X + 4, shipY + 18} : new double[]{SHIP_X - 22, shipY + 16};
             default:
                 return main ? new double[]{SHIP_X + 30 + wobble * 0.5, shipY + 14}
                             : new double[]{SHIP_X - 30 + wobble * 0.5, shipY + 12};

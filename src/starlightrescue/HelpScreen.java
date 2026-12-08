@@ -99,8 +99,8 @@ final class HelpScreen extends Screen {
         keyRow(g, 450, 264, new String[]{"H"}, "Open the hangar");
         keyRow(g, 450, 296, new String[]{key(Controls.Action.MUTE)}, "Mute or unmute");
         keyRow(g, 450, 328, new String[]{"Z"}, "Undo in the hangar");
-        keyRow(g, 450, 360, new String[]{key(Controls.Action.NOVA)}, "Nova blast (full upgrades)");
-        keyRow(g, 450, 392, new String[]{key(Controls.Action.OVERDRIVE)}, "Overdrive (full upgrades)");
+        keyRow(g, 450, 360, new String[]{key(Controls.Action.NOVA)}, "Nova blast (core upgrades)");
+        keyRow(g, 450, 392, new String[]{key(Controls.Action.OVERDRIVE)}, "Overdrive (core upgrades)");
 
         g.setFont(UI.plain(11f));
         g.setColor(UI.MUTED);
@@ -291,18 +291,20 @@ final class HelpScreen extends Screen {
 
         helpHeading(g, "Upgrades", 64, 154);
 
-        UI.Icon[] icons = {UI.Icon.CANNON, UI.Icon.AMMO, UI.Icon.ENGINE, UI.Icon.ARMOR};
+        UI.Icon[] icons = TRACK_ICONS;
         String[] text = {
-            "Cannons unlock new guns: plasma, arc, fireball, then homing comets.",
-            "Ammo core: a bigger magazine and faster reloads.",
+            "Cannons: new guns, from plasma to homing comets.",
+            "Ammo core: a bigger magazine, faster reloads.",
             "Engines make your ship faster.",
-            "Hull armor gives you an extra life every mission."
+            "Hull armor: an extra life every mission.",
+            "Targeting: some shots are critical hits (x2).",
+            "Tractor beam: pulls pickups to your ship."
         };
 
         g.setFont(UI.plain(12f));
 
-        for (int i = 0; i < 4; i++) {
-            int y = 180 + i * 34;
+        for (int i = 0; i < icons.length; i++) {
+            int y = 180 + i * 24;
             UI.icon(g, icons[i], 76, y - 4, 16, UI.CYAN);
             g.setColor(UI.TEXT);
             paragraph(g, text[i], 96, y, 290, 15);
@@ -314,7 +316,7 @@ final class HelpScreen extends Screen {
         g.setFont(UI.plain(12f));
         g.setColor(UI.TEXT);
         paragraph(g, "When an upgrade is maxed out, its second phase unlocks: stronger bullets, faster firing, "
-                   + "a boost dash, or nano-repair.", 108, 330, 280, 15);
+                   + "a boost dash, nano-repair, bigger crits, or salvage (more credits).", 108, 330, 280, 15);
 
         g.setFont(UI.plain(12f));
         g.setColor(UI.MUTED);
@@ -325,9 +327,9 @@ final class HelpScreen extends Screen {
 
         g.setFont(UI.plain(12f));
         g.setColor(UI.TEXT);
-        paragraph(g, "Max out every upgrade track and unlock Q (a nova blast that burns enemy shots and hurts "
-                   + "every alien on screen) and E (overdrive: rapid fire and no damage for six seconds). "
-                   + "A maxed cannon also fires a laser cannon.", 64, 456, 330, 15);
+        paragraph(g, "Max out Cannons, Ammo core, Engines and Hull armor to unlock Q (a nova blast that burns "
+                   + "enemy shots and hurts every alien on screen) and E (overdrive: rapid fire and no damage "
+                   + "for six seconds). A maxed cannon also fires a laser cannon.", 64, 456, 330, 15);
 
         // Ship damage
         helpHeading(g, "Ship damage", 430, 154);

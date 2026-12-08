@@ -12,6 +12,12 @@ final class SpaceBattle {
 
     private final GamePanel game;
 
+    /** Ticks until a critical hit may show "CRIT!" and ring again (so a spread of crits doesn't pile up). */
+    private int critCooldown = 0;
+
+    /** The gold the CRIT! text and a critical hit's burst are drawn in. */
+    static final java.awt.Color CRIT_GOLD = new java.awt.Color(255, 200, 60);
+
     SpaceBattle(GamePanel game) {
         this.game = game;
     }
@@ -61,6 +67,28 @@ final class SpaceBattle {
 
         if (weapon.splash > 0) {
             splashDamage(bullet.getX(), bullet.getY(), weapon.splash, bullet.getDamage() / 2);
+        }
+
+        if (bullet.isCritical()) {
+            criticalHit(bullet);
+        }
+    }
+
+    /** TARGETING: a critical hit lands. A bigger burst in gold, and now and then "CRIT!" with a ping. */
+    private void criticalHit(Bullet bullet) {
+
+        BufferedImage[] burst = Weapon.COMET.impact(0.12f);       // the comet's star-shaped burst, in gold
+
+        if (burst.length > 0) {
+            game.effects.add(new FrameEffect(burst, bullet.getX() + 6, bullet.getY(), 1.7, 2));
+        }
+
+        if (critCooldown == 0) {
+            critCooldown = 12;
+            GamePanel.FloatingText text = new GamePanel.FloatingText("CRIT!", bullet.getX() + 6, bullet.getY() - 14, CRIT_GOLD);
+            text.life = 36;
+            game.floatingTexts.add(text);
+            game.sound.play(SoundManager.Sfx.CRIT);
         }
     }
 
@@ -418,11 +446,21 @@ final class SpaceBattle {
         // ----- Boss (and its guardians) -----
         game.bosses.updateBoss();
 
-        // ----- Power-ups -----
+        // ----- Power-ups (the TRACTOR BEAM pulls the ones in range to the ship) -----
+        if (critCooldown > 0) {
+            critCooldown--;
+        }
+
+        int pullRange = game.upgrades.getPullRange();
+
         for (int i = game.powerUps.size() - 1; i >= 0; i--) {
 
             PowerUp powerUp = game.powerUps.get(i);
             powerUp.update();
+
+            if (pullRange > 0) {
+                tractorPull(powerUp, pullRange);
+            }
 
             if (game.player.getBounds().intersects(powerUp.getBounds())) {
                 collectPowerUp(powerUp);
@@ -690,9 +728,32 @@ final class SpaceBattle {
         return Math.hypot(x1 - x2, y1 - y2);
     }
 
-    /** Money for destroying something. It goes straight into your saved wallet. */
+    /**
+     * The TRACTOR BEAM: a pickup within range is caught (with a warble) and drawn to the
+     * ship, faster as it gets closer. Once caught it stays caught, even if the ship moves away.
+     */
+    private void tractorPull(PowerUp powerUp, int range) {
+
+        double sx = game.player.getCenterX();
+        double sy = game.player.getCenterY();
+        double far = Math.hypot(sx - powerUp.getCenterX(), sy - powerUp.getCenterY());
+
+        if (!powerUp.isPulled()) {
+            if (far > range) {
+                return;
+            }
+            powerUp.setPulled(true);
+            game.sound.play(SoundManager.Sfx.TRACTOR);
+        }
+
+        double closeness = 1.0 - Math.min(1.0, far / Math.max(range, 1));
+        powerUp.pullToward(sx, sy, 4.0 + 6.0 * closeness);
+    }
+
+    /** Money for destroying something. It goes straight into your saved wallet (the SALVAGE BEAM adds its share). */
     void earn(int amount, double x, double y) {
 
+        amount = game.upgrades.withSalvage(amount);
         game.hangar.addCredits(amount);
         game.creditsEarned += amount;
 

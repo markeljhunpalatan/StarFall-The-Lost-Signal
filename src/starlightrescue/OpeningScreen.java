@@ -73,7 +73,7 @@ final class OpeningScreen extends Screen {
      */
     private void drawOpening(Graphics2D g) {
 
-        int t = game.frame;
+        int t = game.frame - game.openingStart;
 
         drawIntroSky(g, t);
         drawIntroHorizon(g, t);
@@ -413,7 +413,7 @@ final class OpeningScreen extends Screen {
         double flip = 1;
         if (t < climbEnd) {
             // Climbing away: speeding up, out of the top of the screen
-            double[] start = introShipCenter(game.launchFrame);
+            double[] start = introShipCenter(game.launchFrame - game.openingStart);
             double x0 = start[0];
             double y0 = start[1];
             double topX = Math.max(260, Math.min(620, x0 + 140));

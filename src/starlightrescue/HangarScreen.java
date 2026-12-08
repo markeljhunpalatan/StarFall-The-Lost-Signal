@@ -103,8 +103,9 @@ final class HangarScreen extends Screen {
                   hover(Layout.LAUNCH_BUTTON), true, game.frame);
 
         // Key hints
-        int x = keyHint(g, 18, 542, "Buy", "1-4");
-        keyHint(g, x + 8, 542, "Sell", "Shift", "1-4");
+        String keys = game.gear.showing() ? "1-" + Blaster.TRACKS : "1-" + Upgrades.TRACKS;
+        int x = keyHint(g, 18, 542, "Buy", keys);
+        keyHint(g, x + 8, 542, "Sell", "Shift", keys);
         x = keyHint(g, 18, 570, "Undo", "Z");
         if (!fromMenu && game.selectedMode == GamePanel.GameMode.LEVEL && !game.levelStationMidRun) {
             keyHint(g, x + 8, 570, "Back", "Esc");
@@ -519,6 +520,10 @@ final class HangarScreen extends Screen {
         UI.right(g, game.parts.percent(part) + "%", x + width, y);
     }
 
+    /**
+     * One of the ship's six upgrade cards (a grid of 2 x 3): the name and its hotkey, the
+     * level blocks, what it does now and what the next step adds, then BUY and SELL.
+     */
     private void drawUpgradeCard(Graphics2D g, int track) {
 
         Upgrades ship = game.hangar;
@@ -531,55 +536,50 @@ final class HangarScreen extends Screen {
         Color accent = maxed ? UI.GOLD : (phase2 ? UI.VIOLET : UI.CYAN);
         boolean active = hover(buy) || hover(sell);
 
-        UI.glass(g, r.x, r.y, r.width, r.height, 18, active ? accent : UI.mix(accent, UI.DARK, 0.45));
+        UI.glass(g, r.x, r.y, r.width, r.height, 16, active ? accent : UI.mix(accent, UI.DARK, 0.45));
 
-        // Name, MK II badge and hotkey
-        iconBadge(g, TRACK_ICONS[track], r.x + 30, r.y + 30, 17, accent);
+        // Name, MK II badge (or "Phase 1") and hotkey
+        iconBadge(g, TRACK_ICONS[track], r.x + 24, r.y + 23, 13, accent);
 
-        g.setFont(UI.bold(15f));
+        g.setFont(UI.bold(14f));
         g.setColor(Color.WHITE);
-        g.drawString(capitalizeWords(Upgrades.NAMES[track]), r.x + 56, r.y + 28);
+        g.drawString(capitalizeWords(Upgrades.NAMES[track]), r.x + 44, r.y + 20);
 
         if (phase2) {
-            UI.badge(g, maxed ? "MK II  MAX" : "MK II", r.x + 56, r.y + 34, maxed ? UI.GOLD : UI.VIOLET);
+            UI.badge(g, maxed ? "MK II  MAX" : "MK II", r.x + 44, r.y + 24, maxed ? UI.GOLD : UI.VIOLET);
         } else {
             g.setFont(UI.plain(11f));
             g.setColor(UI.MUTED);
-            g.drawString("Phase 1", r.x + 56, r.y + 46);
+            boolean fitted = track < Upgrades.CORE_TRACKS || ship.getLevel(track) > 0;    // the support systems start uninstalled
+            g.drawString(fitted ? "Phase 1" : "Not fitted", r.x + 44, r.y + 35);
         }
 
-        UI.keycap(g, String.valueOf(track + 1), r.x + r.width - 38, r.y + 14);
+        UI.keycap(g, String.valueOf(track + 1), r.x + r.width - 34, r.y + 9);
 
         // Level blocks: phase 1 (cyan) then MK II (violet)
         int start = ship.getStartLevel(track);
         int steps1 = ship.getPhase1Max(track) - start;
         int steps2 = ship.getMaxLevel(track) - ship.getPhase1Max(track);
         int bought = ship.getLevel(track) - start;
-        int segX = r.x + 16;
-        int segW = r.width - 32;
-        int gap = 10;
+        int segX = r.x + 12;
+        int segW = r.width - 24;
+        int gap = 8;
         int w1 = (segW - gap) * steps1 / (steps1 + steps2);
 
-        UI.segments(g, segX, r.y + 60, w1, 7, steps1, Math.min(bought, steps1), UI.CYAN);
-        UI.segments(g, segX + w1 + gap, r.y + 60, segW - gap - w1, 7, steps2, Math.max(0, bought - steps1), UI.VIOLET);
+        UI.segments(g, segX, r.y + 44, w1, 6, steps1, Math.min(bought, steps1), UI.CYAN);
+        UI.segments(g, segX + w1 + gap, r.y + 44, segW - gap - w1, 6, steps2, Math.max(0, bought - steps1), UI.VIOLET);
 
-        // Now and next
-        g.setFont(UI.bold(11f));
-        g.setColor(UI.MUTED);
-        g.drawString("Now", r.x + 16, r.y + 88);
+        // Now, then next (or its status once maxed), two lines each
+        String nextLabel;
+        if (maxed) {
+            nextLabel = (track == Upgrades.CANNONS) ? "Swap" : "Max";      // a maxed Cannons card swaps its max weapon
+        } else {
+            nextLabel = (ship.getLevel(track) + 1 > ship.getPhase1Max(track)) ? "MK II" : "Next";
+        }
 
-        g.setFont(UI.plain(13f));
-        g.setColor(UI.TEXT);
-        paragraph(g, ship.currentText(track), r.x + 16, r.y + 104, r.width - 32, 15);
-
-        g.setFont(UI.bold(11f));
-        g.setColor(UI.MUTED);
-        g.drawString(maxed ? "Status" : (ship.getLevel(track) + 1 > ship.getPhase1Max(track) ? "Next (MK II)" : "Next"),
-                     r.x + 16, r.y + 136);
-
-        g.setFont(UI.plain(13f));
-        g.setColor(maxed ? UI.GOLD : UI.mix(accent, Color.WHITE, 0.45));
-        paragraph(g, ship.nextText(track), r.x + 16, r.y + 152, r.width - 32, 15);
+        labelled(g, "Now", ship.currentText(track), UI.TEXT, r.x + 12, r.y + 62, r.width - 24);
+        labelled(g, nextLabel, ship.nextText(track), maxed ? UI.GOLD : UI.mix(accent, Color.WHITE, 0.45),
+                 r.x + 12, r.y + 91, r.width - 24);
 
         // Buy (a maxed Cannons card switches the max weapon instead)
         if (maxed && track == Upgrades.CANNONS) {
@@ -587,9 +587,9 @@ final class HangarScreen extends Screen {
             UI.button(g, buy, "", UI.GOLD, hover(buy), true, game.frame);
             g.setFont(UI.bold(12f));
             g.setColor(Color.WHITE);
-            g.drawString("SWITCH", buy.x + 14, buy.y + 22);
+            g.drawString("SWITCH", buy.x + 10, buy.y + 17);
             String sw = key(Controls.Action.SWITCH_WEAPON);
-            UI.keycap(g, sw, buy.x + buy.width - 8 - UI.keycapWidth(g, sw), buy.y + 7);
+            UI.keycap(g, sw, buy.x + buy.width - 6 - UI.keycapWidth(g, sw), buy.y + 2);
 
         } else if (maxed) {
 
@@ -605,34 +605,84 @@ final class HangarScreen extends Screen {
 
             if (levelLocked) {
                 // Needs a higher player level: show the level instead of the price
-                g.setFont(UI.bold(12f));
+                g.setFont(UI.bold(11f));
                 g.setColor(UI.VIOLET);
-                UI.center(g, "NEEDS LEVEL " + ship.levelNeeded(track), buy.x + buy.width / 2, buy.y + 22);
+                UI.center(g, "NEEDS LEVEL " + ship.levelNeeded(track), buy.x + buy.width / 2, buy.y + 17);
             } else {
-                g.setFont(UI.bold(13f));
+                g.setFont(UI.bold(12f));
                 g.setColor(afford ? Color.WHITE : UI.MUTED);
-                g.drawString("BUY", buy.x + 14, buy.y + 22);
+                g.drawString("BUY", buy.x + 10, buy.y + 17);
 
                 String price = fmt(ship.nextCost(track));
-                g.setFont(UI.bold(13f));
                 int pw = UI.width(g, price);
-                UI.icon(g, UI.Icon.COIN, buy.x + buy.width - 14 - pw - 10, buy.y + 17, 12, UI.GOLD);
+                UI.icon(g, UI.Icon.COIN, buy.x + buy.width - 12 - pw - 10, buy.y + 12, 11, UI.GOLD);
                 g.setColor(afford ? UI.GOLD : UI.RED);
-                g.drawString(price, buy.x + buy.width - 12 - pw, buy.y + 22);
+                g.drawString(price, buy.x + buy.width - 10 - pw, buy.y + 17);
             }
         }
 
-        // Sell (refund)
+        // Sell (refund), on one line
         boolean canSell = ship.canRefund(track);
         UI.button(g, sell, "", UI.ORANGE, hover(sell) && canSell, canSell, game.frame);
 
         g.setFont(UI.bold(10f));
+        String sellText = "SELL";
+        String refund = canSell ? " +" + ship.refundValue(track) : "";
+        int sx = sell.x + (sell.width - UI.width(g, sellText + refund)) / 2;
         g.setColor(canSell ? Color.WHITE : UI.MUTED);
-        UI.center(g, "SELL", sell.x + sell.width / 2, sell.y + 14);
+        g.drawString(sellText, sx, sell.y + 17);
+        g.setColor(UI.GOLD);
+        g.drawString(refund, sx + UI.width(g, sellText), sell.y + 17);
+    }
 
-        g.setFont(UI.bold(11f));
-        g.setColor(canSell ? UI.GOLD : UI.MUTED);
-        UI.center(g, canSell ? "+" + ship.refundValue(track) : "-", sell.x + sell.width / 2, sell.y + 27);
+    /**
+     * A small bold label, then the text after it on the same line, wrapped to at most two
+     * lines (cut with "..." if it is longer). Used on the compact upgrade cards.
+     */
+    private static void labelled(Graphics2D g, String label, String text, Color colour, int x, int y, int width) {
+
+        g.setFont(UI.bold(10f));
+        g.setColor(UI.MUTED);
+        g.drawString(label.toUpperCase(), x, y);
+        int indent = UI.width(g, label.toUpperCase()) + 6;
+
+        g.setFont(UI.plain(12f));
+        g.setColor(colour);
+
+        java.awt.FontMetrics metrics = g.getFontMetrics();
+        String[] words = text.split(" ");
+        String[] lines = {"", ""};
+        int line = 0;
+        boolean cut = false;
+
+        for (String word : words) {
+
+            int room = width - (line == 0 ? indent : 0);
+            String attempt = lines[line].isEmpty() ? word : lines[line] + " " + word;
+
+            if (metrics.stringWidth(attempt) <= room || lines[line].isEmpty()) {
+                lines[line] = attempt;
+            } else if (line == 0) {
+                line = 1;
+                lines[1] = word;
+            } else {
+                cut = true;
+                break;
+            }
+        }
+
+        if (cut) {
+            String last = lines[1];
+            while (!last.isEmpty() && metrics.stringWidth(last + "...") > width) {
+                last = last.substring(0, last.length() - 1);
+            }
+            lines[1] = last.trim() + "...";
+        }
+
+        g.drawString(lines[0], x + indent, y);
+        if (!lines[1].isEmpty()) {
+            g.drawString(lines[1], x, y + 13);
+        }
     }
 
     private void drawHangarToast(Graphics2D g) {

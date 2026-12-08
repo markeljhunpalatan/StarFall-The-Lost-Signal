@@ -112,7 +112,8 @@ final class Layout {
         }
     }
 
-    // Hangar: one card per upgrade (each with BUY and SELL), undo, repair and launch
+    // Hangar: one card per upgrade (each with BUY and SELL), undo, repair and launch.
+    // The ship's six upgrades fill a grid of 2 x 3 cards.
     static final Rectangle[] UPGRADE_CARDS = new Rectangle[Upgrades.TRACKS];
 
     static final Rectangle[] BUY_BUTTONS = new Rectangle[Upgrades.TRACKS];
@@ -221,11 +222,11 @@ final class Layout {
     static {
         for (int i = 0; i < Upgrades.TRACKS; i++) {
 
-            UPGRADE_CARDS[i] = new Rectangle(345 + (i % 2) * 226, 72 + (i / 2) * 230, 214, 220);
+            UPGRADE_CARDS[i] = new Rectangle(345 + (i % 2) * 226, 72 + (i / 2) * 153, 214, 144);
 
             Rectangle c = UPGRADE_CARDS[i];
-            BUY_BUTTONS[i] = new Rectangle(c.x + 12, c.y + c.height - 46, c.width - 24 - 72, 34);
-            SELL_BUTTONS[i] = new Rectangle(c.x + c.width - 12 - 66, c.y + c.height - 46, 66, 34);
+            BUY_BUTTONS[i] = new Rectangle(c.x + 10, c.y + c.height - 33, c.width - 20 - 74, 25);
+            SELL_BUTTONS[i] = new Rectangle(c.x + c.width - 10 - 68, c.y + c.height - 33, 68, 25);
         }
 
         for (int i = 0; i < Blaster.TRACKS; i++) {

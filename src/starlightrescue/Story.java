@@ -19,7 +19,7 @@ public final class Story {
     public static final String WINDOW_TITLE = TITLE + ": " + SUBTITLE;
 
     /** Little picture drawn above the text of a story page. */
-    public enum Art { NONE, LIGHT, MOTHERSHIP, LETTER, EARTH, POD, EMPTY_POD, WORMHOLE }
+    public enum Art { NONE, LIGHT, MOTHERSHIP, LETTER, EARTH, POD, EMPTY_POD, WORMHOLE, SIGNAL }
 
     /** One screen of story: a small caption, a picture and the text. */
     public static final class Page {
@@ -33,6 +33,31 @@ public final class Story {
             this.text = text;
         }
     }
+
+    // ---------------------------------------------------------------
+    // PROLOGUE  (plays once, the very first time the game is opened, before
+    // the title screen - and again after the progress is reset)
+    // ---------------------------------------------------------------
+    public static final Page[] PROLOGUE = {
+        new Page("BEYOND THE CHARTED STARS", Art.SIGNAL,
+            "Somewhere beyond the charted stars, something is calling. A faint signal, "
+          + "the same few notes, every night at exactly 11:47. Almost no one can hear it."),
+
+        new Page("THE VANISHED", Art.LIGHT,
+            "Over the years, people have disappeared without a trace - a sailor, a pilot, "
+          + "a woman asleep beside her husband. The reports are filed away. Nobody connects them."),
+
+        new Page("THE GATHERING", Art.MOTHERSHIP,
+            "Far out in the dark between the planets, a fleet is gathering around a ship "
+          + "the size of a moon. And it is drifting closer to Earth."),
+
+        new Page("ONE PILOT", Art.EARTH,
+            "Earth has no idea it is in danger. Only one man is listening - and the signal "
+          + "carries a voice he would know anywhere."),
+
+        new Page("THE LOST SIGNAL", Art.SIGNAL,
+            "Tonight, at 11:47, the signal comes again. This time, someone answers.")
+    };
 
     // ---------------------------------------------------------------
     // INTRO  (plays before Mission 1)
