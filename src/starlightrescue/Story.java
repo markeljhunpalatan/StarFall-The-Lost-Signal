@@ -40,23 +40,20 @@ public final class Story {
     // ---------------------------------------------------------------
     public static final Page[] PROLOGUE = {
         new Page("BEYOND THE CHARTED STARS", Art.SIGNAL,
-            "Somewhere beyond the charted stars, something is calling. A faint signal, "
-          + "the same few notes, every night at exactly 11:47. Almost no one can hear it."),
+            "Something out there is calling. A faint signal, the same few notes, "
+          + "night after night. Almost no one can hear it."),
 
         new Page("THE VANISHED", Art.LIGHT,
-            "Over the years, people have disappeared without a trace - a sailor, a pilot, "
-          + "a woman asleep beside her husband. The reports are filed away. Nobody connects them."),
+            "For years, people have disappeared without a trace - a sailor, a pilot, "
+          + "a hiker on a mountain road. The reports are filed away. Nobody connects them."),
 
         new Page("THE GATHERING", Art.MOTHERSHIP,
             "Far out in the dark between the planets, a fleet is gathering around a ship "
           + "the size of a moon. And it is drifting closer to Earth."),
 
-        new Page("ONE PILOT", Art.EARTH,
-            "Earth has no idea it is in danger. Only one man is listening - and the signal "
-          + "carries a voice he would know anywhere."),
-
         new Page("THE LOST SIGNAL", Art.SIGNAL,
-            "Tonight, at 11:47, the signal comes again. This time, someone answers.")
+            "Earth has no idea it is in danger. Only one man is listening - because the "
+          + "signal carries a voice he would know anywhere.")
     };
 
     // ---------------------------------------------------------------
@@ -76,13 +73,8 @@ public final class Story {
           + "his wife rising into it. He could only watch as the light swallowed her."),
 
         new Page("NO EVIDENCE", Art.NONE,
-            "He reported it that same night. No wreckage, no footage, no proof. "
-          + "\"Go home, sir.\" The case was closed before it was ever opened."),
-
-        new Page("THE SILENCE", Art.NONE,
-            "Weeks became months. He stopped sleeping, stopped eating, stopped "
-          + "believing anyone would listen. The apartment was too quiet, and "
-          + "the depression settled in like winter."),
+            "No wreckage, no footage, no proof. \"Go home, sir.\" The case was closed "
+          + "before it was ever opened. Weeks became months, and the apartment grew too quiet to bear."),
 
         new Page("A LETTER", Art.LETTER,
             "Then one morning, a letter slid under his door. No stamp. No return "
@@ -114,30 +106,25 @@ public final class Story {
 
         // After Mission 2: DEEP-SPACE PURSUIT
         {
-            new Page("A TRAP", Art.NONE,
-                "The fleeing ships were bait. Halfway through the chase they turned as one, "
-              + "and the guns in the dark woke up. The signal had been leading him here all along."),
             new Page("DEEP SPACE", Art.NONE,
                 "The warship burns out behind him. Earth shrinks to a pale blue dot, "
-              + "then to nothing at all. The signal grows stronger. Something enormous "
-              + "is waiting ahead, hidden in the dark."),
+              + "then to nothing at all. Ahead, the signal grows stronger."),
             new Page("THE MOTHERSHIP", Art.MOTHERSHIP,
-                "There. The same ship that took her. \"All power to weapons,\" he "
-              + "whispers. \"I'm coming.\"")
+                "Then something blots out the stars: the ship from that night. "
+              + "\"All power to weapons,\" he whispers. \"I'm coming.\"")
         },
 
         // After Mission 3: THE MOTHERSHIP (final boss defeated)
         {
             new Page("THE MOTHERSHIP FALLS", Art.POD,
-                "The mothership breaks apart in a storm of fire. Among the wreckage "
+                "The mothership goes up in a storm of fire. Among the wreckage "
               + "drifts a single glowing escape pod."),
             new Page("FOUND HER", Art.POD,
                 "He pulls alongside. Behind the glass: his wife, alive and "
               + "sleeping. For the first time in months, he can breathe."),
             new Page("THE WORMHOLE", Art.WORMHOLE,
-                "Then the dying ship tears space open. A wormhole yawns ahead - "
-              + "unstable, hungry, and the only road home. Deep in its light, something "
-              + "made of stone is stirring. \"Hold on,\" he says. \"We're going back.\"")
+                "Then the dying ship tears space open, and a wormhole yawns ahead. "
+              + "\"Hold on,\" he tells her. \"We're going home.\"")
         },
 
         // After Mission 4: THE WORMHOLE (ending)
@@ -166,15 +153,14 @@ public final class Story {
         // After Mission 3: THE MOTHERSHIP - but the pod is empty
         {
             new Page("THE MOTHERSHIP FALLS", Art.POD,
-                "The mothership breaks apart in a storm of fire. Among the wreckage "
+                "The mothership goes up in a storm of fire. Among the wreckage "
               + "drifts a single glowing escape pod."),
             new Page("AN EMPTY POD", Art.EMPTY_POD,
                 "He pulls alongside and looks through the glass. The pod is empty. "
-              + "Only her bracelet lies inside - and her signal, fainter than ever, "
-              + "calling from somewhere far beyond."),
+              + "Only her bracelet lies inside."),
             new Page("THE WORMHOLE", Art.WORMHOLE,
-                "Then the dying ship tears space open. A wormhole yawns ahead - unstable, "
-              + "hungry, and the only road home. \"I'll find you,\" he whispers. \"I promise.\"")
+                "Then the dying ship tears space open, and a wormhole yawns ahead. "
+              + "\"I'll find you,\" he whispers. \"I promise.\"")
         },
 
         // After Mission 4: THE WORMHOLE - home, alone
@@ -205,7 +191,7 @@ public final class Story {
     // ---------------------------------------------------------------
     public static final Page[] EXPEDITION_INTRO = {
         new Page("THE EDGE", Art.NONE,
-            "Her signal came from beyond the charted stars, then went quiet. Somewhere "
+            "Her signal came from past the edge of every map, then went quiet. Somewhere "
           + "out there, on one of a thousand worlds, she is waiting."),
         new Page("THE RADAR", Art.LIGHT,
             "The ship's radar can find the worlds around him. Scan them from orbit, "
@@ -215,11 +201,11 @@ public final class Story {
     // From Adventure's lonely ending ("The End?"): he goes back out to find her
     public static final Page[] EXPEDITION_RETURN = {
         new Page("NOT WITHOUT HER", Art.EMPTY_POD,
-            "He turns her bracelet over in his hands. The pod was empty, but her signal is real - "
-          + "faint, and coming from beyond the charted stars."),
+            "He refuels the ship before dawn, her bracelet in his pocket. The signal is too faint "
+          + "to lead him straight to her, but it narrows the search to a few uncharted worlds."),
         new Page("BACK OUT THERE", Art.LIGHT,
-            "He refuels the ship before dawn. The radar can find the worlds out there: scan them "
-          + "from orbit, land, and search on foot. This time he won't come home alone.")
+            "The radar can find them: scan each world from orbit, land, and search on foot. "
+          + "This time he won't come home alone.")
     };
 
     public static final Page[] EXPEDITION_FOUND = {

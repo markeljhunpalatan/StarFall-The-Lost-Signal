@@ -293,8 +293,8 @@ public class Mission {
             .hazards(230, 560, 0.0)
             .speed(1.3, 0.50)
             .fierce(1.6, 2.4)
-            .radio(0.0, "PILOT", "A wormhole! It's unstable - I have to get her through!")
-            .alone("A wormhole! It's unstable - but it's the only way home.")
+            .radio(0.0, "PILOT", "It's tearing itself apart! Stay with me - I'm getting you through!")
+            .alone("It's tearing itself apart... but it's the only way home.")
             .radio(0.45, "COMMAND", "Hull is holding! Keep going, pilot!")
             .radio(0.8, "PILOT", "Almost there... hold together, just a little longer!")
             // When the timer runs out, the golem climbs out of the light and blocks the way home
