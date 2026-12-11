@@ -117,7 +117,9 @@ public class BossBullet {
 
     /**
      * Speeds the shot up by this factor (1.0 = as fired), once, before its first move: enemy
-     * fire gets faster the longer a game goes on (see SpawnDirector.shotPace).
+     * fire gets faster the longer a game goes on (see SpawnDirector.shotPace). No shot is sped
+     * up past GamePanel.SHOT_TOP_SPEED, and one already faster than that keeps its speed, so a
+     * fast shot like the Watcher's bolt stays dodgeable.
      */
     public void pace(double factor) {
 
@@ -125,9 +127,16 @@ public class BossBullet {
             return;
         }
         paced = true;
-        vx *= factor;
-        vy *= factor;
-        speed *= factor;
+
+        double now = Math.hypot(vx, vy);
+        if (now <= 0) {
+            return;
+        }
+        double wanted = Math.max(now, Math.min(now * factor, GamePanel.SHOT_TOP_SPEED));
+        double scale = wanted / now;
+        vx *= scale;
+        vy *= scale;
+        speed *= scale;
     }
 
     /** Takes back part of this tick's move, so the shot flies at this share of its speed (in a dust cloud, see NebulaDirector). */

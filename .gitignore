@@ -2,6 +2,7 @@
 *.class
 bin/
 out/
+build/
 
 # macOS files
 .DS_Store

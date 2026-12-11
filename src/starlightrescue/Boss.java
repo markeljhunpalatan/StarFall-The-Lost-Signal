@@ -121,6 +121,16 @@ public class Boss {
     // ---- Special moves ----
     public enum Move { NONE, CHARGE, MISSILES, RING, DRONES, LASER, SWARM, BLINK, SCYTHE, SPIKES, SOULS }
 
+    // Battery: where each turret points (radians, PI = straight ahead to the left; 0 = top, 1 = underneath),
+    // how long since it fired (for the flash and the kick back), and where the player was last seen
+    private final double[] turretAim = {Math.PI, Math.PI};
+    private int muzzleFlash = 0;
+    private int seenX = 0;
+    private int seenY = GamePanel.SCREEN_HEIGHT / 2;
+    static final double TURRET_ARC = 0.6;           // how far a turret can turn either way from straight ahead
+    private static final double TURRET_TURN = 0.05; // how fast it turns (radians a tick)
+    static final int MUZZLE_TICKS = 8;
+
     private Move move = Move.NONE;
     private int moveStage = 0;          // 1 = warning, 2 = attacking, 3 = recovering
     private int moveTimer = 0;
@@ -192,7 +202,7 @@ public class Boss {
     public static final int VERSION_COUNT = 3;
     private static final String[] VERSION_NAMES = {"ASSAULT", "BATTERY", "CARRIER"};
 
-    // Assault: spiked, attacks faster. Battery: turrets. Carrier: shield dome, takes less damage, attacks slower.
+    // Assault: blades, charges, attacks faster. Battery: turrets that aim at you. Carrier: shield generator, takes less damage, attacks slower.
     private static final double[] VERSION_RATE = {0.8, 0.9, 1.25};
     private static final double[] VERSION_ARMOUR = {1.0, 1.0, 0.7};
 
@@ -207,6 +217,55 @@ public class Boss {
 
     public int getVersion() {
         return version;
+    }
+
+    /**
+     * Assault: how hot its blades glow (0 - 1). They heat up while it winds up a charge, blaze
+     * as it charges, and cool as it backs off, so the glow warns you a charge is coming.
+     */
+    double bladeHeat() {
+
+        if (move != Move.CHARGE || !hasVersions(design)) {
+            return 0;
+        }
+        if (moveStage == 1) {
+            return Math.min(1.0, moveTimer / 58.0);
+        }
+        if (moveStage == 2) {
+            return 1.0;
+        }
+        return Math.max(0, 1.0 - moveTimer / 30.0);
+    }
+
+    /** Battery: where a turret points (0 = the one on top, 1 = underneath), in radians. */
+    double turretAim(int turret) {
+        return turretAim[turret];
+    }
+
+    /** Battery: 1 just as its turrets fire, falling to 0 (the flash, and the barrels kicking back). */
+    double muzzleFlash() {
+        return muzzleFlash / (double) MUZZLE_TICKS;
+    }
+
+    /** Battery: each turret turns toward where the player was last seen, within its arc and at its own pace. */
+    private void aimTurrets() {
+
+        if (!hasVersions(design) || version != 1) {
+            return;
+        }
+        double[] frame = BossArt.frame(design, tier, (int) x, (int) y, width, height, tick);
+        if (frame == null) {
+            return;
+        }
+        for (int t = 0; t < 2; t++) {
+            double[] pivot = BossArt.turretPivot(frame, t);
+            double want = Math.atan2(seenY - pivot[1], seenX + 20 - pivot[0]);
+            if (want < 0) {
+                want += Math.PI * 2;                        // so straight ahead (left) is PI, not -PI
+            }
+            want = Math.max(Math.PI - TURRET_ARC, Math.min(Math.PI + TURRET_ARC, want));
+            turretAim[t] += Math.max(-TURRET_TURN, Math.min(TURRET_TURN, want - turretAim[t]));
+        }
     }
 
     /** How much slower (above 1) or faster (below 1) than normal it attacks. */
@@ -312,6 +371,10 @@ public class Boss {
         if (hitFlash > 0) {
             hitFlash--;
         }
+        if (muzzleFlash > 0) {
+            muzzleFlash--;
+        }
+        aimTurrets();
 
         if (design == GOLEM) {
             updateGolem();
@@ -461,6 +524,8 @@ public class Boss {
     public List<BossBullet> attack(int playerX, int playerCenterY) {
 
         List<BossBullet> shots = new ArrayList<>();
+        seenX = playerX;
+        seenY = playerCenterY;
 
         if (entering || health <= 0 || riseTimer > 0) {
             return shots;
@@ -546,10 +611,19 @@ public class Boss {
             nextCooldown = 52;
         }
 
-        // Battery: two turrets on the nose add shots to every other volley
+        // Battery: its two turrets add a shot each to every other volley, out of the barrel, the way it points
         if (version == 1 && hasVersions(design) && patternCounter % 2 == 1) {
-            shots.add(new BossBullet(sx, sy - 18, -6.0, 0, 1.0));
-            shots.add(new BossBullet(sx, sy + 18, -6.0, 0, 1.0));
+            double[] frame = BossArt.frame(design, tier, (int) x, (int) y, width, height, tick);
+            for (int t = 0; t < 2; t++) {
+                double a = turretAim[t];
+                if (frame != null) {
+                    double[] tip = BossArt.muzzle(frame, t, a, 0);
+                    shots.add(new BossBullet(tip[0] - 10, tip[1] - 6, Math.cos(a) * 6.0, Math.sin(a) * 6.0, 1.0));
+                } else {
+                    shots.add(new BossBullet(sx, sy + (t == 0 ? -18 : 18), -6.0, 0, 1.0));
+                }
+            }
+            muzzleFlash = MUZZLE_TICKS;
         }
 
         // Barrage (against a strong ship): every third volley also sends a ring of shots out to the left
@@ -1155,7 +1229,7 @@ public class Boss {
         } else {
             // The ship itself (see BossArt): flames, blinking lights, smoke and the hit flash
             BossArt.draw(g2, design, version, bx, by, width, height, tick, getPhase(), tier,
-                         hitFlash > 0, health / (double) maxHealth);
+                         hitFlash > 0, health / (double) maxHealth, this);
         }
 
         drawShield(g2, bx, by);
@@ -1164,7 +1238,10 @@ public class Boss {
         g2.dispose();
     }
 
-    /** The energy shield: a cyan bubble, as strong-looking as the shield is full. It flashes when hit. */
+    /**
+     * The energy shield: a cyan bubble, as strong-looking as the shield is full. It flashes when hit.
+     * A Carrier already has a shield shell, so its energy shield is a ring turning round the shell instead.
+     */
     private void drawShield(Graphics2D g2, int bx, int by) {
 
         if (shield <= 0 || health <= 0) {
@@ -1172,6 +1249,19 @@ public class Boss {
         }
 
         double full = shield / (double) maxShield;
+
+        // A ship's energy shield: a ring of segments round its outline that go dark as it wears down
+        // (the Carrier's sits round its shield shell; the others get a faint field of their own)
+        if (hasVersions(design)) {
+            java.awt.geom.Ellipse2D shell = BossArt.barrier(design, tier, bx, by, width, height, tick);
+            if (shell != null) {
+                if (version != 2) {
+                    BossArt.drawShieldField(g2, shell, full, shieldFlash > 0);
+                }
+                BossArt.drawShieldRing(g2, shell, full, tick, shieldFlash > 0);
+                return;
+            }
+        }
         int pulse = (int) (Math.sin(tick * 0.12) * 18);
         int fill = (int) (18 + 30 * full) + (shieldFlash > 0 ? 50 : 0);
         int edge = Math.min(255, (int) (90 + 120 * full) + pulse + (shieldFlash > 0 ? 60 : 0));
@@ -1286,9 +1376,11 @@ public class Boss {
 
             case CHARGE:
                 if (moveStage == 1) {
-                    // Red glow and arrows pointing at the player
-                    g2.setColor(new Color(255, 50, 50, (int) (60 + 70 * blink)));
-                    g2.fillOval(bx - 10, by, width + 20, height);
+                    // Arrows pointing at the player, and a red glow (a ship's blades glow instead, see BossArt.drawBlades)
+                    if (!hasVersions(design)) {
+                        g2.setColor(new Color(255, 50, 50, (int) (60 + 70 * blink)));
+                        g2.fillOval(bx - 10, by, width + 20, height);
+                    }
                     g2.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                     for (int i = 0; i < 3; i++) {
                         int ax = bx - 24 - i * 22;

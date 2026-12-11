@@ -113,6 +113,11 @@ final class Explorer extends GroundUnit {
         return webbed > 0;
     }
 
+    /** Frees him from a web at once (when his ship comes for him). */
+    void clearWeb() {
+        webbed = 0;
+    }
+
     /** Lets go of every control (when the game is paused, nothing stays held down). */
     void releaseAll() {
         left = false;

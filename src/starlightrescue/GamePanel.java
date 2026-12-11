@@ -555,6 +555,7 @@ public class GamePanel extends JPanel {
     static final double SHOT_PACE_PER_MINUTE = 0.05;    // 5% faster for each minute of the battle
     static final double SHOT_PACE_PER_STAGE = 0.03;     // 3% for each boss beaten, mission, round or sector reached
     static final double SHOT_PACE_MAX = 0.4;            // up to 40% faster
+    static final double SHOT_TOP_SPEED = 8.0;           // but never past 8 px a tick (the Watcher's bolt, already faster, stays as it is)
     int shotPaceStep = -1;                              // the last +10% step announced (-1 = not yet this battle)
     boolean maxLevelRun = false;                        // this mission is at the top player level
     double bossPower = 0.5;                             // the ship's power when the current boss arrived

@@ -20,6 +20,16 @@ java -cp out starlightrescue.SpaceShooter
 
 Run it from the project folder so the game can find the `resources` folder. The window can be resized; the game scales to fit.
 
+### Tests
+
+The tests are in `test/starlightrescue`, one class per test (`SmokeTest`, `BossTest`, `ExpeditionTest`, ...). Each one plays part of the game by itself, with no window, and checks what happens. To build the game and run them all, from the project folder:
+
+```bash
+test/run-tests.sh
+```
+
+On Windows, run `test\run-tests.bat`. Name tests to run only those (`test/run-tests.sh BossTest SmokeTest`), and add `--jobs 1` to run one at a time. Each test runs on its own with no sound, without saving (your progress is never touched) and without the briefing cards. A test passes when none of its checks fail; the script lists each test, then how many passed. Each test's full output, and any pictures it takes, go in `build/test-output`.
+
 The very first time the game is opened, a short opening story plays before the title screen: a faint signal from beyond the charted stars, people vanishing, a fleet gathering, and one man listening. It plays only once (Enter goes through it, Esc skips it); after that the game opens straight on the title screen. Resetting the progress in Settings brings it back for the next time the game is opened.
 
 ## Game modes
@@ -150,8 +160,9 @@ In the **lobby**: Enter play, H hangar, Q quests, I how to play, ← / → switc
 - Seven alien types: Scout, Zig-zag, Gunner, Diver, Looper, Dasher and Exploder, plus asteroids and meteors.
 - Eight newer invaders, each with its own health, movement and skill: Jet Trooper (jetpack hops, three-shot bursts), Space Jelly (swims in pulses, splits into jellets), Saucer Rider (hovers, fires spreads), Phantom (fades out so shots pass through), Top Spinner (shots glance off while it spins), Watcher (aims a red line, then a fast bolt), Brain Jar (heals nearby aliens) and Drone Carrier (launches drones). Missions, Hardcore and the Levels bring them in as they go on.
 - Seven bosses: Alien Vanguard, Deep-Space Warship, Alien Mothership, Dreadnought, Hive Queen, Mecha-Stone Golem and Undead Executioner. Bosses scale to your ship (a stronger ship faces a tougher boss with more abilities) and bring escorts.
+- The five ship bosses each come in three versions, and the look tells you how it fights. An **Assault** has curved blades and a ram on its nose; it attacks faster, and its blades glow hot while it winds up a charge. A **Battery** has two gun turrets that turn to follow your ship and flash as they fire. A **Carrier** sits inside a honeycomb shield shell on two generator pylons; it takes less damage and launches drones. Against a strong ship any of them adds an energy shield, a ring of segments round the ship that go dark as you wear it down.
 - Aliens get faster and shoot more as a mission goes on, and every mission ends with a final wave.
-- **Enemy shots speed up** the longer a game goes on: 5% faster for each minute of the battle and 3% for each boss beaten (Hardcore), mission reached (Adventure), round cleared (Level) or sector searched (Expedition), up to 40% faster. Each extra 10% is announced.
+- **Enemy shots speed up** the longer a game goes on: 5% faster for each minute of the battle and 3% for each boss beaten (Hardcore), mission reached (Adventure), round cleared (Level) or sector searched (Expedition), up to 40% faster, but never past 8 px a tick, so an already fast shot like the Watcher's bolt stays as it is. Each extra 10% is announced.
 
 ### Progress
 - **Pilot level 1 - 10** for each ship. Earn XP, then finish that level's **quest** to level up. Higher levels open more upgrades.
@@ -186,7 +197,7 @@ All the code is in `src/starlightrescue`:
 | Sound | `SoundManager`, `SoundSynth`, `ShotSound` |
 | Art | `SpaceBackground`, `SkyArt` (each mode's painted sky), `WormholeArt` (the wormhole's gas, ripples and lightning, and the starlight bent round it), `PlanetArt`, `BlackHoleArt`, `MothershipArt`, `AlienArt`, `AsteroidArt`, `BossArt`, `GolemArt`, `ExecutionerArt`, `AllyArt`, `ShieldArt`, `LobbyBackdrop` (the lobby's spiral galaxy), `Sprites` |
 
-Sprites are in `resources/sprites`. All sound effects and music are generated in code, so there are no audio files.
+Sprites are in `resources/sprites`. All sound effects and music are generated in code, so there are no audio files. The tests are in `test/starlightrescue`, with `RunTests` (which runs them) and two helpers, `Shots` and `ResultShots`, that set up a battle and take pictures (see [Tests](#tests)).
 
 The upgrade station has its own theme once a run has begun (Drydock, a steady workshop groove, also on the Expedition's Outfit screen); the hangar you open from the lobby keeps the lobby's music. The sound moves smoothly through the game. Each change of music blends into the next in its own way: one track melts into the other between screens, a boss's music comes in fast, the story and the radar's calm music come in slowly, and the music dies away under the fanfare at the results. A track that comes back soon after (the mission's music after a boss, for example) carries on where it left off instead of starting over. The music dips while the game is paused, and sounds still ringing from a run fade away when you go back to the lobby. `MusicDirector` picks the music and how it blends, and `SoundManager` mixes the fades.
 
