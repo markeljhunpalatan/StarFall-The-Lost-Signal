@@ -84,7 +84,10 @@ public class UpgradeSixTest {
         check(top.isMaxed(Upgrades.TARGETING) && top.isMaxed(Upgrades.TRACTOR), "both can be maxed");
         check(top.getCritChance() == 22 && top.getCritDamage() == 3.0, "maxed: 22% crits at x3");
         check(top.getPullRange() == 260 && top.getSalvageBonus() == 30, "maxed: range 260, +30% salvage");
-        check(top.withSalvage(10) == 13 && top.withSalvage(100) == 130, "salvage adds 30%: 10 -> " + top.withSalvage(10));
+        // (this ship has star ranks too: each adds 2% more, see Upgrades.starCreditBonus)
+        int stars = top.starCreditBonus();
+        check(top.withSalvage(100) == 130 + stars && top.withSalvage(10) == 10 + Math.round((30 + stars) / 10f),
+              "salvage adds 30% (plus " + stars + "% from the stars): 100 -> " + top.withSalvage(100));
         check(top.displayName(Upgrades.TRACTOR).equals("SALVAGE BEAM"), "TRACTOR BEAM MK II is the SALVAGE BEAM");
         System.out.println("       texts: " + top.currentText(Upgrades.TARGETING) + "  |  " + top.currentText(Upgrades.TRACTOR));
 
@@ -223,7 +226,9 @@ public class UpgradeSixTest {
         int wallet = b.hangar.getCredits();
         b.battle.earn(100, 300, 300);
         b.floatingTexts.clear();
-        check(b.hangar.getCredits() == wallet + 130, "destroying something worth 100 pays 130 with the SALVAGE BEAM");
+        int starBonus = b.hangar.starCreditBonus();
+        check(b.hangar.getCredits() == wallet + 130 + starBonus,
+              "destroying something worth 100 pays " + (130 + starBonus) + " with the SALVAGE BEAM (and " + starBonus + "% from the stars)");
 
         // The tractor beam pulls a pickup in from 220 away and the ship collects it
         b.powerUps.clear();

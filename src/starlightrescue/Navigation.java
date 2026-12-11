@@ -86,6 +86,10 @@ final class Navigation {
                 game.progression.closeProgress();
                 break;
 
+            case PAINT_SHOP:
+                game.paintShop.chooseCursor();
+                break;
+
             case TITLE_CARD:
                 game.skipTitleCard();
                 break;
@@ -169,6 +173,10 @@ final class Navigation {
 
             case PROGRESS:
                 game.progression.closeProgress();
+                break;
+
+            case PAINT_SHOP:
+                game.paintShop.close();
                 break;
 
             case TITLE_CARD:

@@ -19,6 +19,11 @@ final class BossDirector {
     /** Which boss (if any) should arrive right now? */
     Mission.BossSpec nextBossSpec() {
 
+        // BOSS RUSH: all seven, one after another (see BossRush)
+        if (game.bossRush.active) {
+            return game.bossRush.nextSpec();
+        }
+
         // HARDCORE: a boss every few kills, tougher and different each time
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
 
@@ -333,7 +338,9 @@ final class BossDirector {
         // How far into the game this boss is: Hardcore counts every boss so far, a LEVEL counts
         // its bosses, and in the Adventure every boss is met for the first time
         int tier;
-        if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
+        if (game.bossRush.active) {
+            tier = game.bossRush.beaten;                       // the Boss Rush gets harder boss by boss
+        } else if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
             tier = game.hardcoreBossesDefeated;
         } else if (game.selectedMode == GamePanel.GameMode.LEVEL) {
             tier = game.nextBossIndex + game.levelRound;      // later rounds bring the stronger versions
@@ -344,7 +351,8 @@ final class BossDirector {
         // The boss's version (its look) decides how it fights, and its name says which it is
         int version = Boss.defaultVersion(spec.design, tier);
         // The boss is scaled to your ship: more health and more abilities the stronger it is
-        game.bossPower = shipPower();
+        // (in the Boss Rush every boss comes at full power, energy shield and all)
+        game.bossPower = game.bossRush.active ? 1.0 : shipPower();
         int health = (int) Math.round(spec.health * bossHealthScale(game.bossPower) * GamePanel.EASE_BOSS_HEALTH
                                       * (game.maxLevelRun ? GamePanel.MAX_LEVEL_BOSS_HEALTH : 1.0));
         String name = Boss.hasVersions(spec.design) ? spec.name + " - " + Boss.versionName(version) : spec.name;
@@ -353,12 +361,14 @@ final class BossDirector {
         game.bossReward = spec.reward();
 
         game.bossSupplyTimer = 7 * GamePanel.TICKS_PER_SECOND;
+        game.bossFightClean = true;
         game.warningTimer = 150;
         game.shakeTimer = 20;
         game.spawnCooldown = 120;
 
         // HARDCORE: from the second boss on, guardian drones protect the boss
-        game.guardianCount = (game.selectedMode == GamePanel.GameMode.HARDCORE) ? Math.min(4, game.hardcoreBossesDefeated) : 0;
+        game.guardianCount = (game.selectedMode == GamePanel.GameMode.HARDCORE && !game.bossRush.active)
+                           ? Math.min(4, game.hardcoreBossesDefeated) : 0;
         game.guardians.clear();
         game.guardianRespawn = 0;
         game.guardiansDeployed = false;
@@ -467,9 +477,14 @@ final class BossDirector {
         game.bossesDestroyed++;
         game.progression.unlock(Achievement.BOSS_BREAKER);
         game.progression.gainXp(150);
+        game.bounties.bossDown(game.bossFightClean);
         game.progression.questEvent(Quest.Goal.BOSSES, 1);
 
-        if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
+        if (game.bossRush.active) {
+
+            game.bossRush.bossBeaten();          // repaired and reloaded, then the next (or the results)
+
+        } else if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
 
             game.hardcoreBossesDefeated++;
             game.enemiesSinceBoss = 0;

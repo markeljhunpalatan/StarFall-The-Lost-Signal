@@ -329,7 +329,8 @@ final class HelpScreen extends Screen {
         g.setColor(UI.TEXT);
         paragraph(g, "Max out Cannons, Ammo core, Engines and Hull armor to unlock Q (a nova blast that burns "
                    + "enemy shots and hurts every alien on screen) and E (overdrive: rapid fire and no damage "
-                   + "for six seconds). A maxed cannon also fires a laser cannon.", 64, 456, 330, 15);
+                   + "for six seconds; at level 10, Overdrive+ lasts eight, leaves a trail of fire, and each kill "
+                   + "recharges it a second sooner). A maxed cannon also fires a laser cannon.", 64, 456, 330, 15);
 
         // Ship damage
         helpHeading(g, "Ship damage", 430, 154);

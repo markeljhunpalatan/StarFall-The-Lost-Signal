@@ -88,6 +88,12 @@ public class GamePanel extends JPanel {
     static final int NOVA_BOSS_DAMAGE = 30;
     static final int OVERDRIVE_TICKS = 6 * TICKS_PER_SECOND;
     static final int OVERDRIVE_COOLDOWN = 40 * TICKS_PER_SECOND;
+    // Overdrive+ (a fully upgraded ship at the top level): it lasts longer, every kill recharges it
+    // a second sooner, and the ship leaves a trail of fire that burns what touches it
+    static final int OVERDRIVE_TOP_TICKS = 8 * TICKS_PER_SECOND;
+    static final int OVERDRIVE_KILL_CHARGE = TICKS_PER_SECOND;
+    static final int TRAIL_LIFE = 45;            // how long each blob of the trail burns, in ticks
+    static final int TRAIL_DAMAGE = 3;           // what it does to an alien (or a boss) touching it, every 6 ticks
 
     static final int ENDURANCE_TICKS = 5 * 60 * TICKS_PER_SECOND;   // Hardcore achievement
     static final int TOAST_TICKS = 200;                              // how long an achievement pop-up stays
@@ -124,6 +130,7 @@ public class GamePanel extends JPanel {
         INSTRUCTIONS,
         ACHIEVEMENTS,
         PROGRESS,       // the pilot level screen: the level bar and every quest (see ProgressScreen)
+        PAINT_SHOP,     // a top-level ship's paint shop: hull paints, flames, shot colours and decals (see PaintShop)
         TITLE_CARD,     // before a run: what you are about to play, then it opens into the battle (see TitleCardScreen)
         STORY,
         UPGRADE,        // the hangar (from the menu) and the upgrade station (between fights)
@@ -242,6 +249,9 @@ public class GamePanel extends JPanel {
     final transient WeaponSystem weapons = new WeaponSystem(this);
     final transient AllyWing allyWing = new AllyWing(this);
     final transient QuickShop quickShop = new QuickShop(this);
+    final transient PaintShop paintShop = new PaintShop(this);
+    final transient BossRush bossRush = new BossRush(this);
+    final transient Bounties bounties = new Bounties(this);
     final transient SpawnDirector spawner = new SpawnDirector(this);
     final transient BossDirector bosses = new BossDirector(this);
     final transient Transitions transitions = new Transitions(this);   // the animation between screens
@@ -557,6 +567,7 @@ public class GamePanel extends JPanel {
     static final double SHOT_PACE_MAX = 0.4;            // up to 40% faster
     static final double SHOT_TOP_SPEED = 8.0;           // but never past 8 px a tick (the Watcher's bolt, already faster, stays as it is)
     int shotPaceStep = -1;                              // the last +10% step announced (-1 = not yet this battle)
+    boolean bossFightClean = true;                      // no life lost since the boss on screen arrived (see Bounties)
     boolean maxLevelRun = false;                        // this mission is at the top player level
     double bossPower = 0.5;                             // the ship's power when the current boss arrived
     SpawnRate spawnRate = SpawnRate.NORMAL;      // how many aliens, ambush aliens and asteroids spawn (Settings)
@@ -663,8 +674,12 @@ public class GamePanel extends JPanel {
             background.update();
             battle.updateExplosions();
 
-            if (currentState == GameState.UPGRADE || currentState == GameState.MENU || currentState == GameState.LAUNCH) {
+            if (currentState == GameState.UPGRADE || currentState == GameState.MENU || currentState == GameState.LAUNCH
+                || currentState == GameState.PAINT_SHOP) {
                 previewPlayer.animate();            // its engines flicker (in the launch too, as it flies to the lobby)
+            }
+            if (currentState == GameState.PAINT_SHOP) {
+                paintShop.update();
             }
 
             if (currentState == GameState.UPGRADE) {
@@ -750,6 +765,7 @@ public class GamePanel extends JPanel {
         hardcoreBossesDefeated = 0;
         enemiesSinceBoss = 0;
         bossSpawnThreshold = 20;
+        bossRush.active = false;            // (BossRush.start switches it back on)
 
         score = 0;
         lives = START_LIVES;
@@ -851,6 +867,7 @@ public class GamePanel extends JPanel {
         lanceCharge = 0;
         lanceFlash = 0;
         lightning.clear();
+        overdriveTrail.clear();
         autopilot.reset();
         shotPaceStep = -1;
 
@@ -1203,6 +1220,13 @@ public class GamePanel extends JPanel {
     /** What happens after "GAME OVER": retry the mission, or restart the mode. */
     void retry() {
 
+        if (bossRush.active) {
+            explosions.clear();
+            effects.clear();
+            bossRush.restart();
+            return;
+        }
+
         if (selectedMode == GameMode.EXPEDITION) {
             explosions.clear();
             effects.clear();
@@ -1230,6 +1254,13 @@ public class GamePanel extends JPanel {
 
     /** Called when the player presses ENTER on the MISSION COMPLETE screen. */
     void continueAfterMission() {
+
+        if (bossRush.active) {
+            explosions.clear();
+            effects.clear();
+            bossRush.restart();                 // FLY IT AGAIN (MAIN MENU is the other button)
+            return;
+        }
 
         if (selectedMode == GameMode.EXPEDITION && expedition != null && expedition.current != null) {
             expedition.aliensDestroyed += aliensDestroyed;
@@ -1357,6 +1388,7 @@ public class GamePanel extends JPanel {
 
         shooting = false;
         boss = null;
+        bossRush.active = false;
         mission = null;
         storyOnFinish = null;
         planetLevel = null;
@@ -1518,6 +1550,7 @@ public class GamePanel extends JPanel {
     int lanceStartX = 0;
     int lanceHalf = 0;
     double lancePower = 0;
+    final transient List<double[]> overdriveTrail = new ArrayList<>();  // Overdrive+'s trail of fire: x, y, age
     final transient List<double[]> lightning = new ArrayList<>();    // the Tempest Chain's bolts: x1, y1, x2, y2, age, seed, critical
 
     // ---------- How fast, aggressive and tough the aliens are ----------

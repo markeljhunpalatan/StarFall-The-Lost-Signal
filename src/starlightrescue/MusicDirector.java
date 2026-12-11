@@ -111,6 +111,7 @@ final class MusicDirector {
             case INSTRUCTIONS:
             case ACHIEVEMENTS:
             case PROGRESS:
+            case PAINT_SHOP:
             case UPGRADE:
                 return true;
             default:
@@ -150,6 +151,10 @@ final class MusicDirector {
 
             case PROGRESS:
                 track = (game.progressReturn == GamePanel.GameState.PAUSED) ? battleTrack() : SoundManager.Track.MENU;
+                break;
+
+            case PAINT_SHOP:
+                track = SoundManager.Track.MENU;
                 break;
 
             case MISSION_COMPLETE:

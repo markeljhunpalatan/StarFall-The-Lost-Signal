@@ -118,8 +118,21 @@ final class Progression {
     void gainXp(int amount) {
 
         boolean wasFull = game.hangar.xpFull();
+        int starsBefore = game.hangar.starRank();
         game.hangar.addXp(amount);
         game.xpEarned += amount;
+
+        // Past the top level the XP earns star ranks
+        if (game.hangar.starRank() > starsBefore) {
+            int stars = game.hangar.starRank();
+            game.bannerTitle = "STAR RANK " + stars;
+            game.bannerSubtitle = "+" + game.hangar.starCreditBonus() + "% CREDITS AND " + game.hangar.starRestockBonus()
+                                + "% QUICKER RESTOCKS" + (game.hangar.maxStars() ? "  -  EVERY STAR EARNED" : "");
+            game.bannerTimer = GamePanel.BANNER_TIME;
+            game.sound.play(SoundManager.Sfx.UPGRADE);
+            game.saves.saveProgress();
+            return;
+        }
 
         if (!checkLevelUp() && !wasFull && game.hangar.xpFull()) {
 
@@ -132,6 +145,8 @@ final class Progression {
 
     /** Something a quest may count has happened (see Quest). */
     void questEvent(Quest.Goal goal, int amount) {
+
+        game.bounties.event(goal, amount);          // the day's star bounties count the same things
 
         if (!game.hangar.questEvent(goal, amount)) {
             return;
@@ -157,7 +172,7 @@ final class Progression {
         }
 
         game.bannerTitle = "LEVEL " + game.hangar.playerLevel();
-        game.bannerSubtitle = game.hangar.isTopLevel() ? "TOP LEVEL REACHED" : "NEW UPGRADES CAN NOW BE BOUGHT";
+        game.bannerSubtitle = game.hangar.isTopLevel() ? "TOP LEVEL: STAR RANKS, BOUNTIES AND BOSS RUSH ARE OPEN" : "NEW UPGRADES CAN NOW BE BOUGHT";
         for (GamePanel.GameMode m : GamePanel.GameMode.values()) {
             if (m.unlockLevel > pilotBefore && m.unlockLevel <= pilotLevel() && !GamePanel.UNLOCK_ALL) {
                 game.bannerSubtitle = m.title.toUpperCase() + " MODE UNLOCKED";

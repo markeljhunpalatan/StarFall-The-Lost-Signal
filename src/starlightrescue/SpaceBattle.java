@@ -159,6 +159,7 @@ final class SpaceBattle {
         if (game.overdriveTimer > 0)     game.overdriveTimer--;
         if (game.novaCooldown > 0)       game.novaCooldown--;
         if (game.overdriveCooldown > 0)  game.overdriveCooldown--;
+        game.weapons.updateOverdriveTrail();
         if (game.moveWarningTimer > 0)   game.moveWarningTimer--;
         if (game.systemAlertTimer > 0)   game.systemAlertTimer--;
         if (game.hurtFlash > 0)          game.hurtFlash--;
@@ -186,8 +187,9 @@ final class SpaceBattle {
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
 
             game.hardcoreTicks++;
+            game.bossRush.update();
 
-            if (game.hardcoreTicks >= GamePanel.ENDURANCE_TICKS) {
+            if (game.hardcoreTicks >= GamePanel.ENDURANCE_TICKS && !game.bossRush.active) {
                 game.progression.unlock(Achievement.ENDURANCE);
             }
 
@@ -303,7 +305,8 @@ final class SpaceBattle {
         // (and none come during the alarm before a boss: a moment to get ready)
         boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.bossIncoming > 0;
 
-        if (game.spawnCooldown == 0 && !bossBusy) {
+        // (the Boss Rush sends no aliens: only the bosses and their escorts)
+        if (game.spawnCooldown == 0 && !bossBusy && !game.bossRush.active) {
             game.enemies.add(game.spawner.createEnemy());
             game.enemiesSpawned++;
 
@@ -588,6 +591,7 @@ final class SpaceBattle {
             game.enemiesDefeated++;          // the small ones a jelly or a carrier makes don't count towards the target
         }
         game.aliensDestroyed++;
+        game.weapons.overdriveKill();
         game.progression.gainXp(enemy.getRank() * 5);
         game.progression.questEvent(Quest.Goal.ALIENS, 1);
         game.progression.questEvent(Quest.Goal.STREAK, 1);
@@ -881,6 +885,8 @@ final class SpaceBattle {
         game.lives--;
         game.lifeLostThisMission = true;
         game.hangar.breakStreak();
+        game.bounties.lifeLost();
+        game.bossFightClean = false;
         game.damageCooldown = 75;
         game.shakeTimer = 14;
         game.hurtFlash = 22;

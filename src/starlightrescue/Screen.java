@@ -370,7 +370,7 @@ abstract class Screen {
             c2 = new Color(255, 110, 50);
         }
 
-        UI.bar(g, x, y, w, h, ship.levelProgress(), c1, c2, null);
+        UI.bar(g, x, y, w, h, ship.isTopLevel() ? ship.starProgress() : ship.levelProgress(), c1, c2, null);
     }
 
     /** The quest for the next level in one line, centred on cx (green once it is done). */

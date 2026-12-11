@@ -125,8 +125,9 @@ final class PlanetTakeoff {
         }
 
         // On the ground he walks to the ship and climbs aboard. The ship shelters him: the wind
-        // can't blow him off course while it comes down, and no web holds him back, so he
-        // always reaches it before the engines light. (The weather keeps the wind for its looks.)
+        // can't blow him off course while it comes down, and no web holds him back, and he hops
+        // up any step in the ground in his way, so he always reaches it before the engines light.
+        // (The weather keeps the wind for its looks.)
         Explorer e = lv.explorer;
         e.aiming = false;
         e.fire = false;
@@ -137,7 +138,13 @@ final class PlanetTakeoff {
             e.controllable = true;
             e.right = e.centerX() < sx - 8;
             e.left = e.centerX() > sx + 8;
+            double was = e.centerX();
             e.update(lv);
+            if ((e.left || e.right) && Math.abs(e.centerX() - was) < 0.5) {
+                e.pressJump();              // blocked by a step: hop up it
+            } else if (e.jumpHeld) {
+                e.releaseJump();
+            }
             if (Math.abs(e.centerX() - sx) <= 12) {
                 e.hidden = true;            // aboard
                 e.left = false;

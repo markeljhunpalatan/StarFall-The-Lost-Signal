@@ -97,6 +97,12 @@ public class Upgrades {
     private MaxWeapon maxWeapon = MaxWeapon.TEMPEST_CHAIN;   // the player's pick, once CANNONS is fully upgraded
     private int questProgress = 0;      // how far through the current level's quest (see Quest)
 
+    /** The ship's paint job (see PaintShop): what it owns and what is fitted. */
+    final Livery livery = new Livery();
+
+    /** How far through each max weapon's mastery challenge this ship is. */
+    final Mastery mastery = new Mastery();
+
     /**
      * A LEVEL ship (each difficulty has its own) or the Expedition's. It starts with the given levels
      * (cannons, ammo, engines, hull) instead of a brand new ship, and every upgrade
@@ -257,9 +263,9 @@ public class Upgrades {
     /** % extra credits the SALVAGE BEAM gets from everything destroyed. */
     public int getSalvageBonus()   { return SALVAGE[getSalvageLevel()]; }
 
-    /** Credits for destroying something worth this much, with the salvage bonus added. */
+    /** Credits for destroying something worth this much, with the salvage bonus and the star rank's bonus added. */
     public int withSalvage(int amount) {
-        return amount + (int) Math.round(amount * getSalvageBonus() / 100.0);
+        return amount + (int) Math.round(amount * (getSalvageBonus() + starCreditBonus()) / 100.0);
     }
 
     /** How many upgrades have been bought in total (0 for a brand new ship). */
@@ -362,6 +368,12 @@ public class Upgrades {
 
     public static final int MAX_PLAYER_LEVEL = LEVEL_XP.length;
 
+    // ---- STAR RANKS: past the top level, the XP keeps counting, toward star ranks ----
+    public static final int STAR_XP = 1000;              // the XP for each star
+    public static final int MAX_STARS = 10;
+    public static final int STAR_CREDIT_BONUS = 2;       // % more credits for each star
+    public static final int STAR_RESTOCK_BONUS = 2;      // % quicker quick-shop restocks for each star
+
     public int getXp() {
         return xp;
     }
@@ -392,6 +404,48 @@ public class Upgrades {
 
     public boolean isTopLevel() {
         return playerLevel >= MAX_PLAYER_LEVEL;
+    }
+
+    /** The XP earned past the top level (0 below it): it counts toward the star ranks. */
+    private int xpPastTop() {
+        return isTopLevel() ? Math.max(0, xp - LEVEL_XP[MAX_PLAYER_LEVEL - 1]) : 0;
+    }
+
+    /** 0 - MAX_STARS: the star rank, earned with XP once the ship is at the top level. */
+    public int starRank() {
+        return Math.min(MAX_STARS, xpPastTop() / STAR_XP);
+    }
+
+    public boolean maxStars() {
+        return starRank() >= MAX_STARS;
+    }
+
+    /** XP still needed for the next star (0 below the top level, and once every star is earned). */
+    public int xpToNextStar() {
+        return (!isTopLevel() || maxStars()) ? 0 : STAR_XP * (starRank() + 1) - xpPastTop();
+    }
+
+    /** How far toward the next star: 0.0 just after one, 1.0 with every star earned. */
+    public double starProgress() {
+        if (maxStars()) {
+            return 1.0;
+        }
+        return (xpPastTop() - STAR_XP * starRank()) / (double) STAR_XP;
+    }
+
+    /** % more credits for everything destroyed, from the star rank. */
+    public int starCreditBonus() {
+        return starRank() * STAR_CREDIT_BONUS;
+    }
+
+    /** % quicker quick-shop restocks, from the star rank. */
+    public int starRestockBonus() {
+        return starRank() * STAR_RESTOCK_BONUS;
+    }
+
+    /** "★3": the star rank as a badge ("" below the first star). */
+    public String starBadge() {
+        return starRank() > 0 ? "\u2605" + starRank() : "";
     }
 
     /** Experience still needed to fill the level bar (0 once it is full, and at the top level). */
@@ -662,6 +716,8 @@ public class Upgrades {
             data.setProperty(prefix + "upgrade." + KEYS[t], String.valueOf(level[t]));
         }
         data.setProperty(prefix + "upgrade.autopilot", autopilot ? "1" : "0");
+        livery.save(data, prefix);
+        mastery.save(data, prefix);
     }
 
     /** Removes the keys save() writes under this prefix. */
@@ -675,6 +731,8 @@ public class Upgrades {
             data.remove(prefix + "upgrade." + KEYS[t]);
         }
         data.remove(prefix + "upgrade.autopilot");
+        Livery.forget(data, prefix);
+        Mastery.forget(data, prefix);
     }
 
     /** True if the save data holds a profile under this prefix. */
@@ -698,6 +756,8 @@ public class Upgrades {
             level[t] = clampToBase(t, parse(data.getProperty(prefix + "upgrade." + KEYS[t]), base[t]));
         }
         autopilot = "1".equals(data.getProperty(prefix + "upgrade.autopilot"));
+        livery.load(data, prefix);
+        mastery.load(data, prefix);
     }
 
     /** True when every track is at its top level (phase 2 maxed out). */
@@ -761,6 +821,8 @@ public class Upgrades {
         questProgress = 0;
         maxWeapon = MaxWeapon.TEMPEST_CHAIN;
         autopilot = false;
+        livery.reset();
+        mastery.reset();
 
         for (int t = 0; t < TRACKS; t++) {
             level[t] = base[t];

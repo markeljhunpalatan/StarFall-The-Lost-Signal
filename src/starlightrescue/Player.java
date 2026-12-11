@@ -116,6 +116,12 @@ public class Player {
     /** The ghost (a flat silhouette in the colour of its shots) of each ship class, made once. */
     private static final Map<Integer, BufferedImage> GHOST_PICTURES = new HashMap<>();
 
+    // The paint job (see Paint and Livery)
+    private Paint hullPaint = Paint.HULL_FACTORY;
+    private Paint flamePaint = Paint.FLAME_FACTORY;
+    private Paint shotPaint = Paint.SHOTS_HULL;
+    private Paint decal = Paint.DECAL_NONE;
+
     // Upgrade levels that decide how the ship looks
     private int engines = 1;
     private int classIndex = 0;
@@ -218,22 +224,24 @@ public class Player {
             this.shotHue = (main >= 0) ? main : 0.55f;
         }
 
-        /** The look of a ship class, made the first time it is asked for. */
-        static Hull forClass(int classIndex) {
+        /** The look of a ship class with its hull paint and flame colour, made the first time it is asked for. */
+        static Hull forClass(int classIndex, Paint paint, Paint flame) {
 
             int c = Math.max(0, Math.min(SHIP_FOR_CLASS.length - 1, classIndex));
-            Hull hull = CACHE.get(c);
+            int key = c * 10000 + paint.ordinal() * 100 + flame.ordinal();
+            Hull hull = CACHE.get(key);
 
             if (hull == null) {
 
                 int ship = SHIP_FOR_CLASS[c];
-                BufferedImage picture = Sprites.trim(Sprites.tinted("ship/ship" + ship + ".png", CLASS_HUE[c]));
+                BufferedImage picture = Sprites.painted(Sprites.trim(Sprites.tinted("ship/ship" + ship + ".png", CLASS_HUE[c])),
+                                                        paint, "class" + c);
 
                 hull = new Hull(ship, picture,
-                                Sprites.range("ship/flame" + ship + "_normal_", 0, FLAME_COUNT - 1),
-                                Sprites.range("ship/flame" + ship + "_turbo_", 0, FLAME_COUNT - 1),
+                                Sprites.painted(Sprites.range("ship/flame" + ship + "_normal_", 0, FLAME_COUNT - 1), flame, "flame" + ship + "n"),
+                                Sprites.painted(Sprites.range("ship/flame" + ship + "_turbo_", 0, FLAME_COUNT - 1), flame, "flame" + ship + "t"),
                                 DRAW_WIDTH[c]);
-                CACHE.put(c, hull);
+                CACHE.put(key, hull);
             }
 
             return hull;
@@ -418,15 +426,32 @@ public class Player {
         targetingMk2 = upgrades.phase2Level(Upgrades.TARGETING) > 0;
         tractor = upgrades.getTractorLevel();
         salvage = upgrades.getSalvageLevel() > 0;
+        Livery livery = upgrades.livery;
+        hullPaint = livery.fitted(Paint.Slot.HULL);
+        flamePaint = livery.fitted(Paint.Slot.FLAME);
+        shotPaint = livery.fitted(Paint.Slot.SHOTS);
+        decal = livery.fitted(Paint.Slot.DECAL);
 
         refreshLook();
 
     }
 
+    /** Tries an item on (the paint shop's preview), without the ship owning it. */
+    public void tryOn(Paint paint) {
+
+        switch (paint.slot) {
+            case HULL:  hullPaint = paint; break;
+            case FLAME: flamePaint = paint; break;
+            case SHOTS: shotPaint = paint; break;
+            default:    decal = paint; break;
+        }
+        refreshLook();
+    }
+
     /** Picks the hull, colours and size for the current ship class, and sizes the hitbox to match. */
     private void refreshLook() {
 
-        hull = Hull.forClass(classIndex);
+        hull = Hull.forClass(classIndex, hullPaint, flamePaint);
         width = Math.max(MIN_WIDTH, (int) Math.round(hull.drawWidth * HITBOX_WIDTH_SHARE));
         height = Math.max(MIN_HEIGHT, (int) Math.round(hull.drawHeight * HITBOX_HEIGHT_SHARE));
 
@@ -534,6 +559,9 @@ public class Player {
             g2.setComposite(AlphaComposite.SrcOver);
         }
 
+        if (picture != null) {
+            DecalArt.draw(g2, decal, hull.model, hull.width, hull.height);
+        }
         drawMuzzle(g2);
         drawLaserCannon(g2);
         drawBlinkingLights(g2);
@@ -636,7 +664,12 @@ public class Player {
 
     /** The colour of the boost's light: the ship's own (the colour of its shots). */
     private Color boostColour() {
-        return Sprites.vivid(hull.shotHue, 0.5f);
+        return Sprites.vivid(shotHue(), 0.5f);
+    }
+
+    /** The colour of the ship's shots: a shot colour from the paint shop, or the hull's own. */
+    private float shotHue() {
+        return shotPaint.isFactory() ? hull.shotHue : shotPaint.hue;
     }
 
     /** The ship as a flat silhouette in the boost's colour (null if the ship picture is missing). */
@@ -646,6 +679,7 @@ public class Player {
             return null;
         }
         int c = Math.max(0, Math.min(SHIP_FOR_CLASS.length - 1, classIndex));
+        c = c * 10000 + hullPaint.ordinal() * 100 + shotPaint.ordinal();
         BufferedImage ghost = GHOST_PICTURES.get(c);
         if (ghost == null) {
             BufferedImage plain = new BufferedImage(hull.picture.getWidth(), hull.picture.getHeight(), BufferedImage.TYPE_INT_ARGB);
@@ -809,7 +843,7 @@ public class Player {
     private void drawMuzzle(Graphics2D g2) {
 
         // The muzzle glows in the ship's own colour, like its shots (a little whiter once the cannons are maxed)
-        Color colour = Sprites.vivid(hull.shotHue, laserCannon ? 0.35f : 0.6f);
+        Color colour = Sprites.vivid(shotHue(), laserCannon ? 0.35f : 0.6f);
         int glow = 110 + (int) (Math.sin(tick * 0.3) * 40);
         int size = 6 + caliber * 2;
 
@@ -1056,7 +1090,7 @@ public class Player {
      * (0 - 1 round the colour wheel). Each ship class has its own colours, so its shots do too.
      */
     public float getShotHue() {
-        return (hull == null) ? -1f : hull.shotHue;
+        return (hull == null) ? -1f : shotHue();
     }
 
     /**

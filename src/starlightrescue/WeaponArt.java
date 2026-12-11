@@ -89,15 +89,34 @@ final class WeaponArt {
 
     /** The Starfall Lance's beam from x0 to x1 along y, half as thick as given, fading (fade 1 - 0). */
     static void drawLanceBeam(Graphics2D g, int x0, int x1, int y, int half, double fade) {
+        drawLanceBeam(g, x0, x1, y, half, fade, false);
+    }
+
+    /** The beam; a mastered one (see Mastery) is white-hot, with bright edges and sparks along them. */
+    static void drawLanceBeam(Graphics2D g, int x0, int x1, int y, int half, double fade, boolean mastered) {
 
         int w = x1 - x0;
+
+        if (mastered) {
+            g.setColor(new Color(255, 250, 225, (int) (90 * fade)));
+            g.fillRect(x0, y - (int) (half * 2.3), w, (int) (half * 4.6));
+            g.setColor(new Color(255, 255, 255, (int) (230 * fade)));
+            g.fillRect(x0, y - half - 3, w, 2);
+            g.fillRect(x0, y + half + 1, w, 2);
+            for (int sx = x0 + 18; sx < x1; sx += 37) {
+                int side = ((sx / 37) % 2 == 0) ? -1 : 1;
+                int sy = y + side * (half + 4 + (sx * 7) % 9);
+                g.fillRect(sx, sy - 1, 6, 2);
+                g.fillRect(sx + 2, sy - 3, 2, 6);
+            }
+        }
 
         g.setColor(new Color(255, 180, 60, (int) (110 * fade)));
         g.fillRect(x0, y - (int) (half * 1.9), w, (int) (half * 3.8));
         g.setPaint(new GradientPaint(x0, 0, new Color(255, 225, 120, (int) (235 * fade)), x1, 0, new Color(255, 200, 90, (int) (170 * fade))));
         g.fillRect(x0, y - half, w, half * 2);
         g.setColor(new Color(255, 255, 240, (int) (255 * fade)));
-        int core = Math.max(3, (int) (half * 0.4));
+        int core = Math.max(3, (int) (half * (mastered ? 0.65 : 0.4)));
         g.fillRect(x0, y - core, w, core * 2);
 
         float flare = (float) (half * 1.8 + 10);

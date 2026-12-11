@@ -330,6 +330,10 @@ final class MouseInput {
                 game.skipTitleCard();            // click anywhere to start now
                 break;
 
+            case PAINT_SHOP:
+                game.paintShop.click(x, y);
+                break;
+
             case PROGRESS:
                 for (int i = 0; i < Layout.PROGRESS_SHIP_TABS.length; i++) {
                     if (Layout.PROGRESS_SHIP_TABS[i].contains(x, y)) {
@@ -338,6 +342,14 @@ final class MouseInput {
                 }
                 if (Layout.HELP_BACK_BUTTON.contains(x, y)) {
                     game.progression.closeProgress();
+                } else if (game.screens.progress.hubButtonsShown() && Layout.HUB_PAINT_BUTTON.contains(x, y)) {
+                    // The paint shop paints this tab's ship
+                    int ship = game.progressShip;
+                    game.station.setHangarShip(GamePanel.shipModeAt(ship), GamePanel.shipDifficultyAt(ship, game.hangarDifficulty));
+                    game.paintShop.open(GamePanel.GameState.PROGRESS);
+                } else if (game.screens.progress.hubButtonsShown() && Layout.HUB_RUSH_BUTTON.contains(x, y)) {
+                    game.sound.play(SoundManager.Sfx.CLICK);
+                    game.bossRush.start(game.progressShip);
                 }
                 break;
 
@@ -361,7 +373,9 @@ final class MouseInput {
                     game.station.buyAutopilot();
                 } else if (Layout.REPAIR_BUTTON.contains(x, y) && !game.hangarFromMenu) {
                     game.station.repairAllParts();
-                } else if (Layout.MENU_RESET_BUTTON.contains(x, y) && game.hangarFromMenu) {
+                } else if (game.hangarFromMenu && paintButtonShown() && Layout.MENU_PAINT_BUTTON.contains(x, y)) {
+                    game.paintShop.open(GamePanel.GameState.UPGRADE);
+                } else if (game.hangarFromMenu && (paintButtonShown() ? Layout.MENU_RESET_SHORT : Layout.MENU_RESET_BUTTON).contains(x, y)) {
                     game.station.resetAdventureUpgrades();
                 } else if (game.gear.tabsShown() && game.gear.tabAt(x, y) >= 0) {
                     game.gear.show(game.gear.tabAt(x, y) == 1);
@@ -445,9 +459,16 @@ final class MouseInput {
                 list[Layout.ACHIEVEMENT_TILES.length] = Layout.HELP_BACK_BUTTON;
                 return list;
             }
+            case PAINT_SHOP:
+                return game.paintShop.buttons();
             case PROGRESS: {
-                Rectangle[] list = Arrays.copyOf(Layout.PROGRESS_SHIP_TABS, Layout.PROGRESS_SHIP_TABS.length + 1);
+                boolean hub = game.screens.progress.hubButtonsShown();
+                Rectangle[] list = Arrays.copyOf(Layout.PROGRESS_SHIP_TABS, Layout.PROGRESS_SHIP_TABS.length + (hub ? 3 : 1));
                 list[Layout.PROGRESS_SHIP_TABS.length] = Layout.HELP_BACK_BUTTON;
+                if (hub) {
+                    list[Layout.PROGRESS_SHIP_TABS.length + 1] = Layout.HUB_PAINT_BUTTON;
+                    list[Layout.PROGRESS_SHIP_TABS.length + 2] = Layout.HUB_RUSH_BUTTON;
+                }
                 return list;
             }
             case MODE_SELECT:
@@ -509,7 +530,12 @@ final class MouseInput {
                     if (game.hangarMode == GamePanel.GameMode.LEVEL) {
                         list.addAll(java.util.Arrays.asList(Layout.LEVEL_SHIP_TABS));
                     }
-                    list.add(Layout.MENU_RESET_BUTTON);
+                    if (paintButtonShown()) {
+                        list.add(Layout.MENU_RESET_SHORT);
+                        list.add(Layout.MENU_PAINT_BUTTON);
+                    } else {
+                        list.add(Layout.MENU_RESET_BUTTON);
+                    }
                 }
                 list.add(Layout.LAUNCH_BUTTON);
                 return list.toArray(new Rectangle[0]);
@@ -551,5 +577,10 @@ final class MouseInput {
         if (game.planetLevel != null && game.currentState == GamePanel.GameState.PLANET) {
             game.planetLevel.explorer.aiming = true;
         }
+    }
+
+    /** The main-menu hangar shows a PAINT button beside the reset for a ship at the top level (not on the SPACEMAN tab). */
+    boolean paintButtonShown() {
+        return game.hangarFromMenu && !game.gear.showing() && game.hangar.isTopLevel();
     }
 }

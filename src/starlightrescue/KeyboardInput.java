@@ -237,6 +237,8 @@ final class KeyboardInput {
                     game.expeditionFlow.selectRadarPlanet(slot);
                 } else if (game.currentState == GamePanel.GameState.INSTRUCTIONS && slot < Layout.HELP_TABS.length) {
                     game.helpPage = slot;
+                } else if (game.currentState == GamePanel.GameState.PAINT_SHOP && slot < Paint.Slot.values().length) {
+                    game.paintShop.showSlot(Paint.Slot.values()[slot]);
                 }
             });
 
@@ -271,18 +273,24 @@ final class KeyboardInput {
             case UP:
                 if (game.currentState == GamePanel.GameState.RADAR) {
                     game.expeditionFlow.selectRadarPlanet(game.expedition.selected - 1);
+                } else if (game.currentState == GamePanel.GameState.PAINT_SHOP) {
+                    game.paintShop.moveCursor(0, -1);
                 }
                 break;
 
             case DOWN:
                 if (game.currentState == GamePanel.GameState.RADAR) {
                     game.expeditionFlow.selectRadarPlanet(game.expedition.selected + 1);
+                } else if (game.currentState == GamePanel.GameState.PAINT_SHOP) {
+                    game.paintShop.moveCursor(0, 1);
                 }
                 break;
 
             case LEFT:
                 if (game.currentState == GamePanel.GameState.INSTRUCTIONS) {
                     game.helpPage = Math.max(0, game.helpPage - 1);
+                } else if (game.currentState == GamePanel.GameState.PAINT_SHOP) {
+                    game.paintShop.moveCursor(-1, 0);
                 } else if (game.currentState == GamePanel.GameState.PROGRESS) {
                     game.progression.stepProgressShip(-1);
                 } else if (game.currentState == GamePanel.GameState.MENU) {
@@ -298,6 +306,8 @@ final class KeyboardInput {
             case RIGHT:
                 if (game.currentState == GamePanel.GameState.INSTRUCTIONS) {
                     game.helpPage = Math.min(Layout.HELP_TABS.length - 1, game.helpPage + 1);
+                } else if (game.currentState == GamePanel.GameState.PAINT_SHOP) {
+                    game.paintShop.moveCursor(1, 0);
                 } else if (game.currentState == GamePanel.GameState.PROGRESS) {
                     game.progression.stepProgressShip(1);
                 } else if (game.currentState == GamePanel.GameState.MENU) {

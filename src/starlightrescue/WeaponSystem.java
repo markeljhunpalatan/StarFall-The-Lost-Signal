@@ -141,12 +141,14 @@ final class WeaponSystem {
      */
     void fireNovaSwarm(double bx, double by, int damage) {
 
-        List<Enemy> targets = nearestAliens(bx, by, 5, null);
+        // Mastered: a sixth star in each volley
+        boolean mastered = mastered(MaxWeapon.NOVA_SWARM);
+        double[] spread = mastered ? new double[]{-3.0, -1.8, -0.6, 0.6, 1.8, 3.0} : new double[]{-2.6, -1.3, 0, 1.3, 2.6};
+        List<Enemy> targets = nearestAliens(bx, by, spread.length, null);
         targets.sort((a, b) -> Integer.compare(a.getCenterY(), b.getCenterY()));
-        double[] spread = {-2.6, -1.3, 0, 1.3, 2.6};
 
         for (int i = 0; i < spread.length; i++) {
-            Bullet star = shipShot(bx, by + spread[i] * 3, spread[i], Weapon.NOVA, damage, 0);
+            Bullet star = gold(shipShot(bx, by + spread[i] * 3, spread[i], Weapon.NOVA, damage, 0), MaxWeapon.NOVA_SWARM);
             if (!targets.isEmpty()) {
                 star.setTarget(targets.get(i % targets.size()));
             }
@@ -173,11 +175,13 @@ final class WeaponSystem {
     /** A Nova star has hit an alien: it splits into two smaller stars that go after the next nearest aliens. */
     void splitNovaStar(Bullet star, Enemy hit) {
 
+        masteryStep(MaxWeapon.NOVA_SWARM);
+
         int damage = Math.max(1, Weapon.NOVA_SHARD.damage + Upgrades.caliberBonus(game.upgrades.getCaliberLevel()) / 2);
         List<Enemy> next = nearestAliens(star.getX(), star.getY(), 2, hit);
 
         for (int k = 0; k < 2; k++) {
-            Bullet shard = shipShot(star.getX() + 8, star.getY(), (k == 0) ? -2.2 : 2.2, Weapon.NOVA_SHARD, damage, 0);
+            Bullet shard = gold(shipShot(star.getX() + 8, star.getY(), (k == 0) ? -2.2 : 2.2, Weapon.NOVA_SHARD, damage, 0), MaxWeapon.NOVA_SWARM);
             if (!next.isEmpty()) {
                 shard.setTarget(next.get(k % next.size()));
             }
@@ -212,7 +216,10 @@ final class WeaponSystem {
         double fromX = bx;
         double fromY = by;
 
-        for (int k = 0; k <= GamePanel.TEMPEST_LEAPS; k++) {
+        // Mastered: one more leap
+        int leaps = GamePanel.TEMPEST_LEAPS + (mastered(MaxWeapon.TEMPEST_CHAIN) ? 1 : 0);
+
+        for (int k = 0; k <= leaps; k++) {
             Target next = nearestTarget(fromX, fromY, k == 0, struck);
             if (next == null) {
                 break;
@@ -230,6 +237,41 @@ final class WeaponSystem {
             game.lightning.add(new double[]{bx, by, bx + 200 + game.random.nextInt(60), by + game.random.nextInt(70) - 35,
                                             0, game.random.nextInt(1 << 20), 0});
         }
+
+        // Mastery: one bolt through all five targets
+        if (struck.size() >= GamePanel.TEMPEST_LEAPS + 1) {
+            masteryStep(MaxWeapon.TEMPEST_CHAIN);
+        }
+    }
+
+    /** True if the ship flying has mastered this weapon (see Mastery). */
+    boolean mastered(MaxWeapon weapon) {
+        return game.upgrades != null && game.upgrades.mastery.mastered(weapon);
+    }
+
+    /** A mastered weapon's shots are gold (outside an ion cloud, which charges them pink). */
+    private Bullet gold(Bullet shot, MaxWeapon weapon) {
+        if (mastered(weapon) && game.nebulae.damageFactor() <= 1) {
+            shot.setHue(Mastery.GOLD_HUE);
+        }
+        return shot;
+    }
+
+    /**
+     * One more toward a weapon's mastery challenge (only on a ship at the top level).
+     * When that masters it: a banner, and the ship is saved.
+     */
+    void masteryStep(MaxWeapon weapon) {
+
+        Upgrades ship = game.upgrades;
+        if (ship == null || !ship.isTopLevel() || !ship.mastery.count(weapon)) {
+            return;
+        }
+        game.bannerTitle = weapon.title.toUpperCase() + " MASTERED";
+        game.bannerSubtitle = Mastery.reward(weapon).toUpperCase();
+        game.bannerTimer = GamePanel.BANNER_TIME;
+        game.sound.play(SoundManager.Sfx.UPGRADE);
+        game.saves.saveProgress();
     }
 
     /**
@@ -359,7 +401,7 @@ final class WeaponSystem {
         }
 
         int damage = Upgrades.lanceDamage(power, game.upgrades.getCaliberLevel());
-        int half = (int) Math.round(12 + 18 * power);
+        int half = (int) Math.round((12 + 18 * power) * (mastered(MaxWeapon.STARFALL_LANCE) ? Mastery.LANCE_WIDTH : 1.0));
         int startX = game.player.getBulletX();
         int cy = game.player.getBulletY();
         Rectangle beam = new Rectangle(startX, cy - half, GamePanel.SCREEN_WIDTH - startX, half * 2);
@@ -370,14 +412,19 @@ final class WeaponSystem {
         game.lanceHalf = half;
         game.lancePower = power;
 
+        int aliensHit = 0;
         for (int j = game.enemies.size() - 1; j >= 0; j--) {
             Enemy enemy = game.enemies.get(j);
             if (beam.intersects(enemy.getBounds())) {
+                aliensHit++;
                 enemy.takeDamage(damage);
                 if (enemy.isDead()) {
                     game.battle.destroyEnemy(enemy, j);
                 }
             }
+        }
+        if (aliensHit >= 3) {
+            masteryStep(MaxWeapon.STARFALL_LANCE);       // mastery: three or more aliens in one beam
         }
 
         for (int j = game.hazards.size() - 1; j >= 0; j--) {
@@ -810,12 +857,73 @@ final class WeaponSystem {
             return;
         }
 
+        int ticks = overdrivePlus() ? GamePanel.OVERDRIVE_TOP_TICKS : GamePanel.OVERDRIVE_TICKS;
         game.overdriveCooldown = GamePanel.OVERDRIVE_COOLDOWN;
-        game.overdriveTimer = GamePanel.OVERDRIVE_TICKS;
-        game.rapidTimer = Math.max(game.rapidTimer, GamePanel.OVERDRIVE_TICKS);
+        game.overdriveTimer = ticks;
+        game.rapidTimer = Math.max(game.rapidTimer, ticks);
         game.sound.play(SoundManager.Sfx.BOOST);
-        game.pickupText = "OVERDRIVE!  RAPID FIRE AND NO DAMAGE";
+        game.pickupText = overdrivePlus() ? "OVERDRIVE+!  RAPID FIRE, NO DAMAGE AND A TRAIL OF FIRE"
+                                          : "OVERDRIVE!  RAPID FIRE AND NO DAMAGE";
         game.pickupTimer = 90;
         game.progression.unlock(Achievement.FULL_POWER);
+    }
+
+    /** Overdrive+: a fully upgraded ship at the top level gets the stronger Overdrive. */
+    boolean overdrivePlus() {
+        return hasFullPower() && game.upgrades.isTopLevel();
+    }
+
+    /** An alien was destroyed: with Overdrive+, each kill brings the next Overdrive a second sooner. */
+    void overdriveKill() {
+        if (game.overdriveTimer == 0 && game.overdriveCooldown > 0 && overdrivePlus()) {
+            game.overdriveCooldown = Math.max(0, game.overdriveCooldown - GamePanel.OVERDRIVE_KILL_CHARGE);
+        }
+    }
+
+    /**
+     * Each tick: Overdrive+'s trail of fire. While it runs the ship drops blobs of fire behind
+     * it; they drift back and burn out. Every few ticks what touches one (an alien, the boss) burns.
+     */
+    void updateOverdriveTrail() {
+
+        List<double[]> trail = game.overdriveTrail;
+        for (double[] p : trail) {
+            p[0] -= 3.5;
+            p[2]++;
+        }
+        trail.removeIf(p -> p[2] >= GamePanel.TRAIL_LIFE || p[0] < -30);
+
+        if (game.overdriveTimer > 0 && overdrivePlus() && game.frame % 2 == 0) {
+            Rectangle b = game.player.getBounds();
+            trail.add(new double[]{b.x + 4, b.y + b.height / 2.0 + game.random.nextInt(9) - 4, 0});
+        }
+
+        if (trail.isEmpty() || game.frame % 6 != 0) {
+            return;
+        }
+
+        for (int j = game.enemies.size() - 1; j >= 0; j--) {
+            Enemy enemy = game.enemies.get(j);
+            if (inTrail(enemy.getBounds())) {
+                enemy.takeDamage(GamePanel.TRAIL_DAMAGE);
+                if (enemy.isDead()) {
+                    game.battle.destroyEnemy(enemy, j);
+                }
+            }
+        }
+        if (game.boss != null && !game.boss.isInvulnerable() && game.bossDeathTimer == 0 && inTrail(game.boss.getBounds())) {
+            game.boss.takeDamage(GamePanel.TRAIL_DAMAGE);
+        }
+    }
+
+    /** True if something with these bounds touches a blob of the trail that is still burning. */
+    private boolean inTrail(Rectangle r) {
+        Rectangle grown = new Rectangle(r.x - 12, r.y - 12, r.width + 24, r.height + 24);
+        for (double[] p : game.overdriveTrail) {
+            if (grown.contains(p[0], p[1])) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -37,6 +37,29 @@ final class Layout {
 
     static final Rectangle PAUSE_QUESTS_BUTTON = new Rectangle(300, 372, 200, 32);
 
+    // The paint shop (see PaintShop): the ship's stand on the left, the slot tabs and the item cards on the right
+    static final Rectangle PAINT_STAND = new Rectangle(30, 92, 310, 440);
+    static final Rectangle[] PAINT_TABS = {
+        new Rectangle(356, 92, 96, 28), new Rectangle(458, 92, 96, 28), new Rectangle(560, 92, 96, 28), new Rectangle(662, 92, 108, 28)
+    };
+    static final int PAINT_COLUMNS = 3;
+
+    /** The card for item i of a paint shop tab: three to a row. */
+    static Rectangle paintCard(int i) {
+        return new Rectangle(356 + (i % PAINT_COLUMNS) * 140, 130 + (i / PAINT_COLUMNS) * 94, 134, 86);
+    }
+
+    // The Pilot level screen for a ship at the top level: the day's bounties, weapon mastery, and the
+    // buttons to the paint shop and the Boss Rush (see ProgressScreen.drawEndgame)
+    static final Rectangle HUB_BOUNTIES = new Rectangle(40, 226, 420, 244);
+    static final Rectangle HUB_MASTERY = new Rectangle(470, 226, 290, 244);
+    static final Rectangle HUB_PAINT_BUTTON = new Rectangle(40, 482, 350, 44);
+    static final Rectangle HUB_RUSH_BUTTON = new Rectangle(410, 482, 350, 44);
+
+    // The main-menu hangar's PAINT button, beside the reset (a top-level ship only, see PaintShop)
+    static final Rectangle MENU_PAINT_BUTTON = new Rectangle(226, 478, 94, 38);
+    static final Rectangle MENU_RESET_SHORT = new Rectangle(30, 478, 190, 38);
+
     // Mode and difficulty cards
     static final Rectangle HARDCORE_BUTTON = new Rectangle(28, 160, 178, 318);
 

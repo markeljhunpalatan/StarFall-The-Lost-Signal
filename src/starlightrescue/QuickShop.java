@@ -56,7 +56,13 @@ final class QuickShop {
 
     /** How far its restock has to go: 1 just bought, down to 0 ready. */
     double cooldownLeft(int slot) {
-        return game.quickCooldown[slot] / (double) (QUICK_COOLDOWNS[slot] * GamePanel.TICKS_PER_SECOND);
+        return game.quickCooldown[slot] / (double) restockTicks(slot);
+    }
+
+    /** How long an item takes to restock, in ticks: quicker with each star rank (see Upgrades.starRank). */
+    int restockTicks(int slot) {
+        double quicker = 1.0 - game.upgrades.starRestockBonus() / 100.0;
+        return (int) Math.round(QUICK_COOLDOWNS[slot] * GamePanel.TICKS_PER_SECOND * quicker);
     }
 
     /** The seconds left before it can be bought again, rounded up. */
@@ -88,7 +94,9 @@ final class QuickShop {
         int cost = quickCost(slot);
         String problem = null;
 
-        if (slot == 1 && game.shieldTimer > 0) {
+        if (game.bossRush.active) {
+            problem = "NO QUICK SHOP IN THE BOSS RUSH";
+        } else if (slot == 1 && game.shieldTimer > 0) {
             problem = "SHIELD IS ALREADY ACTIVE";
         } else if (slot == 4 && game.ally != null) {
             problem = "YOUR ALLY IS ALREADY ON YOUR WING";
@@ -157,7 +165,7 @@ final class QuickShop {
         game.pickupTimer = 80;
         game.quickFlash[slot] = 24;
         game.quickBought[slot]++;
-        game.quickCooldown[slot] = QUICK_COOLDOWNS[slot] * GamePanel.TICKS_PER_SECOND;
+        game.quickCooldown[slot] = restockTicks(slot);
         game.floatingTexts.add(new GamePanel.FloatingText("-" + cost, game.player.getCenterX() + 20, game.player.getCenterY() - 24, UI.RED));
         game.sound.play(SoundManager.Sfx.PICKUP);
     }

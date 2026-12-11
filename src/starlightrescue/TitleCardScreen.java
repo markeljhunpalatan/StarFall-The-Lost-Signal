@@ -153,6 +153,10 @@ final class TitleCardScreen extends Screen {
     /** The card's colour: cyan for the Adventure, red for Hardcore, and each Level's own colour. */
     private Color cardAccent() {
 
+        if (game.bossRush.active) {
+            return UI.MAGENTA;
+        }
+
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
             return UI.RED;
         }
@@ -169,6 +173,11 @@ final class TitleCardScreen extends Screen {
     private String[] titleCardText() {
 
         Mission m = game.mission;
+
+        if (game.bossRush.active) {
+            return new String[]{"BOSS RUSH  ·  " + BossRush.BOSSES + " BOSSES", "BOSS RUSH",
+                                "Every boss at full power, back to back. Repairs between fights, but no lives back."};
+        }
 
         if (game.selectedMode == GamePanel.GameMode.HARDCORE || m == null) {
             return new String[]{"HARDCORE  ·  ENDLESS", "ENDLESS SURVIVAL", "Survive the waves. A boss arrives every few waves."};
@@ -206,7 +215,11 @@ final class TitleCardScreen extends Screen {
 
         chips.add(new Object[]{UI.Icon.PLANET, sceneName(game.currentScene())});
 
-        if (game.selectedMode == GamePanel.GameMode.HARDCORE || m == null) {
+        if (game.bossRush.active) {
+            int best = game.bossRush.bestTime();
+            chips.add(new Object[]{UI.Icon.SKULL, BossRush.BOSSES + " bosses  ·  no quick shop"});
+            chips.add(new Object[]{UI.Icon.CLOCK, best > 0 ? "Best " + time(best) : "Furthest: boss " + Math.min(BossRush.BOSSES, game.bossRush.furthest() + 1)});
+        } else if (game.selectedMode == GamePanel.GameMode.HARDCORE || m == null) {
             int best = game.saves.bestFor("hardcore");
             chips.add(new Object[]{UI.Icon.STAR, best > 0 ? "Best " + fmt(best) : "No record yet"});
         } else if (game.selectedMode == GamePanel.GameMode.EXPEDITION && game.expedition != null) {

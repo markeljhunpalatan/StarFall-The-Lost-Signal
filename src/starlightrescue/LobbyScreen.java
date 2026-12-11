@@ -150,10 +150,11 @@ final class LobbyScreen extends Screen {
 
         g.setFont(UI.bold(12f));
         g.setColor(Color.WHITE);
-        g.drawString("Level " + ship.playerLevel(), 86, 431);
+        g.drawString("Level " + ship.playerLevel() + (ship.starRank() > 0 ? "  " + ship.starBadge() : ""), 86, 431);
         g.setFont(UI.plain(10.5f));
         g.setColor(UI.MUTED);
-        String xp = ship.isTopLevel() ? "top level" : ship.getXp() + " / " + Upgrades.LEVEL_XP[ship.playerLevel()] + " XP";
+        String xp = !ship.isTopLevel() ? ship.getXp() + " / " + Upgrades.LEVEL_XP[ship.playerLevel()] + " XP"
+                  : ship.maxStars() ? "\u2605" + Upgrades.MAX_STARS + "  every star" : ship.xpToNextStar() + " XP to \u2605" + (ship.starRank() + 1);
         UI.right(g, xp, 288, 431);
         drawLevelBar(g, 86, 440, 202, 7, ship, t);
 

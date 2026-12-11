@@ -405,7 +405,14 @@ final class GameOverScreen extends Screen {
             return;
         }
 
-        if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
+        if (game.bossRush.active) {
+            BossRush rush = game.bossRush;
+            int reached = Math.min(BossRush.BOSSES, rush.beaten + 1);
+            icon = UI.Icon.SKULL;
+            color = UI.MAGENTA;
+            chip = "Fell at boss " + reached + " of " + BossRush.BOSSES + "  ·  furthest " + Math.max(rush.beaten, rush.furthest()) + " beaten";
+            bar = rush.beaten / (double) BossRush.BOSSES;
+        } else if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
             icon = UI.Icon.BOLT;
             color = UI.ORANGE;
             chip = "Threat level " + game.spawner.threatLevel() + " of 8 reached";
@@ -438,7 +445,7 @@ final class GameOverScreen extends Screen {
             chip = "";
         }
 
-        int bosses = (game.selectedMode == GamePanel.GameMode.HARDCORE)
+        int bosses = (game.selectedMode == GamePanel.GameMode.HARDCORE && !game.bossRush.active)
             ? Math.max(game.hardcoreBossesDefeated, game.bossesDestroyed) : game.bossesDestroyed;
 
         ResultsScreen.ResultStat[] stats = {

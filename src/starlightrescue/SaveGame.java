@@ -37,6 +37,13 @@ final class SaveGame {
 
     void recordScore() {
 
+        // The Boss Rush keeps its own records (see BossRush), not Hardcore's best score
+        if (game.bossRush.active) {
+            game.bossRush.record();
+            saveProgress();
+            return;
+        }
+
         if (game.score > bestFor(scoreKey())) {
             game.saveData.setProperty(scoreKey(), String.valueOf(game.score));
             game.newHighScore = true;
@@ -131,6 +138,7 @@ final class SaveGame {
 
         game.achievements.save(game.saveData);
         game.blaster.save(game.saveData);
+        game.bounties.save();
 
         game.saveData.setProperty("sound", game.sound.isSoundOn() ? "on" : "off");
         game.saveData.setProperty("music", game.sound.isMusicOn() ? "on" : "off");

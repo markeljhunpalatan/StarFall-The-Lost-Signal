@@ -189,8 +189,9 @@ final class HangarScreen extends Screen {
         drawLevelBar(g, 40, 255, 270, 7, ship, game.frame);
         g.setFont(UI.plain(11f));
         g.setColor(UI.MUTED);
-        String xp = ship.isTopLevel() ? "top level" : (ship.xpFull() ? "XP full" : ship.xpToNextLevel() + " XP to go");
-        UI.center(g, "Level " + ship.playerLevel() + "  ·  " + xp + "  ·  " + ship.purchases() + " of "
+        String xp = ship.isTopLevel() ? (ship.maxStars() ? "every star" : ship.xpToNextStar() + " XP to \u2605" + (ship.starRank() + 1))
+                  : (ship.xpFull() ? "XP full" : ship.xpToNextLevel() + " XP to go");
+        UI.center(g, "Level " + ship.playerLevel() + (ship.starRank() > 0 ? " " + ship.starBadge() : "") + "  ·  " + xp + "  ·  " + ship.purchases() + " of "
                      + Upgrades.totalSteps() + " upgrades", cx, 275);
         drawQuestLine(g, ship, cx, 291);
 
@@ -290,10 +291,15 @@ final class HangarScreen extends Screen {
         boolean spaceman = game.gear.showing();
         boolean canReset = spaceman ? game.gear.canReset() : game.hangar.creditsSpent() > 0;
 
-        String label = armed ? "CLICK AGAIN TO CONFIRM"
-                     : "RESET " + (spaceman ? "SPACEMAN" : game.shipName().toUpperCase()) + " UPGRADES";
-        UI.button(g, Layout.MENU_RESET_BUTTON, label, UI.VIOLET,
-                  hover(Layout.MENU_RESET_BUTTON) && canReset, canReset, game.frame);
+        // A ship at the top level gets the PAINT button beside it (see PaintShop)
+        boolean paint = game.mouse.paintButtonShown();
+        Rectangle r = paint ? Layout.MENU_RESET_SHORT : Layout.MENU_RESET_BUTTON;
+        String label = armed ? (paint ? "CLICK TO CONFIRM" : "CLICK AGAIN TO CONFIRM")
+                     : paint ? "RESET UPGRADES" : "RESET " + (spaceman ? "SPACEMAN" : game.shipName().toUpperCase()) + " UPGRADES";
+        UI.button(g, r, label, UI.VIOLET, hover(r) && canReset, canReset, game.frame);
+        if (paint) {
+            UI.button(g, Layout.MENU_PAINT_BUTTON, "PAINT", UI.GOLD, hover(Layout.MENU_PAINT_BUTTON), true, game.frame);
+        }
     }
 
     /** SHIP or SPACEMAN, with the Expedition ship on show (see SpacemanGear). */

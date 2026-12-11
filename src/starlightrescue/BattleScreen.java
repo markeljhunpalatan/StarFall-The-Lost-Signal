@@ -113,6 +113,8 @@ final class BattleScreen extends Screen {
             shot.draw(world);
         }
 
+        drawOverdriveTrail(world);
+
         if (game.currentState != GamePanel.GameState.GAME_OVER) {
             game.shopFx.drawBehind(world, game.player);
             game.player.draw(world);
@@ -341,6 +343,25 @@ final class BattleScreen extends Screen {
         d.dispose();
     }
 
+    /** Overdrive+'s trail of fire: glowing blobs that shrink and redden as they burn out. */
+    private void drawOverdriveTrail(Graphics2D g) {
+
+        for (double[] p : game.overdriveTrail) {
+            double life = 1.0 - p[2] / GamePanel.TRAIL_LIFE;
+            int r = (int) Math.round(5 + 9 * life);
+            int x = (int) p[0];
+            int y = (int) p[1];
+            g.setColor(new Color(255, 120, 30, (int) (70 * life)));
+            UI.pixelOval(g, x - r - 5, y - r - 5, (r + 5) * 2, (r + 5) * 2, true);
+            g.setColor(new Color(255, (int) (150 + 90 * life), 70, (int) (190 * life)));
+            UI.pixelOval(g, x - r, y - r, r * 2, r * 2, true);
+            if (life > 0.5) {
+                g.setColor(new Color(255, 250, 220, (int) (230 * life)));
+                UI.pixelOval(g, x - r / 3, y - r / 3, r * 2 / 3 + 1, r * 2 / 3 + 1, true);
+            }
+        }
+    }
+
     /** The Tempest Chain's lightning (see WeaponArt.drawBolt). */
     private void drawLightning(Graphics2D g) {
 
@@ -349,7 +370,9 @@ final class BattleScreen extends Screen {
         }
         Graphics2D d = (Graphics2D) g.create();
         d.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-        Color ship = WeaponArt.boltColor(game.player != null ? game.player.getShotHue() : -1f);
+        // (a mastered Tempest Chain's lightning is gold)
+        Color ship = game.weapons.mastered(MaxWeapon.TEMPEST_CHAIN) ? WeaponArt.boltColor(Mastery.GOLD_HUE)
+                   : WeaponArt.boltColor(game.player != null ? game.player.getShotHue() : -1f);
         for (double[] bolt : game.lightning) {
             WeaponArt.drawBolt(d, bolt, ship);
         }
@@ -359,7 +382,7 @@ final class BattleScreen extends Screen {
     /** The Starfall Lance's beam, right across the screen, fading out after it fires. */
     private void drawLance(Graphics2D g) {
         WeaponArt.drawLanceBeam(g, game.lanceStartX, W, game.lanceY, game.lanceHalf,
-                                game.lanceFlash / (double) GamePanel.LANCE_FLASH);
+                                game.lanceFlash / (double) GamePanel.LANCE_FLASH, game.weapons.mastered(MaxWeapon.STARFALL_LANCE));
     }
 
     /** The Starfall Lance charging: a growing light at the ship's nose, sparks drawn into it, and a charge bar. */
@@ -430,7 +453,8 @@ final class BattleScreen extends Screen {
 
         drawAbility(g, Layout.ABILITY_SLOTS[0], key(Controls.Action.NOVA), "Nova", UI.ORANGE,
                     game.novaCooldown, GamePanel.NOVA_COOLDOWN, false);
-        drawAbility(g, Layout.ABILITY_SLOTS[1], key(Controls.Action.OVERDRIVE), "Overdrive", UI.CYAN,
+        drawAbility(g, Layout.ABILITY_SLOTS[1], key(Controls.Action.OVERDRIVE),
+                    game.weapons.overdrivePlus() ? "Overdrive+" : "Overdrive", UI.CYAN,
                     game.overdriveCooldown, GamePanel.OVERDRIVE_COOLDOWN, game.overdriveTimer > 0);
     }
 
@@ -616,7 +640,9 @@ final class BattleScreen extends Screen {
             Boss boss = game.boss;
             g.setFont(UI.bold(13f));
             g.setColor(new Color(255, 200, 200));
-            UI.center(g, capitalizeWords(boss.getName()), cx, 24);
+            String rushStep = game.bossRush.active
+                ? (game.bossRush.beaten + 1) + "/" + BossRush.BOSSES + "  " : "";
+            UI.center(g, rushStep + capitalizeWords(boss.getName()), cx, 24);
 
             UI.bar(g, barX, 31, barW, 15, boss.getHealth() / (double) boss.getMaxHealth(),
                    new Color(170, 20, 40), UI.RED, fmt(boss.getHealth()) + " / " + fmt(boss.getMaxHealth()));
@@ -648,7 +674,15 @@ final class BattleScreen extends Screen {
         Color c1;
         Color c2;
 
-        if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
+        if (game.bossRush.active) {
+
+            label = "Boss Rush  " + time(game.hardcoreTicks);
+            fraction = game.bossRush.beaten / (double) BossRush.BOSSES;
+            barText = game.bossRush.beaten + " of " + BossRush.BOSSES + " bosses down";
+            c1 = UI.MAGENTA;
+            c2 = UI.VIOLET;
+
+        } else if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
 
             label = "Endless survival  " + time(game.hardcoreTicks);
             fraction = Math.min(1.0, game.enemiesSinceBoss / (double) game.bossSpawnThreshold);
@@ -852,6 +886,19 @@ final class BattleScreen extends Screen {
     private void drawQuickSlot(Graphics2D g, int i) {
 
         Rectangle r = Layout.QUICK_SLOTS[i];
+
+        // The Boss Rush shuts the quick shop
+        if (game.bossRush.active) {
+            UI.glass(g, r.x, r.y, r.width, r.height, 14, new Color(70, 76, 104));
+            UI.icon(g, QUICK_ICONS[i], r.x + 29, r.y + 27, 17, UI.alpha(UI.MUTED, 120));
+            g.setFont(UI.bold(10f));
+            g.setColor(UI.alpha(UI.MUTED, 170));
+            g.drawString(QUICK_LABELS[i], r.x + 42, r.y + 20);
+            UI.icon(g, UI.Icon.LOCK, r.x + 48, r.y + 32, 9, UI.alpha(UI.MUTED, 170));
+            g.drawString("Shut", r.x + 56, r.y + 36);
+            return;
+        }
+
         int cost = game.quickShop.quickCost(i);
         boolean onWing = (i == 4 && game.ally != null);      // already hired: nothing to buy
         boolean cooling = !onWing && game.quickShop.coolingDown(i);

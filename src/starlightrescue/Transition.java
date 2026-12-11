@@ -136,6 +136,7 @@ abstract class Transition {
             case UPGRADE:
             case SCAN:
                 return 1;
+            case PAINT_SHOP:
             case DIFFICULTY_SELECT:
             case CONTROLS:
             case OUTFIT:

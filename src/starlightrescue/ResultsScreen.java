@@ -81,6 +81,10 @@ final class ResultsScreen extends Screen {
 
     String runName() {
 
+        if (game.bossRush.active) {
+            return "Boss Rush";
+        }
+
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
             return "Hardcore";
         }
@@ -139,6 +143,11 @@ final class ResultsScreen extends Screen {
 
     private void drawMissionComplete(Graphics2D g) {
 
+        if (game.bossRush.active) {
+            drawBossRushComplete(g);
+            return;
+        }
+
         boolean level = game.selectedMode == GamePanel.GameMode.LEVEL;
 
         ResultStat[] stats = {
@@ -153,6 +162,22 @@ final class ResultsScreen extends Screen {
         drawResults(g, game.completeTimer, UI.GREEN, title, runName(),
                     UI.Icon.STAR, UI.GREEN, capitalizeWords(game.missionSummary), -1,
                     stats, flight ? "TO ORBIT" : "CONTINUE", 0, false);
+    }
+
+    /** The results when all seven bosses of the Boss Rush are down: the time, and whether it is the best. */
+    private void drawBossRushComplete(Graphics2D g) {
+
+        BossRush rush = game.bossRush;
+        ResultStat[] stats = {
+            new ResultStat(UI.Icon.SKULL, UI.MAGENTA, "Bosses", rush.beaten, false, ""),
+            new ResultStat(UI.Icon.TARGET, UI.CYAN, "Escorts", game.aliensDestroyed, false, ""),
+            new ResultStat(UI.Icon.COIN, UI.GOLD, "Credits earned", game.creditsEarned, false, "+"),
+            new ResultStat(UI.Icon.CLOCK, UI.BLUE, "Time", game.hardcoreTicks, true, "")
+        };
+        String chip = rush.newBest ? "New best time: " + time(game.hardcoreTicks)
+                                   : "Best time " + time(rush.bestTime()) + (rush.bestShip().isEmpty() ? "" : " (" + rush.bestShip() + ")");
+        drawResults(g, game.completeTimer, UI.MAGENTA, "Boss Rush complete", "All " + BossRush.BOSSES + " bosses destroyed",
+                    UI.Icon.STAR, rush.newBest ? UI.GOLD : UI.MAGENTA, chip, -1, stats, "FLY IT AGAIN", 0, false);
     }
 
     /** One number on the results: an icon, the number (it counts up), and what it is. */
@@ -326,6 +351,11 @@ final class ResultsScreen extends Screen {
 
         String label = "PERSONAL BEST  ";
         String value = fmt(game.saves.bestFor(game.saves.scoreKey()));
+        if (game.bossRush.active) {
+            int best = game.bossRush.bestTime();
+            label = "BOSS RUSH BEST  ";
+            value = best > 0 ? time(best) : "not beaten yet";
+        }
         g.setFont(UI.bold(10f));
         int lw = UI.trackedWidth(g, label, 1.5f);
         g.setFont(UI.bold(13f));

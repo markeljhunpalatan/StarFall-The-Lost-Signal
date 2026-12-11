@@ -138,6 +138,101 @@ final class Sprites {
         return result;
     }
 
+    private static final Map<String, BufferedImage> PAINTED = new HashMap<>();
+
+    /**
+     * A picture recoloured by a paint (see Paint.Style): a hull paint, or an engine flame's
+     * colour. Made once for each picture and paint, and kept. The factory paint gives the
+     * picture back as it is.
+     *
+     * @param key a name for the picture, for the cache
+     */
+    static BufferedImage painted(BufferedImage source, Paint paint, String key) {
+
+        if (source == null || paint.style == Paint.Style.NONE) {
+            return source;
+        }
+        String id = key + "#" + paint.name();
+        BufferedImage done = PAINTED.get(id);
+        if (done != null) {
+            return done;
+        }
+
+        int w = source.getWidth();
+        int h = source.getHeight();
+        BufferedImage result = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        float[] hsb = new float[3];
+
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+
+                int argb = source.getRGB(x, y);
+                int alpha = argb >>> 24;
+                if (alpha == 0) {
+                    continue;
+                }
+                Color.RGBtoHSB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, hsb);
+                float hue = hsb[0];
+                float sat = hsb[1];
+                float light = hsb[2];
+                boolean vivid = sat > 0.2f;
+
+                switch (paint.style) {
+                    case HUE:
+                        if (vivid) {
+                            hue = paint.hue;
+                            sat = Math.max(sat, 0.55f);
+                        }
+                        break;
+                    case WHITE:
+                        if (vivid || light > 0.55f) {
+                            hue = paint.hue;
+                            sat = sat * 0.18f;
+                            light = Math.min(1f, light * 1.12f + 0.12f);
+                        }
+                        break;
+                    case GOLD:
+                        hue = 0.10f + 0.04f * light;                       // the highlights more yellow
+                        sat = 0.45f + 0.35f * (1f - light) + (vivid ? 0.1f : 0f);
+                        light = Math.min(1f, 0.12f + light * 1.08f);
+                        break;
+                    case DARK:
+                        hue = paint.hue;
+                        sat = sat * (vivid ? 0.35f : 0.1f);
+                        light = light * 0.55f;
+                        break;
+                    case RAINBOW:
+                        if (vivid || light > 0.6f) {
+                            hue = ((x / (float) w) * 0.9f + (y / (float) h) * 0.25f) % 1f;
+                            sat = Math.max(sat, 0.65f);
+                        }
+                        break;
+                    default:
+                        break;
+                }
+
+                int rgb = Color.HSBtoRGB(hue, Math.min(1f, sat), Math.min(1f, light)) & 0xFFFFFF;
+                result.setRGB(x, y, (alpha << 24) | rgb);
+            }
+        }
+
+        PAINTED.put(id, result);
+        return result;
+    }
+
+    /** Each picture in a list recoloured by a paint (see painted). */
+    static BufferedImage[] painted(BufferedImage[] sources, Paint paint, String key) {
+
+        if (sources == null || paint.style == Paint.Style.NONE) {
+            return sources;
+        }
+        BufferedImage[] out = new BufferedImage[sources.length];
+        for (int i = 0; i < sources.length; i++) {
+            out[i] = painted(sources[i], paint, key + "/" + i);
+        }
+        return out;
+    }
+
     /**
      * The hue (0 - 1 round the colour wheel) that most of a picture's vivid pixels share,
      * counting the more vivid ones more. -1 if the picture has no vivid colour at all.

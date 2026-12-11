@@ -36,6 +36,7 @@ final class Screens {
     final GameOverScreen gameOver;
     final AchievementsScreen achievements;
     final ProgressScreen progress;
+    final PaintShopScreen paintShop;
 
     /** Which screen paints each state of the game (the rest are drawn by their own classes, see paint). */
     private final Map<GamePanel.GameState, Screen> byState = new EnumMap<>(GamePanel.GameState.class);
@@ -60,6 +61,7 @@ final class Screens {
         gameOver = new GameOverScreen(this);
         achievements = new AchievementsScreen(this);
         progress = new ProgressScreen(this);
+        paintShop = new PaintShopScreen(this);
 
         byState.put(GamePanel.GameState.OPENING, opening);
         byState.put(GamePanel.GameState.LAUNCH, opening);
@@ -79,6 +81,7 @@ final class Screens {
         byState.put(GamePanel.GameState.GAME_OVER, gameOver);
         byState.put(GamePanel.GameState.ACHIEVEMENTS, achievements);
         byState.put(GamePanel.GameState.PROGRESS, progress);
+        byState.put(GamePanel.GameState.PAINT_SHOP, paintShop);
     }
 
     void paint(Graphics2D g) {
