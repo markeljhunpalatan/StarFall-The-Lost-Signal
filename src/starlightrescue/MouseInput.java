@@ -52,7 +52,9 @@ final class MouseInput {
 
             @Override
             public void mouseMoved(MouseEvent e) {
-                updateButtonHover(toPictureX(e.getX()), toPictureY(e.getY()));
+                game.pointerX = toPictureX(e.getX());
+                game.pointerY = toPictureY(e.getY());
+                updateButtonHover(game.pointerX, game.pointerY);
                 aimAt(e);
             }
 
@@ -71,6 +73,8 @@ final class MouseInput {
             @Override
             public void mouseExited(MouseEvent e) {
                 game.hoveredButton = null;
+                game.pointerX = -1;
+                game.pointerY = -1;
             }
 
             @Override

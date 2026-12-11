@@ -170,9 +170,6 @@ final class BossDirector {
 
             if (hitGuardian(bullet)) {
                 game.bullets.remove(i);
-                if (bullet.getWeapon() == Weapon.OMEGA) {
-                    game.weapons.omegaBurst(bullet);
-                }
                 continue;
             }
 
@@ -187,9 +184,6 @@ final class BossDirector {
                 }
 
                 game.battle.impact(bullet);
-                if (bullet.getWeapon() == Weapon.OMEGA) {
-                    game.weapons.omegaBurst(bullet);
-                }
             }
         }
 

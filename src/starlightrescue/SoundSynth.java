@@ -675,12 +675,16 @@ final class SoundSynth {
                 level = 0.22;
                 break;
 
-            case OMEGA:
-                b = buf(0.36);
-                tone(b, 0, 0.35, 300 * pitch, 120 * pitch, Wave.SAW, 0.8, 0.003, 1.4);
-                tone(b, 0, 0.20, 1000 * pitch, 350 * pitch, Wave.SQUARE, 0.5, 0.002, 2.0);
-                noise(b, 0, 0.30, 0.5, 1.6, 0.3, 0.1);
-                level = 0.36;
+            case TEMPEST:
+                // The Tempest Chain: a sharp electric crack, then the crackle of the lightning leaping on
+                b = buf(0.34);
+                noise(b, 0, 0.06, 0.9, 1.2, 1.0, 1.0);
+                tone(b, 0, 0.12, 2600 * pitch, 700 * pitch, Wave.SQUARE, 0.45, 0.001, 2.4);
+                noise(b, 0.05, 0.08, 0.5, 1.6, 0.8, 0.8);
+                noise(b, 0.13, 0.08, 0.4, 1.6, 0.8, 0.8);
+                noise(b, 0.21, 0.10, 0.3, 1.8, 0.8, 0.6);
+                tone(b, 0.01, 0.30, 190 * pitch, 95 * pitch, Wave.SAW, 0.35, 0.003, 1.6);
+                level = 0.3;
                 break;
 
             case BEAM:

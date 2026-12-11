@@ -94,7 +94,7 @@ public class Upgrades {
     private int credits = 0;
     private int xp = 0;                 // experience: earned by playing, it fills the level bar
     private int playerLevel = 1;        // goes up once the level bar is full AND the level's quest is done
-    private MaxWeapon maxWeapon = MaxWeapon.OMEGA_CANNON;   // the player's pick, once CANNONS is fully upgraded
+    private MaxWeapon maxWeapon = MaxWeapon.TEMPEST_CHAIN;   // the player's pick, once CANNONS is fully upgraded
     private int questProgress = 0;      // how far through the current level's quest (see Quest)
 
     /**
@@ -180,7 +180,7 @@ public class Upgrades {
 
     /** The max weapon the player has picked (it is used once CANNONS is fully upgraded). */
     public MaxWeapon getMaxWeapon() { return maxWeapon; }
-    public void setMaxWeapon(MaxWeapon weapon) { maxWeapon = (weapon == null) ? MaxWeapon.OMEGA_CANNON : weapon; }
+    public void setMaxWeapon(MaxWeapon weapon) { maxWeapon = (weapon == null) ? MaxWeapon.TEMPEST_CHAIN : weapon; }
 
     /** Switches to the next max weapon and returns it. */
     public MaxWeapon cycleMaxWeapon() {
@@ -206,7 +206,7 @@ public class Upgrades {
             switch (maxWeapon) {
                 case NOVA_SWARM:     return Weapon.NOVA.damage + CALIBER_BONUS[getCaliberLevel()];
                 case STARFALL_LANCE: return lanceDamage(1.0, getCaliberLevel());
-                default:             return Weapon.OMEGA.damage + CALIBER_BONUS[getCaliberLevel()];
+                default:             return GamePanel.TEMPEST_DAMAGE + CALIBER_BONUS[getCaliberLevel()];
             }
         }
         return bulletDamageFor(getWeaponLevel());
@@ -759,7 +759,7 @@ public class Upgrades {
         xp = 0;
         playerLevel = 1;
         questProgress = 0;
-        maxWeapon = MaxWeapon.OMEGA_CANNON;
+        maxWeapon = MaxWeapon.TEMPEST_CHAIN;
         autopilot = false;
 
         for (int t = 0; t < TRACKS; t++) {

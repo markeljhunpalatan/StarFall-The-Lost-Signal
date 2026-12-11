@@ -171,9 +171,15 @@ final class HangarScreen extends Screen {
             return;
         }
 
-        // The ship in its bay, with the robot arms that fit your upgrades (below the ship tabs, if they show)
+        // The ship in its bay, with the robot arms that fit your upgrades (below the ship tabs, if they show).
+        // Pointing at an upgrade card turns the bay into a practice range showing what it does (see UpgradePreview).
         game.bay.setUnderTabs(tabRows());
-        game.bay.draw(g, game.previewPlayer);
+        int bayTop = game.bay.getTop();
+        if (game.preview.showing()) {
+            game.preview.draw(g, HangarBay.LEFT, bayTop, HangarBay.WIDTH, HangarBay.BAY_BOTTOM - bayTop);
+        } else {
+            game.bay.draw(g, game.previewPlayer);
+        }
 
         g.setFont(UI.bold(17f));
         g.setColor(Color.WHITE);
@@ -586,7 +592,8 @@ final class HangarScreen extends Screen {
         boolean unlocked = ship.autopilotUnlocked();
         Color accent = owned ? UI.GOLD : unlocked ? UI.GREEN : UI.MUTED;
 
-        UI.glass(g, r.x, r.y, r.width, r.height, 14, hover(buy) ? accent : UI.mix(accent, UI.DARK, 0.45));
+        boolean active = hover(buy) || game.preview.subject() == UpgradePreview.AUTOPILOT;
+        UI.glass(g, r.x, r.y, r.width, r.height, 14, active ? accent : UI.mix(accent, UI.DARK, 0.45));
         iconBadge(g, unlocked || owned ? UI.Icon.SHIP : UI.Icon.LOCK, r.x + 22, r.y + 27, 12, accent);
 
         g.setFont(UI.bold(13f));
@@ -635,7 +642,7 @@ final class HangarScreen extends Screen {
         boolean phase2 = ship.isPhase2(track);
         boolean maxed = ship.isMaxed(track);
         Color accent = maxed ? UI.GOLD : (phase2 ? UI.VIOLET : UI.CYAN);
-        boolean active = hover(buy) || hover(sell);
+        boolean active = hover(buy) || hover(sell) || game.preview.subject() == track;
         boolean pick = picked(track);
 
         UI.glass(g, r.x, r.y, r.width, r.height, 16, active ? accent : pick ? UI.GREEN : UI.mix(accent, UI.DARK, 0.45));
@@ -821,9 +828,18 @@ final class HangarScreen extends Screen {
         tg.setColor(Color.WHITE);
         List<String> lines = wrap(tg, game.upgradeMessage, 220);
         int y = (lines.size() > 1) ? 559 : 567;
+        int gap = 15;
 
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            tg.drawString(lines.get(i), 556, y + i * 15);
+        // A long message (like a max weapon's description) gets three smaller lines, so none is cut off
+        if (lines.size() > 2) {
+            tg.setFont(UI.bold(11f));
+            lines = wrap(tg, game.upgradeMessage, 222);
+            y = 554;
+            gap = 13;
+        }
+
+        for (int i = 0; i < Math.min(3, lines.size()); i++) {
+            tg.drawString(lines.get(i), 556, y + i * gap);
         }
 
         tg.dispose();

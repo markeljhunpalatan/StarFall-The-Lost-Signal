@@ -45,6 +45,7 @@ public class BossBullet {
     private double speed;
     private int life = 0;
     private int tick = 0;
+    private boolean paced = false;      // sped up for how long the game has gone on (see pace)
 
     public BossBullet(int x, int y) {
         this(x, y, -7.0, 0.0, 1.0);
@@ -112,6 +113,21 @@ public class BossBullet {
 
     public void update() {
         update(Double.NaN, Double.NaN);
+    }
+
+    /**
+     * Speeds the shot up by this factor (1.0 = as fired), once, before its first move: enemy
+     * fire gets faster the longer a game goes on (see SpawnDirector.shotPace).
+     */
+    public void pace(double factor) {
+
+        if (paced) {
+            return;
+        }
+        paced = true;
+        vx *= factor;
+        vy *= factor;
+        speed *= factor;
     }
 
     /** Takes back part of this tick's move, so the shot flies at this share of its speed (in a dust cloud, see NebulaDirector). */

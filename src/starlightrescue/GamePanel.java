@@ -307,6 +307,7 @@ public class GamePanel extends JPanel {
     final Boss storyBoss = new Boss(2, 100, "", 0);   // only used to draw story art
     final Player previewPlayer = new Player();        // the ship in the hangar and menu
     final transient HangarBay bay = new HangarBay();  // the ship's bay on the upgrade screen, with its robot arms
+    final transient UpgradePreview preview = new UpgradePreview();   // point at an upgrade card: the bay shows what it does
     final ArrayList<Guardian> guardians = new ArrayList<>();
 
     final ArrayList<Bullet> bullets = new ArrayList<>();
@@ -516,6 +517,8 @@ public class GamePanel extends JPanel {
     int scanTimer = 0;
     int planetEndTimer = 0;
     boolean planetRewarded = false;
+    int pointerX = -1;                              // where the mouse is on the picture (-1 once it leaves the window)
+    int pointerY = -1;
     int planetMouseX = 400;                         // where the mouse is on the picture (to aim the blaster)
     int planetMouseY = 300;
     transient GameState outfitReturn = GameState.RADAR;
@@ -547,6 +550,12 @@ public class GamePanel extends JPanel {
     static final double EASE_AGGRESSION = 0.88;     // they shoot a little less often
     static final double EASE_TOUGHNESS = 0.88;      // and have a little less health
     static final double EASE_BOSS_HEALTH = 0.85;    // bosses have 15% less health
+
+    // Enemy shots fly faster the longer a game goes on (see SpawnDirector.shotPace)
+    static final double SHOT_PACE_PER_MINUTE = 0.05;    // 5% faster for each minute of the battle
+    static final double SHOT_PACE_PER_STAGE = 0.03;     // 3% for each boss beaten, mission, round or sector reached
+    static final double SHOT_PACE_MAX = 0.4;            // up to 40% faster
+    int shotPaceStep = -1;                              // the last +10% step announced (-1 = not yet this battle)
     boolean maxLevelRun = false;                        // this mission is at the top player level
     double bossPower = 0.5;                             // the ship's power when the current boss arrived
     SpawnRate spawnRate = SpawnRate.NORMAL;      // how many aliens, ambush aliens and asteroids spawn (Settings)
@@ -659,6 +668,8 @@ public class GamePanel extends JPanel {
 
             if (currentState == GameState.UPGRADE) {
                 bay.update();                       // the robot arms in the ship's bay
+                preview.update(UpgradePreview.cardAt(pointerX, pointerY, gear.showing()), hangar,
+                               bay.busy(), HangarBay.BAY_BOTTOM - bay.getTop());
             }
 
             // While a transition is still covering the old screen, the new one waits (see Transitions)
@@ -838,7 +849,9 @@ public class GamePanel extends JPanel {
 
         lanceCharge = 0;
         lanceFlash = 0;
-        shockwaves.clear();
+        lightning.clear();
+        autopilot.reset();
+        shotPaceStep = -1;
 
         ambushSprung = false;
         ambushSpawnsLeft = 0;
@@ -1487,8 +1500,12 @@ public class GamePanel extends JPanel {
 
     // ---------- The max weapons (CANNONS fully upgraded, see MaxWeapon) ----------
 
-    static final int OMEGA_PIERCE = 4;              // aliens an Omega orb goes through before it bursts
-    static final int OMEGA_BLAST_RADIUS = 80;       // the size of its shockwave
+    static final int TEMPEST_DAMAGE = 44;           // the Tempest Chain's first strike (CANNONS MK II adds to it)
+    static final int TEMPEST_LEAPS = 4;             // how many more targets the lightning leaps to
+    static final double TEMPEST_FALLOFF = 0.8;      // each leap does this share of the one before
+    static final int TEMPEST_REACH = 560;           // how far ahead its first strike can find a target
+    static final int TEMPEST_LEAP = 210;            // how far it can leap from one target to the next
+    static final int TEMPEST_FLASH = 12;            // ticks a bolt stays on screen
     static final int LANCE_TAP = 10;                // ticks: a shorter press is a tap (a small shot)
     static final int LANCE_FULL = 70;               // ticks of holding fire for a full charge
     static final int LANCE_COOLDOWN = 20;           // ticks after a lance before the next charge can start
@@ -1500,7 +1517,7 @@ public class GamePanel extends JPanel {
     int lanceStartX = 0;
     int lanceHalf = 0;
     double lancePower = 0;
-    final transient List<double[]> shockwaves = new ArrayList<>();   // the Omega orbs' shockwaves: x, y, age
+    final transient List<double[]> lightning = new ArrayList<>();    // the Tempest Chain's bolts: x1, y1, x2, y2, age, seed, critical
 
     // ---------- How fast, aggressive and tough the aliens are ----------
 

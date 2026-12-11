@@ -126,6 +126,11 @@ final class HangarBay {
         sound = (player == null) ? s -> { } : player;
     }
 
+    /** True while the arms have work on (fitting, removing or repairing), or more queued up. */
+    boolean busy() {
+        return job != null || !queue.isEmpty();
+    }
+
     void install(int track, String name) {
         add(new Job(Kind.INSTALL, track, name));
     }
@@ -178,7 +183,7 @@ final class HangarBay {
     String status() {
 
         if (job == null) {
-            return "DOCKED  ·  BAY 3  ·  ALL ARMS READY";
+            return "DOCKED  ·  POINT AT A CARD TO PREVIEW IT";       // see UpgradePreview
         }
 
         String verb;

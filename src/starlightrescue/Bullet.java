@@ -35,7 +35,6 @@ public class Bullet {
     private boolean critical = false;   // a TARGETING critical hit: its damage is already multiplied, and it glows gold
 
     private Enemy target;                                              // a Nova star's own alien
-    private final java.util.Set<Enemy> pierced = new java.util.HashSet<>();   // aliens an Omega orb has gone through
 
     public Bullet(double x, double y, double dy, Weapon weapon, int damage, double phase) {
         this.x = x;
@@ -82,16 +81,6 @@ public class Bullet {
         target = enemy;
     }
 
-    /** True if this Omega orb has already gone through that alien (it hits each one only once). */
-    public boolean hasPierced(Enemy enemy) {
-        return pierced.contains(enemy);
-    }
-
-    /** Marks an alien as gone through, and returns how many this orb has gone through so far. */
-    public int pierce(Enemy enemy) {
-        pierced.add(enemy);
-        return pierced.size();
-    }
 
     public int getAge() {
         return age;
@@ -143,9 +132,6 @@ public class Bullet {
     /** The hit area: a little smaller than the picture, so near misses feel fair. */
     public Rectangle getBounds() {
 
-        if (weapon == Weapon.OMEGA) {
-            return new Rectangle((int) x - 12, (int) y - 12, 24, 24);    // the orb is big
-        }
         if (weapon == Weapon.NOVA) {
             return new Rectangle((int) x - 7, (int) y - 7, 14, 14);
         }
@@ -213,12 +199,6 @@ public class Bullet {
         }
 
         // The max weapons' shots are drawn in code
-        if (weapon == Weapon.OMEGA) {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            drawOmegaOrb(g2, x, y, age, hue);
-            g2.dispose();
-            return;
-        }
         if (weapon == Weapon.NOVA || weapon == Weapon.NOVA_SHARD) {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             drawNovaStar(g2, x, y, dy, age, weapon == Weapon.NOVA ? 9 : 6, hue);
@@ -262,8 +242,6 @@ public class Bullet {
         g2.dispose();
     }
 
-    private static final Color OMEGA_GOLD = new Color(255, 205, 70);
-
     /** A soft round glow of a colour, fading out to nothing. */
     private static void glow(Graphics2D g, double cx, double cy, double r, Color c, int alpha) {
         g.setPaint(new RadialGradientPaint(new Point2D.Double(cx, cy), (float) r, new float[]{0f, 1f},
@@ -274,21 +252,6 @@ public class Bullet {
     /** A shot's colour at a saturation and brightness, or the given colour if it has no ship colour. */
     private static Color shade(float hue, float saturation, Color otherwise) {
         return (hue < 0) ? otherwise : Sprites.vivid(hue, saturation);
-    }
-
-    /** An Omega orb: a white-hot ball (golden, or in its ship's colour) with a glow and a fading trail behind it. */
-    static void drawOmegaOrb(Graphics2D g, double cx, double cy, int age, float hue) {
-
-        Color main = shade(hue, 0.72f, OMEGA_GOLD);
-        double r = 12 + Math.sin(age * 0.5) * 0.8;
-        for (int k = 5; k >= 1; k--) {
-            glow(g, cx - k * 10, cy, r * (1.15 - k * 0.13), main, 115 - k * 18);
-        }
-        glow(g, cx, cy, r * 2.3, main, 140);
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - r * 0.25, cy - r * 0.25), (float) r,
-            new float[]{0f, 0.5f, 1f}, new Color[]{Color.WHITE, shade(hue, 0.4f, new Color(255, 235, 150)),
-                                                 shade(hue, 0.85f, new Color(255, 170, 40))}));
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
     }
 
     /** A Nova star: a spinning five-pointed star (golden, or in its ship's colour) with a glow and a short streak behind it. */

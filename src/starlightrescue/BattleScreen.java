@@ -3,7 +3,6 @@ package starlightrescue;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
 import java.awt.Composite;
@@ -101,8 +100,8 @@ final class BattleScreen extends Screen {
             drawLaserBeam(world);
         }
 
-        // The max weapons: the Starfall Lance's beam and charge, and the Omega orbs' shockwaves
-        drawShockwaves(world);
+        // The max weapons: the Tempest Chain's lightning, and the Starfall Lance's beam and charge
+        drawLightning(world);
         if (game.lanceFlash > 0) {
             drawLance(world);
         }
@@ -233,28 +232,47 @@ final class BattleScreen extends Screen {
         g.drawString(tip, x + 32, y + 48);
     }
 
-    /** While the autopilot flies the ship: a chip at the bottom right, its light blinking. */
+    /**
+     * While the autopilot is switched on: a chip at the bottom right. Its light blinks green
+     * while it flies, orange while it reboots after a hit, and red while damage keeps it down.
+     */
     private void drawAutopilotChip(Graphics2D g) {
 
-        if (!game.autopilot.active()) {
+        if (!game.autopilot.engaged()) {
             return;
         }
-        int w = 150;
+        String fault = game.autopilot.fault();
+        Color c;
+        String note;
+        if (fault == null) {
+            c = UI.GREEN;
+            note = game.controls.keyName(Controls.Action.AUTOPILOT) + " off";
+        } else if (fault.equals("REBOOTING")) {
+            c = UI.ORANGE;
+            note = "Reboot " + game.autopilot.rebootSeconds() + "s";
+        } else {
+            c = UI.RED;
+            String part = fault.substring(0, fault.lastIndexOf(' ')).toLowerCase();
+            note = (fault.endsWith("OFFLINE") ? "Flare: " : "Repair ") + part;
+        }
+
+        int w = 190;
         int x = W - w - 14;
         int y = GamePanel.PLAY_BOTTOM - 34;
         g.setColor(new Color(8, 14, 30, 200));
         UI.pixelFill(g, x, y, w, 24, 10);
         g.setStroke(new BasicStroke(1.4f));
-        g.setColor(UI.alpha(UI.GREEN, 200));
+        g.setColor(UI.alpha(c, 200));
         UI.pixelDraw(g, x, y, w, 24, 10);
-        g.setColor((game.frame / 15) % 2 == 0 ? UI.GREEN : UI.alpha(UI.GREEN, 70));
+        int blink = (fault == null) ? 15 : 6;
+        g.setColor((game.frame / blink) % 2 == 0 ? c : UI.alpha(c, 70));
         UI.pixelOval(g, x + 9, y + 8, 8, 8, true);
         g.setFont(UI.bold(11f));
-        g.setColor(Color.WHITE);
+        g.setColor(fault == null ? Color.WHITE : UI.alpha(Color.WHITE, 170));
         g.drawString("AUTOPILOT", x + 24, y + 16);
         g.setFont(UI.plain(10f));
-        g.setColor(UI.MUTED);
-        UI.right(g, game.controls.keyName(Controls.Action.AUTOPILOT) + " off", x + w - 8, y + 16);
+        g.setColor(fault == null ? UI.MUTED : c);
+        UI.right(g, note, x + w - 8, y + 16);
     }
 
     /**
@@ -323,71 +341,33 @@ final class BattleScreen extends Screen {
         d.dispose();
     }
 
-    /** The Omega orbs' shockwaves: golden rings that grow and fade. */
-    private void drawShockwaves(Graphics2D g) {
+    /** The Tempest Chain's lightning (see WeaponArt.drawBolt). */
+    private void drawLightning(Graphics2D g) {
 
-        for (double[] wave : game.shockwaves) {
-            double age = wave[2];
-            double r = 12 + age * 3.4;
-            int alpha = (int) Math.max(0, 230 - age * 10);
-            g.setPaint(new RadialGradientPaint(new Point2D.Double(wave[0], wave[1]), (float) r,
-                new float[]{0f, 0.7f, 1f},
-                new Color[]{new Color(255, 205, 70, 0), new Color(255, 205, 70, alpha / 4), new Color(255, 205, 70, 0)}));
-            g.fill(new java.awt.geom.Ellipse2D.Double(wave[0] - r, wave[1] - r, r * 2, r * 2));
-            g.setStroke(new BasicStroke((float) Math.max(1, 5 - age * 0.18)));
-            g.setColor(new Color(255, 220, 110, alpha));
-            g.draw(new java.awt.geom.Ellipse2D.Double(wave[0] - r, wave[1] - r, r * 2, r * 2));
+        if (game.lightning.isEmpty()) {
+            return;
         }
-        g.setStroke(new BasicStroke(1f));
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+        Color ship = WeaponArt.boltColor(game.player != null ? game.player.getShotHue() : -1f);
+        for (double[] bolt : game.lightning) {
+            WeaponArt.drawBolt(d, bolt, ship);
+        }
+        d.dispose();
     }
 
     /** The Starfall Lance's beam, right across the screen, fading out after it fires. */
     private void drawLance(Graphics2D g) {
-
-        double fade = game.lanceFlash / (double) GamePanel.LANCE_FLASH;
-        int x0 = game.lanceStartX;
-        int y = game.lanceY;
-        int half = game.lanceHalf;
-        int w = W - x0;
-
-        g.setColor(new Color(255, 180, 60, (int) (110 * fade)));
-        g.fillRect(x0, y - (int) (half * 1.9), w, (int) (half * 3.8));
-        g.setPaint(new GradientPaint(x0, 0, new Color(255, 225, 120, (int) (235 * fade)), W, 0, new Color(255, 200, 90, (int) (170 * fade))));
-        g.fillRect(x0, y - half, w, half * 2);
-        g.setColor(new Color(255, 255, 240, (int) (255 * fade)));
-        int core = Math.max(3, (int) (half * 0.4));
-        g.fillRect(x0, y - core, w, core * 2);
-
-        float flare = (float) (half * 1.8 + 10);
-        g.setPaint(new RadialGradientPaint(new Point2D.Float(x0, y), flare, new float[]{0f, 1f},
-            new Color[]{new Color(255, 255, 255, (int) (240 * fade)), new Color(255, 230, 150, 0)}));
-        g.fill(new java.awt.geom.Ellipse2D.Float(x0 - flare, y - flare, flare * 2, flare * 2));
+        WeaponArt.drawLanceBeam(g, game.lanceStartX, W, game.lanceY, game.lanceHalf,
+                                game.lanceFlash / (double) GamePanel.LANCE_FLASH);
     }
 
     /** The Starfall Lance charging: a growing light at the ship's nose, sparks drawn into it, and a charge bar. */
     private void drawLanceCharge(Graphics2D g) {
 
         double power = Math.min(1.0, game.lanceCharge / (double) GamePanel.LANCE_FULL);
-        int nx = game.player.getBulletX();
-        int ny = game.player.getBulletY();
-        float r = (float) (6 + 18 * power);
         boolean full = power >= 1.0;
-
-        g.setPaint(new RadialGradientPaint(new Point2D.Float(nx, ny), r * 2.2f, new float[]{0f, 1f},
-            new Color[]{new Color(255, 215, 90, full ? 230 : 180), new Color(255, 215, 90, 0)}));
-        g.fill(new java.awt.geom.Ellipse2D.Float(nx - r * 2.2f, ny - r * 2.2f, r * 4.4f, r * 4.4f));
-        g.setColor(new Color(255, 250, 225));
-        g.fill(new java.awt.geom.Ellipse2D.Float(nx - r * 0.45f, ny - r * 0.45f, r * 0.9f, r * 0.9f));
-
-        g.setStroke(new BasicStroke(1.5f));
-        for (int k = 0; k < 10; k++) {
-            double a = k * Math.PI / 5 + game.frame * 0.15;
-            double pull = (game.frame * 3 + k * 7) % 30 / 30.0;
-            double outer = 46 - pull * 26;
-            g.setColor(new Color(255, 220, 120, (int) (200 * (1 - pull))));
-            g.drawLine((int) (nx + Math.cos(a) * outer), (int) (ny + Math.sin(a) * outer * 0.75),
-                       (int) (nx + Math.cos(a) * (outer - 10)), (int) (ny + Math.sin(a) * (outer - 10) * 0.75));
-        }
+        WeaponArt.drawLanceCharge(g, game.player.getBulletX(), game.player.getBulletY(), power, game.frame);
 
         // The charge bar above the ship (it flashes when full)
         Rectangle ship = game.player.getBounds();

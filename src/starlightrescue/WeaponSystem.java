@@ -6,7 +6,7 @@ import java.util.List;
 import starlightrescue.Achievements.Achievement;
 
 /**
- * The ship's weapons: firing each gun, the max weapons (Omega Cannon, Nova Swarm, Starfall
+ * The ship's weapons: firing each gun, the max weapons (Tempest Chain, Nova Swarm, Starfall
  * Lance), the laser, reloading, the boost, and the Nova blast and Overdrive abilities.
  */
 final class WeaponSystem {
@@ -20,17 +20,22 @@ final class WeaponSystem {
     /** A shot from the player's ship, in the ship's own colour (see Player.getShotHue). */
     Bullet shipShot(double x, double y, double dy, Weapon weapon, int damage, double phase) {
 
-        // Fired in an ion cloud, the shot is charged: more damage, and it glows the cloud's pink
-        double charge = game.nebulae.damageFactor();
-
-        // TARGETING: some shots are critical hits, for double damage (more with TARGETING MK II)
-        boolean critical = game.upgrades.rollCritical(game.random);
-        double power = charge * (critical ? game.upgrades.getCritDamage() : 1.0);
-
-        Bullet shot = new Bullet(x, y, dy, weapon, (int) Math.round(damage * power), phase);
-        shot.setHue(charge > 1 ? Nebula.ION_HUE : game.player.getShotHue());
-        shot.setCritical(critical);
+        boolean[] critical = new boolean[1];
+        Bullet shot = new Bullet(x, y, dy, weapon, powered(damage, critical), phase);
+        shot.setHue(game.nebulae.damageFactor() > 1 ? Nebula.ION_HUE : game.player.getShotHue());
+        shot.setCritical(critical[0]);
         return shot;
+    }
+
+    /**
+     * A shot's damage as it leaves the guns. Fired in an ion cloud it is charged (more
+     * damage, and it glows the cloud's pink); with TARGETING some shots are critical hits,
+     * for double damage (more with TARGETING MK II). critical[0] says if this one was.
+     */
+    private int powered(int damage, boolean[] critical) {
+        critical[0] = game.upgrades.rollCritical(game.random);
+        double power = game.nebulae.damageFactor() * (critical[0] ? game.upgrades.getCritDamage() : 1.0);
+        return (int) Math.round(damage * power);
     }
 
     /** 1 = single shot, 2 = twin shot, 3 = triple spread, 4 = 5-way spread. */
@@ -72,11 +77,12 @@ final class WeaponSystem {
         ShotSound.Gun gunSound = ShotSound.gunFor(weapon);
         int bonus = Upgrades.caliberBonus(caliber);
 
-        if (maxed && max == MaxWeapon.OMEGA_CANNON) {
+        if (maxed && max == MaxWeapon.TEMPEST_CHAIN) {
 
-            // One big orb that goes through the aliens in its line, then bursts (see the bullet checks)
-            game.bullets.add(shipShot(bx, by, 0, Weapon.OMEGA, Weapon.OMEGA.damage + bonus, 0));
-            gunSound = ShotSound.Gun.OMEGA;
+            // Lightning: it strikes the nearest target ahead, then leaps on (no shot to fly)
+            fireTempest(bx, by, GamePanel.TEMPEST_DAMAGE + bonus);
+            game.shotCooldown = (int) Math.round(shotDelay() * 1.2);
+            gunSound = ShotSound.Gun.TEMPEST;
 
         } else if (maxed && max == MaxWeapon.NOVA_SWARM) {
 
@@ -179,32 +185,124 @@ final class WeaponSystem {
         }
     }
 
-    /** An Omega orb bursts where it is: a golden shockwave that hurts every alien, rock and guardian around it. */
-    void omegaBurst(Bullet orb) {
-        omegaBurst(orb, orb.getX(), orb.getY());
+    /** Something the Tempest Chain's lightning can strike: an alien, a rock, a guardian or the boss. */
+    private static final class Target {
+        final Object thing;
+        final double x;
+        final double y;
+
+        Target(Object thing, double x, double y) {
+            this.thing = thing;
+            this.x = x;
+            this.y = y;
+        }
     }
 
-    /** An Omega orb bursts with its shockwave centred on (cx, cy) (the last alien it went through). */
-    void omegaBurst(Bullet orb, double cx, double cy) {
+    /**
+     * The Tempest Chain fires: a bolt of lightning from the guns to the nearest target ahead
+     * (an alien, a rock, a guardian or the boss), which then leaps to the nearest target it
+     * has not struck yet, up to TEMPEST_LEAPS more times, a little weaker each leap. With
+     * nothing ahead, it crackles out into empty space.
+     */
+    void fireTempest(double bx, double by, int damage) {
 
-        int damage = orb.getDamage() / 2 + 6;
+        boolean[] critical = new boolean[1];
+        int hit = powered(damage, critical);
+        List<Object> struck = new ArrayList<>();
+        double fromX = bx;
+        double fromY = by;
 
-        game.battle.splashDamage(cx, cy, GamePanel.OMEGA_BLAST_RADIUS, damage);
-
-        for (int g = game.guardians.size() - 1; g >= 0; g--) {
-            Guardian guard = game.guardians.get(g);
-            if (SpaceBattle.distance(guard.getCenterX(), guard.getCenterY(), cx, cy) <= GamePanel.OMEGA_BLAST_RADIUS) {
-                guard.takeDamage(damage);
-                if (guard.isDead()) {
-                    game.bosses.guardianDestroyed(g);
-                }
+        for (int k = 0; k <= GamePanel.TEMPEST_LEAPS; k++) {
+            Target next = nearestTarget(fromX, fromY, k == 0, struck);
+            if (next == null) {
+                break;
             }
+            game.lightning.add(new double[]{fromX, fromY, next.x, next.y, 0, game.random.nextInt(1 << 20), critical[0] ? 1 : 0});
+            game.explosions.add(new Explosion(next.x, next.y, 0.35));
+            strike(next.thing, hit);
+            struck.add(next.thing);
+            fromX = next.x;
+            fromY = next.y;
+            hit = Math.max(1, (int) Math.round(hit * GamePanel.TEMPEST_FALLOFF));
         }
 
-        game.shockwaves.add(new double[]{cx, cy, 0});
-        game.explosions.add(new Explosion(cx, cy, 1.3));
-        game.sound.play(SoundManager.Sfx.EXPLODE);
-        game.shakeTimer = Math.max(game.shakeTimer, 6);
+        if (struck.isEmpty()) {
+            game.lightning.add(new double[]{bx, by, bx + 200 + game.random.nextInt(60), by + game.random.nextInt(70) - 35,
+                                            0, game.random.nextInt(1 << 20), 0});
+        }
+    }
+
+    /**
+     * The nearest target the lightning can strike from (x, y) that it has not struck yet:
+     * for its first strike, anything ahead of the guns within TEMPEST_REACH; after that,
+     * anything within TEMPEST_LEAP of the last one. Null if there is none.
+     */
+    private Target nearestTarget(double x, double y, boolean first, List<Object> struck) {
+
+        List<Target> all = new ArrayList<>();
+        for (Enemy enemy : game.enemies) {
+            if (!enemy.isDead()) {
+                all.add(new Target(enemy, enemy.getCenterX(), enemy.getCenterY()));
+            }
+        }
+        for (Hazard hazard : game.hazards) {
+            if (!hazard.isMeteor() && !hazard.isDead()) {
+                all.add(new Target(hazard, hazard.getCenterX(), hazard.getCenterY()));
+            }
+        }
+        for (Guardian guard : game.guardians) {
+            if (!guard.isDead()) {
+                all.add(new Target(guard, guard.getCenterX(), guard.getCenterY()));
+            }
+        }
+        if (game.boss != null && !game.boss.isInvulnerable()) {
+            Rectangle b = game.boss.getBounds();
+            all.add(new Target(game.boss, b.getCenterX(), b.getCenterY()));
+        }
+
+        Target best = null;
+        double bestDistance = first ? GamePanel.TEMPEST_REACH : GamePanel.TEMPEST_LEAP;
+        for (Target t : all) {
+            if (struck.contains(t.thing) || t.x > GamePanel.SCREEN_WIDTH || (first && t.x < x + 10)) {
+                continue;
+            }
+            double d = SpaceBattle.distance(t.x, t.y, x, y);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    /** One strike of the Tempest Chain's lightning. */
+    private void strike(Object thing, int damage) {
+
+        if (thing instanceof Enemy) {
+            Enemy enemy = (Enemy) thing;
+            enemy.takeDamage(damage);
+            if (enemy.isDead() && game.enemies.contains(enemy)) {
+                game.battle.destroyEnemy(enemy, game.enemies.indexOf(enemy));
+            }
+        } else if (thing instanceof Hazard) {
+            Hazard hazard = (Hazard) thing;
+            hazard.takeDamage(damage);
+            if (hazard.isDead() && game.hazards.contains(hazard)) {
+                game.battle.destroyAsteroid(game.hazards.indexOf(hazard), true);
+            }
+        } else if (thing instanceof Guardian) {
+            Guardian guard = (Guardian) thing;
+            guard.takeDamage(damage);
+            if (guard.isDead() && game.guardians.contains(guard)) {
+                game.bosses.guardianDestroyed(game.guardians.indexOf(guard));
+            }
+        } else if (thing == game.boss && game.boss != null) {
+            game.boss.takeDamage(damage);
+            if (game.bossHitSoundTimer == 0) {
+                game.bosses.playBossSound(SoundManager.Sfx.BOSS_HIT);
+                game.bossHitSoundTimer = 5;
+            }
+        }
     }
 
     /**

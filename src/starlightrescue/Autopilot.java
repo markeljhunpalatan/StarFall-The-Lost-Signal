@@ -9,6 +9,11 @@ package starlightrescue;
  * up with the boss or the nearest alien, steers there, keeps a safe distance back, and fires
  * whenever something is lined up. A shot it can't get away from, it boosts through (if the
  * boost is ready). Any movement key the player presses takes over from it for a moment.
+ *
+ * It can be knocked out. A hit that costs a life jolts it offline, and it reboots by itself
+ * (REBOOT_TICKS later). While a part of the ship is critical or broken, or a solar flare has
+ * one offline, it stays down until that is fixed. Either way it comes back on its own if it
+ * is still switched on.
  */
 final class Autopilot {
 
@@ -21,13 +26,89 @@ final class Autopilot {
     private static final int REACH = 7;            // ... this many above and below the ship
     private static final double HOME_X = 150;      // where it likes to sit, left of the action
 
+    static final int REBOOT_TICKS = 5 * GamePanel.TICKS_PER_SECOND;   // how long a hit knocks it out
+    private static final double KEEP_PLAN = 0.25;  // cost per pixel of changing its mind about where it is heading
+    private double plan = Double.NaN;              // the height it chose last tick
+    private int reboot;             // ticks until it is back after a hit knocked it out
+    private String lastFault;       // why it was down last tick (to say so when that changes)
+
     Autopilot(GamePanel game) {
         this.game = game;
     }
 
     /** True while it is flying the ship. */
     boolean active() {
+        return engaged() && fault() == null;
+    }
+
+    /** True while it is fitted and switched on in a battle, flying or knocked out. */
+    boolean engaged() {
         return game.autopilotOn && game.upgrades.hasAutopilot() && game.currentState == GamePanel.GameState.PLAYING;
+    }
+
+    /**
+     * Why it can't fly the ship right now, or null if it can: "REBOOTING" after a hit, or the
+     * name of a part that a solar flare has offline ("ENGINES OFFLINE") or that is critical
+     * or broken ("ENGINES DAMAGED").
+     */
+    String fault() {
+
+        if (reboot > 0) {
+            return "REBOOTING";
+        }
+        for (int part = 0; part < ShipParts.COUNT; part++) {
+            if (game.flares.offline(part)) {
+                return ShipParts.NAMES[part] + " OFFLINE";
+            }
+        }
+        for (int part = 0; part < ShipParts.COUNT; part++) {
+            ShipParts.State state = game.parts.state(part);
+            if (state == ShipParts.State.CRITICAL || state == ShipParts.State.BROKEN) {
+                return ShipParts.NAMES[part] + " DAMAGED";
+            }
+        }
+        return null;
+    }
+
+    /** Whole seconds left of the reboot after a hit (0 if it is not rebooting). */
+    int rebootSeconds() {
+        return (reboot + GamePanel.TICKS_PER_SECOND - 1) / GamePanel.TICKS_PER_SECOND;
+    }
+
+    /** The ship lost a life: the jolt knocks the autopilot out, and it reboots by itself. */
+    void knockedOut() {
+
+        if (!engaged()) {
+            return;
+        }
+        reboot = REBOOT_TICKS;
+        lastFault = "REBOOTING";
+        if (steering) {
+            letGo();
+        }
+        game.pickupText = "AUTOPILOT KNOCKED OUT: REBOOTING";
+        game.pickupTimer = 90;
+        game.sound.play(SoundManager.Sfx.POWER_DOWN);
+    }
+
+    /** A new battle: nothing carried over from the last one. */
+    void reset() {
+        reboot = 0;
+        lastFault = null;
+        plan = Double.NaN;
+    }
+
+    /** Says when it goes down because of damage, and when it is back. */
+    private void announce(String fault) {
+
+        if (fault == null) {
+            game.pickupText = "AUTOPILOT BACK ONLINE";
+            game.sound.play(SoundManager.Sfx.REBOOT);
+        } else if (!fault.equals("REBOOTING")) {
+            game.pickupText = "AUTOPILOT DOWN: " + fault + ", REPAIR IT TO GET IT BACK";
+            game.sound.play(SoundManager.Sfx.POWER_DOWN);
+        }
+        game.pickupTimer = 100;
     }
 
     /** T: on or off (it has to be fitted in the hangar first). */
@@ -46,6 +127,15 @@ final class Autopilot {
         if (!game.autopilotOn) {
             letGo();
         }
+
+        // Switched on while it is knocked out: it says when it will be back
+        String fault = game.autopilotOn ? fault() : null;
+        lastFault = fault;
+        if ("REBOOTING".equals(fault)) {
+            game.pickupText = "AUTOPILOT ON: REBOOTING, BACK IN " + rebootSeconds() + "s";
+        } else if (fault != null) {
+            game.pickupText = "AUTOPILOT ON: " + fault + ", BACK ONCE IT IS REPAIRED";
+        }
     }
 
     /** The player pressed a movement key: they fly for a moment, then it takes over again. */
@@ -60,14 +150,27 @@ final class Autopilot {
 
     void update() {
 
+        if (reboot > 0 && game.currentState == GamePanel.GameState.PLAYING) {
+            reboot--;
+        }
+
+        // Going down with damage, and coming back, are announced
+        String fault = engaged() ? fault() : null;
+        if (engaged() && !java.util.Objects.equals(fault, lastFault)) {
+            announce(fault);
+        }
+        lastFault = fault;
+
         if (!active()) {
             if (steering) {
                 letGo();
             }
+            plan = Double.NaN;
             return;
         }
         if (handBack > 0) {
             handBack--;
+            plan = Double.NaN;
             return;
         }
         steering = true;
@@ -110,6 +213,11 @@ final class Autopilot {
             if (!Double.isNaN(targetY)) {
                 cost += Math.abs(y - targetY) * 0.5;
             }
+            // It sticks with where it was heading unless somewhere is clearly better: otherwise two
+            // escapes that cost about the same (say, near the edge) make it flip between them and go nowhere
+            if (!Double.isNaN(plan)) {
+                cost += Math.abs(y - plan) * KEEP_PLAN;
+            }
             if (cost < bestCost) {
                 bestCost = cost;
                 bestY = y;
@@ -117,6 +225,7 @@ final class Autopilot {
         }
 
         // 3. Steer there, and keep back from the action
+        plan = bestY;
         p.setMovingUp(bestY < py - 4);
         p.setMovingDown(bestY > py + 4);
         boolean crowded = false;

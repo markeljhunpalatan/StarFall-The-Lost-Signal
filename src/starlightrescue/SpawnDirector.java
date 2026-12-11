@@ -110,6 +110,29 @@ final class SpawnDirector {
         return Math.max(0.5, (1.0 - 0.35 * game.progress()) * Math.max(0.75, 1.0 - 0.1 * minutes));
     }
 
+    /**
+     * How much faster the aliens' and bosses' shots fly by now (1.0 = as fired). They speed up
+     * the longer a game goes on: SHOT_PACE_PER_MINUTE for each minute of the battle, and
+     * SHOT_PACE_PER_STAGE for each boss beaten (Hardcore), mission reached (Adventure), round
+     * cleared (Level) or sector searched (Expedition), up to SHOT_PACE_MAX.
+     */
+    double shotPace() {
+
+        boolean hardcore = game.selectedMode == GamePanel.GameMode.HARDCORE;
+        double minutes = (hardcore ? game.hardcoreTicks : game.missionTicks) / (60.0 * GamePanel.TICKS_PER_SECOND);
+
+        int stage;
+        switch (game.selectedMode) {
+            case HARDCORE:   stage = game.hardcoreBossesDefeated; break;
+            case LEVEL:      stage = game.levelRound; break;
+            case EXPEDITION: stage = (game.expedition != null) ? game.expedition.round : 0; break;
+            default:         stage = game.missionIndex; break;
+        }
+
+        double extra = GamePanel.SHOT_PACE_PER_MINUTE * minutes + GamePanel.SHOT_PACE_PER_STAGE * stage;
+        return 1.0 + Math.max(0.0, Math.min(GamePanel.SHOT_PACE_MAX, extra));
+    }
+
     /** The chance that a spawn brings a second alien (and a smaller chance of a third): it grows with time. */
     double groupChance() {
 
@@ -394,11 +417,8 @@ final class SpawnDirector {
                         game.battle.destroyAsteroid(j, true);
                     }
 
-                    // The splash of a fireball (or an Omega orb's burst) may remove other rocks, so it comes last
+                    // The splash of a fireball may remove other rocks, so it comes last
                     game.battle.impact(bullet);
-                    if (bullet.getWeapon() == Weapon.OMEGA) {
-                        game.weapons.omegaBurst(bullet);
-                    }
                     break;
                 }
             }

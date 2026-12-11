@@ -5,7 +5,7 @@ package starlightrescue;
  *
  *   GUN        the weapon that fired (plasma, arc, fireball, comets, the laser beam
  *              from the orb, the built-in laser cannon's beam, or a max weapon: the
- *              Omega Cannon's orb, the Nova Swarm's stars, the Starfall Lance)
+ *              Tempest Chain's lightning, the Nova Swarm's stars, the Starfall Lance)
  *   CALIBER    CANNONS MK II: each step adds a deeper boom under the shot
  *   SHIP CLASS the ship's class (its upgrades): bigger ships have a deeper voice
  *   CONDITION  how well the cannons are working: a damaged gun rattles, a
@@ -16,7 +16,7 @@ package starlightrescue;
  */
 final class ShotSound {
 
-    enum Gun { PLASMA, ARC, FIREBALL, COMET, OMEGA, BEAM, CANNON_BEAM, NOVA, LANCE }
+    enum Gun { PLASMA, ARC, FIREBALL, COMET, TEMPEST, BEAM, CANNON_BEAM, NOVA, LANCE }
 
     static final int CALIBERS = 4;     // CANNONS MK II steps: 0 - 3
     static final int CLASSES = 7;      // ship classes: 0 - 6

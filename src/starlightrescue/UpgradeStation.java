@@ -107,6 +107,7 @@ final class UpgradeStation {
         game.upgradeMessageTimer = 0;
         game.undoStack.clear();
         game.bay.reset();
+        game.preview.stop();
 
         game.shooting = false;
         game.bullets.clear();

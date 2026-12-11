@@ -5,8 +5,8 @@ package starlightrescue;
  * these, and can switch at any time (C in battle, or SWITCH on the Cannons card
  * in the hangar). The choice is saved with each mode's ship.
  *
- *   OMEGA CANNON    big golden orbs that pierce every alien in their line, then
- *                   burst in a shockwave
+ *   TEMPEST CHAIN   lightning that strikes the nearest target ahead, then leaps
+ *                   to four more, a little weaker each leap (no aiming needed)
  *   NOVA SWARM      five golden stars a volley, each hunting its own alien, which
  *                   split in two when they hit
  *   STARFALL LANCE  hold fire to charge, let go for a beam across the screen that
@@ -14,7 +14,7 @@ package starlightrescue;
  */
 enum MaxWeapon {
 
-    OMEGA_CANNON("Omega Cannon", "piercing orbs", "Golden orbs pierce every alien in their line, then burst in a shockwave"),
+    TEMPEST_CHAIN("Tempest Chain", "chain lightning", "Lightning strikes the nearest alien ahead, then leaps to four more"),
     NOVA_SWARM("Nova Swarm", "hunting stars", "Five stars each hunt their own alien, and split in two when they hit"),
     STARFALL_LANCE("Starfall Lance", "charge beam", "Hold fire to charge, let go: a beam that pierces everything");
 
@@ -34,7 +34,7 @@ enum MaxWeapon {
         return all[(ordinal() + 1) % all.length];
     }
 
-    /** Reads a saved choice back; anything unknown gives the Omega Cannon. */
+    /** Reads a saved choice back; anything unknown (like the old Omega Cannon) gives the Tempest Chain. */
     static MaxWeapon parse(String text) {
 
         if (text != null) {
@@ -45,6 +45,6 @@ enum MaxWeapon {
             }
         }
 
-        return OMEGA_CANNON;
+        return TEMPEST_CHAIN;
     }
 }

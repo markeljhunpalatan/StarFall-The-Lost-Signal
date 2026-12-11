@@ -265,18 +265,18 @@ final class SpaceBattle {
                     }
                 }
 
-                // A fully upgraded cannon fires its laser cannon alongside the Omega Cannon or Nova Swarm
+                // A fully upgraded cannon fires its laser cannon alongside the Tempest Chain or Nova Swarm
                 if (game.upgrades.isMaxed(Upgrades.CANNONS) && game.beamCooldown == 0) {
                     game.weapons.fireLaser(true);
                 }
             }
         }
 
-        // ----- The Omega orbs' shockwaves grow and fade -----
-        for (int i = game.shockwaves.size() - 1; i >= 0; i--) {
-            game.shockwaves.get(i)[2]++;
-            if (game.shockwaves.get(i)[2] > 22) {
-                game.shockwaves.remove(i);
+        // ----- The Tempest Chain's bolts flicker and fade -----
+        for (int i = game.lightning.size() - 1; i >= 0; i--) {
+            game.lightning.get(i)[4]++;
+            if (game.lightning.get(i)[4] >= GamePanel.TEMPEST_FLASH) {
+                game.lightning.remove(i);
             }
         }
 
@@ -355,9 +355,14 @@ final class SpaceBattle {
         }
 
         // ----- Enemy shots move (homing missiles steer toward you) -----
+        // They fly faster the longer the game goes on: each new shot is sped up once (see SpawnDirector.shotPace)
+        double pace = game.spawner.shotPace();
+        announceShotPace(pace);
+
         for (int i = game.enemyBullets.size() - 1; i >= 0; i--) {
 
             BossBullet shot = game.enemyBullets.get(i);
+            shot.pace(pace);
             shot.update(game.player.getCenterX(), game.player.getCenterY());
             if (game.nebulae.slows(shot)) {
                 shot.drag(NebulaDirector.DUST_SHOT_SPEED);   // shots fly slower through a dust cloud
@@ -384,31 +389,6 @@ final class SpaceBattle {
 
                 if (bulletBounds.intersects(enemy.getBounds())) {
 
-                    // An Omega orb goes through aliens (each one once); after its last one it bursts
-                    if (bullet.getWeapon() == Weapon.OMEGA) {
-
-                        if (bullet.hasPierced(enemy)) {
-                            continue;
-                        }
-
-                        int through = bullet.pierce(enemy);
-                        enemy.takeDamage(bullet.getDamage());
-                        impact(bullet);
-
-                        double ex = enemy.getCenterX();
-                        double ey = enemy.getCenterY();
-
-                        if (enemy.isDead()) {
-                            destroyEnemy(enemy, j);
-                        }
-
-                        if (through >= GamePanel.OMEGA_PIERCE) {
-                            game.weapons.omegaBurst(bullet, ex, ey);       // it bursts on its last alien
-                            used = true;
-                        }
-                        continue;
-                    }
-
                     used = true;
                     enemy.takeDamage(bullet.getDamage());
                     impact(bullet);
@@ -430,7 +410,7 @@ final class SpaceBattle {
 
                 if (shot.isDestroyable() && bulletBounds.intersects(shot.getBounds())) {
 
-                    used = bullet.getWeapon() != Weapon.OMEGA;      // an Omega orb ploughs through missiles too
+                    used = true;
                     game.enemyBullets.remove(j);
                     shotBurst(shot);
                     game.sound.play(SoundManager.Sfx.EXPLODE);
@@ -868,6 +848,24 @@ final class SpaceBattle {
         game.sound.play(SoundManager.Sfx.PICKUP);
     }
 
+    /**
+     * Each time the enemy fire gets another 10% faster during a battle, a short message says so
+     * (it waits for any other message to finish). The pace a battle starts at is not announced.
+     */
+    private void announceShotPace(double pace) {
+
+        int step = (int) Math.floor((pace - 1.0) * 10 + 1e-9);
+
+        if (game.shotPaceStep < 0) {
+            game.shotPaceStep = step;
+        } else if (step > game.shotPaceStep && game.pickupTimer == 0) {
+            game.shotPaceStep = step;
+            game.pickupText = "ENEMY FIRE IS GETTING FASTER  (+" + step * 10 + "%)";
+            game.pickupTimer = 90;
+            game.sound.play(SoundManager.Sfx.BAY_BLIP);
+        }
+    }
+
     void hitPlayer() {
 
         // A shield soaks up one hit, and shatters
@@ -890,8 +888,9 @@ final class SpaceBattle {
 
         game.explosions.add(new Explosion(game.player.getCenterX(), game.player.getCenterY(), 0.8));
 
-        // Every hit also damages one part of the ship
+        // Every hit also damages one part of the ship, and knocks the autopilot out for a while
         wearPart(game.parts.randomPart(), game.parts.randomHitDamage());
+        game.autopilot.knockedOut();
 
         if (game.lives <= 0) {
             gameOver();
