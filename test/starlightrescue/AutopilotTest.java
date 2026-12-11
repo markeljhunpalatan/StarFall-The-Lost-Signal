@@ -11,6 +11,7 @@ public class AutopilotTest {
         u.restoreLevels(l);
         for (int i = 0; i < 200 && !u.isTopLevel(); i++) u.addXpSkippingQuests(5000);
         u.ascended = true;          // its level 10 cinematic has already played (see AscensionTest)
+        u.showcased = true;         // and so has its fully-upgraded one (see ShowcaseTest)
     }
 
     static void key(GamePanel p, String stroke) {

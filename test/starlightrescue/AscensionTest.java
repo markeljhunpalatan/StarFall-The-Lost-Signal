@@ -8,7 +8,7 @@ import javax.swing.KeyStroke;
 
 /**
  * The level 10 cinematic (see Ascension): it plays the first time a ship is flown at the top
- * level, or just after the battle in which it got there; no key or click skips it; and it
+ * level, or just after the battle in which it got there; Esc skips it, and no other key or click does; and it
  * plays only once for each ship, which the save remembers.
  * AscensionTest <dir>
  */
@@ -79,11 +79,11 @@ public class AscensionTest {
         Shots.check(p.ascension.tick > 0, "it plays once the screen has faded to black");
         Shots.check(p.ascension.shipName.equals("Hardcore"), "it names the ship (" + p.ascension.shipName + ")");
 
-        // Nothing skips it: every key, clicks all over, and switching to another window
+        // Nothing but Esc skips it: every other key, clicks all over, and switching to another window
         for (int round = 0; round < 3; round++) {
             for (int i = 0; i < 100; i++) p.step();
             int before = p.ascension.tick;
-            int keys = pressEveryKey(p);
+            int keys = ShowcaseTest.pressEveryKeyButEsc(p);
             clickEverywhere(p);
             p.navigation.handleConfirm();
             p.navigation.pauseIfPlaying();
@@ -122,6 +122,35 @@ public class AscensionTest {
         for (int i = 0; i < 60; i++) p.step();
         p.startGame(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);
         Shots.check(p.currentState == GamePanel.GameState.TITLE_CARD, "the next battle does not play it again");
+
+        // ----- Esc skips it: the battle goes on, and it still counts as played -----
+        GamePanel esc = panel();
+        esc.station.setHangarShip(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);
+        topLevel(esc.hangar);
+        esc.startGame(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);
+        untilStarted(esc);
+        for (int i = 0; i < 150; i++) esc.step();
+        int skippedAt = esc.ascension.tick;
+        java.awt.image.BufferedImage note = Shots.paint(esc);
+        int lit = 0;
+        for (int y = 560; y < 592; y++) for (int x = 20; x < 110; x++) if ((note.getRGB(x, y) & 0xFFFFFF) != 0) lit++;
+        Shots.check(lit > 80, "a note in the bottom bar says Esc skips it (" + lit + " pixels)");
+        AutopilotTest.key(esc, "pressed ESCAPE");
+        Shots.check(esc.currentState == GamePanel.GameState.TITLE_CARD && skippedAt < Ascension.TOTAL,
+                    "Esc skips it at tick " + skippedAt + ": straight on to the battle's title card");
+        Shots.check(esc.hangar.ascended, "a skipped film still counts as played");
+        for (int i = 0; i < 400 && esc.currentState != GamePanel.GameState.PLAYING; i++) esc.step();
+        Shots.check(esc.currentState == GamePanel.GameState.PLAYING, "and the battle begins (Esc did not pause it)");
+
+        // Skipped after a game over: back to the game over screen
+        GamePanel over = Shots.battle(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);
+        topLevel(over.hangar);
+        over.currentState = GamePanel.GameState.GAME_OVER;
+        for (int i = 0; i < 200 && over.currentState != GamePanel.GameState.ASCENSION; i++) over.step();
+        for (int i = 0; i < 120 && over.ascension.tick < 60; i++) over.step();
+        AutopilotTest.key(over, "pressed ESCAPE");
+        Shots.check(over.currentState == GamePanel.GameState.GAME_OVER && over.hangar.ascended,
+                    "skipped after a game over: back to the game over screen (" + over.currentState + ")");
 
         // ----- Reaching level 10 during a battle: it waits for the battle to end -----
         GamePanel q = Shots.battle(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);

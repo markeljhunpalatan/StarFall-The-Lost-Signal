@@ -207,6 +207,9 @@ public class Player {
         final double drawWidth;           // how wide it is drawn on screen
         final double drawHeight;
         final float shotHue;              // the ship's main colour (0 - 1): its shots take it (see Bullet)
+        private BufferedImage hdPicture;  // the picture in HD, twice the size, made the first time it is shown large
+        private BufferedImage[] hdNormal; // the flames in HD, the same way (each frame made when first needed)
+        private BufferedImage[] hdTurbo;
 
         private Hull(int model, BufferedImage picture, BufferedImage[] normal, BufferedImage[] turbo, double drawWidth) {
 
@@ -222,6 +225,29 @@ public class Player {
             this.drawHeight = height * scale;
             float main = Sprites.mainHue(picture);
             this.shotHue = (main >= 0) ? main : 0.55f;
+        }
+
+        /** The picture in HD (see Sprites.hd), twice the size. */
+        BufferedImage hd() {
+            if (hdPicture == null && picture != null) {
+                hdPicture = Sprites.hd(picture);
+            }
+            return hdPicture;
+        }
+
+        /** One frame of the engine flame (boosting or not) in HD, twice the size. */
+        BufferedImage hdFlame(boolean boosting, int index) {
+            BufferedImage[] frames = boosting ? turbo : normal;
+            if (boosting && hdTurbo == null) {
+                hdTurbo = new BufferedImage[frames.length];
+            } else if (!boosting && hdNormal == null) {
+                hdNormal = new BufferedImage[frames.length];
+            }
+            BufferedImage[] hd = boosting ? hdTurbo : hdNormal;
+            if (hd[index] == null && frames[index] != null) {
+                hd[index] = Sprites.hd(frames[index]);
+            }
+            return hd[index];
         }
 
         /** The look of a ship class with its hull paint and flame colour, made the first time it is asked for. */
@@ -546,7 +572,15 @@ public class Player {
 
         BufferedImage picture = hull.picture;
 
-        if (picture != null) {
+        if (picture != null && shownLarge(g2)) {
+            // Drawn large (the hangar bay, the paint shop, the cinematics): the HD picture, smoothly
+            Graphics2D hd = (Graphics2D) g2.create();
+            hd.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            hd.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            hd.scale(0.5, 0.5);
+            hd.drawImage(hull.hd(), 0, 0, null);
+            hd.dispose();
+        } else if (picture != null) {
             g2.drawImage(picture, 0, 0, null);
         } else {
             drawFallbackHull(g2);
@@ -607,13 +641,24 @@ public class Player {
         double nozzleY = hull.height * NOZZLE_Y;
 
         int[] offsets = (engines >= 3) ? new int[]{-8, 0, 8} : (engines == 2) ? new int[]{-5, 5} : new int[]{0};
+        boolean large = flame != null && shownLarge(g2);
 
         for (int offset : offsets) {
 
             if (flame != null) {
                 // The flame's bright centre sits just behind the nozzle
-                g2.drawImage(flame, (int) Math.round(nozzleX - 9 - flame.getWidth() / 2.0),
-                             (int) Math.round(nozzleY + offset - flame.getHeight() / 2.0), null);
+                int fx = (int) Math.round(nozzleX - 9 - flame.getWidth() / 2.0);
+                int fy = (int) Math.round(nozzleY + offset - flame.getHeight() / 2.0);
+                if (large) {
+                    Graphics2D hd = (Graphics2D) g2.create();       // drawn large: in HD, like the hull
+                    hd.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                    hd.translate(fx, fy);
+                    hd.scale(0.5, 0.5);
+                    hd.drawImage(hull.hdFlame(turbo, index), 0, 0, null);
+                    hd.dispose();
+                } else {
+                    g2.drawImage(flame, fx, fy, null);
+                }
             } else {
                 g2.setColor(new Color(255, 170, 60, 200));
                 g2.fillOval((int) Math.round(nozzleX - 16), (int) Math.round(nozzleY + offset - 4), 14, 8);
@@ -670,6 +715,19 @@ public class Player {
     /** The colour of the ship's shots: a shot colour from the paint shop, or the hull's own. */
     private float shotHue() {
         return shotPaint.isFactory() ? hull.shotHue : shotPaint.hue;
+    }
+
+    /** The hull's pixel-art picture, as fitted (null if the art is missing). */
+    BufferedImage hullPicture() {
+        return hull.picture;
+    }
+
+    /** Above this many screen pixels for each pixel of its picture, the hull is drawn from its HD picture. */
+    static final double HD_ABOVE = 1.25;
+
+    /** True when the hull (in its own pixels, on "g") is drawn large enough to use its HD picture. */
+    private static boolean shownLarge(Graphics2D g) {
+        return Math.sqrt(Math.abs(g.getTransform().getDeterminant())) > HD_ABOVE;
     }
 
     /** The ship as a flat silhouette in the boost's colour (null if the ship picture is missing). */

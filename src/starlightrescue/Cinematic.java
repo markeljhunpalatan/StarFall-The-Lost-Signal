@@ -78,6 +78,17 @@ final class Cinematic {
         g.fillRect(0, H - h, W, h);
     }
 
+    /** "Esc  Skip" in the bottom bar, once the bars are in (from tick 30) until the film starts fading out ("until"). */
+    static void skipNote(Graphics2D g, int tick, int until) {
+        if (tick < 30 || tick >= until) {
+            return;
+        }
+        UI.keycap(g, "Esc", 24, 567);
+        g.setFont(UI.plain(12f));
+        g.setColor(UI.MUTED);
+        g.drawString("Skip", 70, 583);
+    }
+
     /** Darkened corners, like an old lens (strength 0 - 1). */
     static void vignette(Graphics2D g, float strength) {
 
@@ -295,7 +306,10 @@ final class Cinematic {
     // THE SHIP IN THE WORMHOLE'S PULL
     // ---------------------------------------------------------------
 
-    private static BufferedImage shipBuffer;
+    private static BufferedImage shipBuffer;                     // the ship, drawn by paintShip...
+    private static int res = 1;                                  // ...at this many pixels to one of the film's, so it stays sharp when shown large
+    private static final BufferedImage[] BUFFERS = new BufferedImage[5];
+    private static BufferedImage auraBuffer;                     // the gold glow round the ship, laid out by goldAura
 
     /**
      * The ship at (x, y) facing right, at a scale, stretched along its flight ("stretch",
@@ -309,10 +323,10 @@ final class Cinematic {
         }
 
         // The ship, drawn once into a buffer...
-        paintShip(ship);
+        paintShip(ship, Math.max(sx(scale, stretch), scale));
 
         // ...then placed: stretched, split and faded
-        double sx = scale * (1 + stretch * 2.4);
+        double sx = sx(scale, stretch);
         double sy = scale * (1 - Math.min(0.8, stretch * 0.55));
         Graphics2D sg = (Graphics2D) g.create();
         sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -329,17 +343,29 @@ final class Cinematic {
         sg.dispose();
     }
 
-    /** Draws the ship into the buffer, centred on (80, 55). */
-    private static void paintShip(Player ship) {
+    private static double sx(double scale, double stretch) {
+        return scale * (1 + stretch * 2.4);
+    }
 
-        if (shipBuffer == null) {
-            shipBuffer = new BufferedImage(160, 110, BufferedImage.TYPE_INT_ARGB);
+    /**
+     * Draws the ship into the buffer, centred on (80, 55) in the film's pixels. The buffer has
+     * as many pixels as the ship will be shown at ("scale", up to 4), so a ship shown large is
+     * drawn at that size (in HD, see Player.draw) instead of being blown up.
+     */
+    private static void paintShip(Player ship, double scale) {
+
+        res = Math.max(1, Math.min(4, (int) Math.ceil(scale - 0.05)));
+        if (BUFFERS[res] == null) {
+            BUFFERS[res] = new BufferedImage(160 * res, 110 * res, BufferedImage.TYPE_INT_ARGB);
         }
+        shipBuffer = BUFFERS[res];
         Graphics2D b = shipBuffer.createGraphics();
         b.setComposite(AlphaComposite.Clear);
         b.fillRect(0, 0, shipBuffer.getWidth(), shipBuffer.getHeight());
         b.setComposite(AlphaComposite.SrcOver);
+        b.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         b.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        b.scale(res, res);
         b.translate(80, 55);
         ship.placeAt(-30, -20);
         ship.draw(b);
@@ -356,12 +382,12 @@ final class Cinematic {
         if (scale <= 0.02) {
             return;
         }
-        paintShip(ship);
+        paintShip(ship, scale);
         AffineTransform t = new AffineTransform();
         t.translate(x, y);
         t.rotate(angle);
-        t.scale(scale * flip, scale);
-        t.translate(-80, -55);
+        t.scale(scale * flip / res, scale / res);
+        t.translate(-80 * res, -55 * res);
         Graphics2D sg = (Graphics2D) g.create();
         sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         sg.drawImage(shipBuffer, t, null);
@@ -378,7 +404,7 @@ final class Cinematic {
         if (alpha <= 0.01 || scale <= 0.02) {
             return;
         }
-        paintShip(ship);
+        paintShip(ship, scale);
         RescaleOp gold = new RescaleOp(new float[]{0.55f, 0.45f, 0.15f, 1f}, new float[]{120f, 90f, 10f, 0f}, null);
         Graphics2D sg = (Graphics2D) g.create();
         sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -396,18 +422,29 @@ final class Cinematic {
         if (alpha <= 0.01 || scale <= 0.02) {
             return;
         }
-        paintShip(ship);
+        paintShip(ship, 1);                 // a soft glow needs no HD
         BufferedImage shape = silhouette(new Color(255, 196, 70));
-        Graphics2D sg = (Graphics2D) g.create();
-        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+
+        // The outline is laid out at the ship's own size (16 copies, a little out in every
+        // direction), then the whole glow is drawn once at the scale it is shown
+        if (auraBuffer == null) {
+            auraBuffer = new BufferedImage(shape.getWidth(), shape.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        }
+        Graphics2D ag = auraBuffer.createGraphics();
+        ag.setComposite(AlphaComposite.Clear);
+        ag.fillRect(0, 0, auraBuffer.getWidth(), auraBuffer.getHeight());
+        ag.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         for (int ring = 2; ring >= 1; ring--) {
-            double out = ring * 1.6 * scale;
-            sg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha * (ring == 1 ? 0.55 : 0.28))));
+            ag.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha * (ring == 1 ? 0.8 : 0.45))));
             for (int k = 0; k < 8; k++) {
                 double a = k * Math.PI / 4;
-                place(sg, shape, x + Math.cos(a) * out, y + Math.sin(a) * out, scale, scale);
+                ag.drawImage(shape, AffineTransform.getTranslateInstance(Math.cos(a) * ring * 1.6, Math.sin(a) * ring * 1.6), null);
             }
         }
+        ag.dispose();
+        Graphics2D sg = (Graphics2D) g.create();
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        place(sg, auraBuffer, x, y, scale, scale);
         sg.dispose();
     }
 
@@ -420,13 +457,13 @@ final class Cinematic {
         if (sweep <= 0 || sweep >= 1 || scale <= 0.02) {
             return;
         }
-        paintShip(ship);
+        paintShip(ship, Math.min(scale, 2));        // twice the detail is plenty for a passing shine, and quicker
         RescaleOp gold = new RescaleOp(new float[]{0.5f, 0.42f, 0.12f, 1f}, new float[]{140f, 105f, 20f, 0f}, null);
         BufferedImage shine = gold.filter(shipBuffer, null);
         Graphics2D b = shine.createGraphics();
         b.setComposite(AlphaComposite.DstIn);         // keep the gold only inside the band
         float cx = (float) (shine.getWidth() * (1.2 - 1.4 * sweep));
-        b.setPaint(new LinearGradientPaint(cx - 26, 0, cx + 26, 30, new float[]{0f, 0.5f, 1f},
+        b.setPaint(new LinearGradientPaint(cx - 26 * res, 0, cx + 26 * res, 30 * res, new float[]{0f, 0.5f, 1f},
             new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), new Color(0, 0, 0, 0)}));
         b.fillRect(0, 0, shine.getWidth(), shine.getHeight());
         b.dispose();
@@ -452,8 +489,8 @@ final class Cinematic {
     private static void place(Graphics2D g, BufferedImage img, double x, double y, double sx, double sy) {
         AffineTransform t = new AffineTransform();
         t.translate(x, y);
-        t.scale(sx, sy);
-        t.translate(-80, -55);
+        t.scale(sx / res, sy / res);
+        t.translate(-80 * res, -55 * res);
         g.drawImage(img, t, null);
     }
 

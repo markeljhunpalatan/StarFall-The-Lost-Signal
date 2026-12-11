@@ -175,6 +175,7 @@ final class MusicDirector {
             case WARP:
             case FINALE:
             case ASCENSION:
+            case SHOWCASE:
                 track = SoundManager.Track.OPENING;   // the story pages, the wormhole flight and the ending
                 break;
 

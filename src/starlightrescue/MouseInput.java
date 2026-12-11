@@ -80,8 +80,8 @@ final class MouseInput {
             @Override
             public void mousePressed(MouseEvent e) {
 
-                if (game.transitions.covering() || game.ascension.playing()) {
-                    return;             // the new screen is not shown yet (see Transitions), or the level 10 cinematic is playing
+                if (game.transitions.covering() || game.filmPlaying()) {
+                    return;             // the new screen is not shown yet (see Transitions), or a cinematic is playing (only Esc skips one)
                 }
 
                 if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && game.planetLevel.briefing) {
@@ -106,8 +106,8 @@ final class MouseInput {
 
     void handleClick(int x, int y) {
 
-        // The level 10 cinematic cannot be skipped: a click does nothing while it plays
-        if (game.ascension.playing()) {
+        // A click does nothing while a cinematic plays (Esc skips it)
+        if (game.filmPlaying()) {
             return;
         }
 

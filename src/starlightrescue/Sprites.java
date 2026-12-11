@@ -57,6 +57,73 @@ final class Sprites {
     }
 
     /**
+     * An HD copy of a pixel-art picture, twice its size, for drawing it large (the hangar
+     * bay, the paint shop and the cinematics): its pixels are smoothed out the way pixel-art
+     * upscalers do it (Scale2x, twice, to four times the size), then shrunk back to twice the
+     * size, which softens the remaining steps into clean edges. Corners and curves come out
+     * round instead of blocky, and nothing is blurred.
+     */
+    static BufferedImage hd(BufferedImage source) {
+
+        if (source == null) {
+            return null;
+        }
+        BufferedImage four = scale2x(scale2x(source));
+        int w = source.getWidth() * 2;
+        int h = source.getHeight() * 2;
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                // The average of the 2x2 pixels under this one (colours weighted by how solid they are)
+                int a = 0, r = 0, g = 0, b = 0;
+                for (int dy = 0; dy < 2; dy++) {
+                    for (int dx = 0; dx < 2; dx++) {
+                        int c = four.getRGB(x * 2 + dx, y * 2 + dy);
+                        int ca = (c >>> 24) & 255;
+                        a += ca;
+                        r += ((c >> 16) & 255) * ca;
+                        g += ((c >> 8) & 255) * ca;
+                        b += (c & 255) * ca;
+                    }
+                }
+                if (a > 0) {
+                    out.setRGB(x, y, ((a / 4) << 24) | ((r / a) << 16) | ((g / a) << 8) | (b / a));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Scale2x: each pixel becomes four, following the picture's own edges (no new colours). */
+    private static BufferedImage scale2x(BufferedImage in) {
+
+        int w = in.getWidth();
+        int h = in.getHeight();
+        BufferedImage out = new BufferedImage(w * 2, h * 2, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int e = in.getRGB(x, y);
+                int up = (y > 0) ? in.getRGB(x, y - 1) : e;
+                int down = (y < h - 1) ? in.getRGB(x, y + 1) : e;
+                int left = (x > 0) ? in.getRGB(x - 1, y) : e;
+                int right = (x < w - 1) ? in.getRGB(x + 1, y) : e;
+                int e0 = e, e1 = e, e2 = e, e3 = e;
+                if (up != down && left != right) {
+                    e0 = (left == up) ? left : e;
+                    e1 = (up == right) ? right : e;
+                    e2 = (left == down) ? left : e;
+                    e3 = (down == right) ? right : e;
+                }
+                out.setRGB(x * 2, y * 2, e0);
+                out.setRGB(x * 2 + 1, y * 2, e1);
+                out.setRGB(x * 2, y * 2 + 1, e2);
+                out.setRGB(x * 2 + 1, y * 2 + 1, e3);
+            }
+        }
+        return out;
+    }
+
+    /**
      * The picture cropped to the pixels that are actually drawn. The shot pictures
      * have wide empty margins, so without this a bolt is only a few pixels big.
      */

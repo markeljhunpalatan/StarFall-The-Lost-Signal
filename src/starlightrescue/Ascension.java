@@ -2,9 +2,9 @@ package starlightrescue;
 
 /**
  * The level 10 cinematic: the first time a ship is flown at the top level, a short film
- * plays to mark it (see AscensionScene for the pictures). It cannot be skipped: every key
- * and click is ignored until it ends (see KeyboardInput and MouseInput), and it plays only
- * once for each ship (the ship remembers it, see Upgrades.ascended).
+ * plays to mark it (see AscensionScene for the pictures). Esc skips it; every other key and
+ * click is ignored until it ends (see KeyboardInput and MouseInput). It plays only once for
+ * each ship, and a skipped film counts (the ship remembers it, see Upgrades.ascended).
  *
  * It plays at a calm moment, never in the middle of a fight:
  *   - as the intro to a battle, before the title card, if the ship flying it is at the top
@@ -125,6 +125,14 @@ final class Ascension {
         }
 
         if (tick >= TOTAL) {
+            finish();
+        }
+    }
+
+    /** Esc: the film ends here (it still counts as played), and the game goes on. */
+    void skip() {
+        if (playing()) {
+            game.sound.play(SoundManager.Sfx.CLICK);
             finish();
         }
     }

@@ -146,7 +146,8 @@ public class GamePanel extends JPanel {
         SCAN,           // Expedition: in orbit, scanning the planet for starships
         OUTFIT,         // Expedition: blaster upgrades and allies
         PLANET,         // Expedition: on foot, on the planet (see PlanetLevel)
-        ASCENSION       // the level 10 cinematic: plays once for each ship, and cannot be skipped (see Ascension)
+        ASCENSION,      // the level 10 cinematic: plays once for each ship, and only Esc skips it (see Ascension)
+        SHOWCASE        // the fully-upgraded cinematic, in the hangar: plays once for each ship, and only Esc skips it (see Showcase)
     }
 
     /**
@@ -253,6 +254,7 @@ public class GamePanel extends JPanel {
     final transient PaintShop paintShop = new PaintShop(this);
     final transient BossRush bossRush = new BossRush(this);
     final transient Ascension ascension = new Ascension(this);      // the level 10 cinematic
+    final transient Showcase showcase = new Showcase(this);         // the fully-upgraded cinematic
     final transient Bounties bounties = new Bounties(this);
     final transient SpawnDirector spawner = new SpawnDirector(this);
     final transient BossDirector bosses = new BossDirector(this);
@@ -705,6 +707,8 @@ public class GamePanel extends JPanel {
                     updateWarp();
                 } else if (currentState == GameState.ASCENSION) {
                     ascension.update();
+                } else if (currentState == GameState.SHOWCASE) {
+                    showcase.update();
                 } else if (currentState == GameState.FINALE) {
                     expeditionFlow.updateFinale();
                 } else if (currentState == GameState.TAKEOFF) {
@@ -719,6 +723,7 @@ public class GamePanel extends JPanel {
                     completeTimer++;
                 }
                 ascension.watchForCalm();       // a ship that reached level 10 in the battle just ended plays its cinematic
+                showcase.watchHangar();         // a ship whose last upgrade has just been fitted plays its cinematic
             }
 
             if (upgradeMessageTimer > 0) {
@@ -729,8 +734,11 @@ public class GamePanel extends JPanel {
                 resetConfirmTimer--;
             }
 
-            // Achievement pop-ups play one after another, each with a chime
-            if (toastTimer > 0) {
+            // Achievement pop-ups play one after another, each with a chime (one that comes up as a
+            // cinematic starts waits for it to end: see AchievementsScreen.drawAchievementToast)
+            if (filmPlaying()) {
+                // held
+            } else if (toastTimer > 0) {
                 toastTimer--;
             } else if (!toasts.isEmpty()) {
                 currentToast = toasts.poll();
@@ -888,6 +896,20 @@ public class GamePanel extends JPanel {
     /** The ship and wallet of a mode (for LEVEL, of one difficulty). */
     Upgrades profileFor(GameMode mode, Difficulty difficulty) {
         return (mode == GameMode.LEVEL) ? levelProfiles.get(difficulty) : profiles.get(mode);
+    }
+
+    /** True while a cinematic is playing (level 10, or fully upgraded): keys and clicks do nothing, but Esc skips it. */
+    boolean filmPlaying() {
+        return ascension.playing() || showcase.playing();
+    }
+
+    /** Esc during a cinematic: it ends there (it still counts as played). */
+    void skipFilm() {
+        if (ascension.playing()) {
+            ascension.skip();
+        } else if (showcase.playing()) {
+            showcase.skip();
+        }
     }
 
     /** The name of the ship the hangar shows, e.g. "Adventure" or "Easy level". */

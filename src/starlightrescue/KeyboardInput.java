@@ -65,8 +65,13 @@ final class KeyboardInput {
                 public void actionPerformed(ActionEvent e) {
                     // A key pressed while a transition still hides the new screen would act on a
                     // screen you cannot see yet, so it is ignored (letting go of a key always counts).
-                    // The level 10 cinematic cannot be skipped: no key does anything while it plays.
-                    if (!stroke.isOnKeyRelease() && (game.transitions.covering() || game.ascension.playing())) {
+                    // Esc skips a cinematic (level 10, or fully upgraded); no other key does anything while one plays.
+                    if (!stroke.isOnKeyRelease() && stroke.getKeyCode() == KeyEvent.VK_ESCAPE
+                            && game.filmPlaying() && !game.transitions.covering()) {
+                        game.skipFilm();
+                        return;
+                    }
+                    if (!stroke.isOnKeyRelease() && (game.transitions.covering() || game.filmPlaying())) {
                         return;
                     }
                     for (Runnable r : new ArrayList<>(run)) {

@@ -22,7 +22,7 @@ import java.util.Random;
  *   NOW OPEN     the ship moves aside and what a top-level ship can now do is listed, one
  *                row at a time; then it fires its engines and is gone, and the screen goes dark
  *
- * There is no "to skip" note: it cannot be skipped.
+ * Esc skips it: a note in the bottom bar says so.
  */
 final class AscensionScene {
 
@@ -119,6 +119,7 @@ final class AscensionScene {
 
         Cinematic.vignette(g, 0.8f);
         Cinematic.bars(g, Math.min(1.0, tick / 30.0));
+        Cinematic.skipNote(g, tick, Ascension.TOTAL - 40);
 
         // In from black at the start, and out to black at the end
         if (tick < 40) {

@@ -208,8 +208,8 @@ final class AchievementsScreen extends Screen {
      */
     void drawAchievementToast(Graphics2D g) {
 
-        if (game.toastTimer <= 0 || game.currentToast == null) {
-            return;
+        if (game.toastTimer <= 0 || game.currentToast == null || game.filmPlaying()) {
+            return;             // nothing to show, or a cinematic is playing: it carries on afterwards
         }
 
         Achievements.Achievement a = game.currentToast;
