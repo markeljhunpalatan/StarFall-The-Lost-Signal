@@ -9,7 +9,7 @@ import java.awt.image.BufferedImage;
 import java.util.Random;
 
 /**
- * The giant that guards a planet's arena (Expedition mode). There are eight kinds, each
+ * The giant that guards a planet's arena (Expedition mode). There are nine kinds, each
  * with its own way of fighting, its own toughness and its own power:
  *
  *   BEHEMOTH         - a different beast on every world (see Behemoth)
@@ -21,6 +21,8 @@ import java.util.Random;
  *   COIL_SERPENT     - coiled on the arena floor: its head strikes and breathes, its tail
  *                      sweeps the ground, and only its head takes full damage (CoilSerpent)
  *   BONE_DRAKE       - a winged dragon: breath, wing gusts, and dives from the sky (BoneDrake)
+ *   MIMIC            - a shapeshifter wearing her face, once in an expedition: it copies your
+ *                      blaster and your dash, and sends copies of her at you (Mimic)
  *
  * This class holds what they all share: health and how hard they hit (from the planet's
  * danger, the blaster's upgrades and their kind), being enraged below 40% health,
@@ -39,7 +41,8 @@ abstract class PlanetBoss extends GroundUnit {
         CRYSTAL_COLOSSUS ("Crystal Colossus", "Crystal armour soaks up shots: break it, then strike while it's stunned", 1.00, 1.30),
         SHADE_STALKER    ("Shade Stalker",    "Fragile but deadly: it blinks about, lunges, and sends shadow copies",     0.75, 1.35),
         COIL_SERPENT     ("Coil Serpent",     "Coiled on the floor: it strikes, breathes and sweeps its tail. Aim for its head", 1.20, 1.15),
-        BONE_DRAKE       ("Bone Drake",       "A winged dragon: it breathes, buffets you with its wings and dives from the sky", 1.25, 1.25);
+        BONE_DRAKE       ("Bone Drake",       "A winged dragon: it breathes, buffets you with its wings and dives from the sky", 1.25, 1.25),
+        MIMIC            ("Mimic",            "It wears her face: it copies your blaster and your dash, and sends copies of her at you", 0.95, 1.10);
 
         final String title;
         final String about;
@@ -73,13 +76,14 @@ abstract class PlanetBoss extends GroundUnit {
             case SHADE_STALKER:    return new ShadeStalker(planet, x, blasterTotal);
             case COIL_SERPENT:     return new CoilSerpent(planet, x, blasterTotal);
             case BONE_DRAKE:       return new BoneDrake(planet, x, blasterTotal);
+            case MIMIC:            return new Mimic(planet, x, blasterTotal);
             default:               return new Behemoth(planet, x, blasterTotal);
         }
     }
 
     /** Health grows with the planet's danger, and with the blaster's upgrades so the fight stays a fight. */
     static int healthFor(Planet planet, int blasterTotal, Type type) {
-        return (int) Math.round((420 + 150 * planet.danger) * (1 + 0.15 * (blasterTotal - 4)) * type.toughness);
+        return (int) Math.round((420 + 150 * planet.danger) * (1 + 0.15 * (blasterTotal - 4)) * type.toughness * GamePanel.EASE_BOSS_HEALTH);
     }
 
     // The usual rhythm of a fight: move, wind up (glowing, so you can see it coming), attack, rest

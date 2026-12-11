@@ -88,7 +88,7 @@ final class NebulaDirector {
     void update() {
 
         if (nebula == null) {
-            boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0;
+            boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0 || game.bossIncoming > 0;
             if (!bossBusy && --nextIn <= 0) {
                 Nebula next = ready;
                 if (next != null) {

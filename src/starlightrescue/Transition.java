@@ -104,15 +104,16 @@ abstract class Transition {
         int fromDepth = menuDepth(from);
         int toDepth = menuDepth(to);
 
-        // From one menu to another: the old one breaks into pixels and fades away
-        if (fromDepth >= 0 && toDepth >= 0 && sameGroup(from, to)) {
+        // From one menu to another: the old one breaks into pixels and fades away.
+        // The radar is a menu too: opening it is not a jump yet (the jump comes when you launch,
+        // so it plays once, not once to reach the radar and again to leave it)
+        if (fromDepth >= 0 && toDepth >= 0 && (sameGroup(from, to) || to == GamePanel.GameState.RADAR)) {
             return new Pixelate(toDepth >= fromDepth);
         }
 
         // Starting a run from the menus: a jump to hyperspace
         if (fromDepth >= 0 && (to == GamePanel.GameState.TITLE_CARD
-                || to == GamePanel.GameState.STORY
-                || to == GamePanel.GameState.RADAR)) {
+                || to == GamePanel.GameState.STORY)) {
             return new HyperJump();
         }
 

@@ -249,6 +249,18 @@ final class KeyboardInput {
                 }
             });
         }
+
+        // 7 buys the AUTOPILOT in the hangar, SHIFT + 7 sells it
+        bind("pressed 7", () -> {
+            if (game.currentState == GamePanel.GameState.UPGRADE) {
+                game.station.buyAutopilot();
+            }
+        });
+        bindExact("shift pressed 7", () -> {
+            if (game.currentState == GamePanel.GameState.UPGRADE) {
+                game.station.sellAutopilot();
+            }
+        });
     }
 
     /** A direction key in the menus: pages, ships, the spawn amount, the radar's planets. */
@@ -310,6 +322,7 @@ final class KeyboardInput {
         bindAction(Controls.Action.UP,
             () -> {
                 if (game.currentState == GamePanel.GameState.PLAYING) {
+                    game.autopilot.playerSteered();         // (a movement key takes over from the autopilot for a moment)
                     game.player.setMovingUp(true);
                 } else if (game.currentState == GamePanel.GameState.PLANET) {
                     game.planetLevel.explorer.pressJump();
@@ -327,6 +340,7 @@ final class KeyboardInput {
         bindAction(Controls.Action.DOWN,
             () -> {
                 if (game.currentState == GamePanel.GameState.PLAYING) {
+                    game.autopilot.playerSteered();         // (a movement key takes over from the autopilot for a moment)
                     game.player.setMovingDown(true);
                 } else if (game.currentState == GamePanel.GameState.PLANET) {
                     game.planetLevel.explorer.dropKey = true;
@@ -344,6 +358,7 @@ final class KeyboardInput {
         bindAction(Controls.Action.LEFT,
             () -> {
                 if (game.currentState == GamePanel.GameState.PLAYING) {
+                    game.autopilot.playerSteered();         // (a movement key takes over from the autopilot for a moment)
                     game.player.setMovingLeft(true);
                 } else if (game.currentState == GamePanel.GameState.PLANET) {
                     game.planetLevel.explorer.left = true;
@@ -361,6 +376,7 @@ final class KeyboardInput {
         bindAction(Controls.Action.RIGHT,
             () -> {
                 if (game.currentState == GamePanel.GameState.PLAYING) {
+                    game.autopilot.playerSteered();         // (a movement key takes over from the autopilot for a moment)
                     game.player.setMovingRight(true);
                 } else if (game.currentState == GamePanel.GameState.PLANET) {
                     game.planetLevel.explorer.right = true;
@@ -381,7 +397,11 @@ final class KeyboardInput {
                 if (game.currentState == GamePanel.GameState.PLAYING) {
                     game.shooting = true;
                 } else if (game.currentState == GamePanel.GameState.PLANET) {
-                    game.planetLevel.explorer.aiming = false;        // the keyboard fires straight ahead
+                    if (game.planetLevel.briefing) {
+                        game.planetLevel.closeBriefing();               // the first press closes the controls card
+                        return;
+                    }
+                    game.planetLevel.explorer.aiming = false;        // without the mouse the blaster auto-aims
                     game.planetLevel.explorer.fire = true;
                 }
             },
@@ -403,13 +423,16 @@ final class KeyboardInput {
 
         // RELOAD early
         bindAction(Controls.Action.RELOAD, () -> {
-            if (game.currentState == GamePanel.GameState.PLAYING) {
-                game.weapons.startManualReload();
+            if (game.currentState == GamePanel.GameState.PLAYING && !game.weapons.dropLaser()) {
+                game.weapons.startManualReload();               // (while the laser lasts, reload puts it away instead)
             }
         }, null);
 
         // SWITCH the max weapon (once CANNONS is fully upgraded), in battle or in the hangar
         bindAction(Controls.Action.SWITCH_WEAPON, () -> {
+            if (game.weapons.dropLaser()) {
+                return;                                         // while the laser lasts, the switch key puts it away
+            }
             if (game.currentState == GamePanel.GameState.PLAYING || game.currentState == GamePanel.GameState.UPGRADE) {
                 game.weapons.cycleMaxWeapon();
             }
@@ -429,6 +452,13 @@ final class KeyboardInput {
         }, null);
 
         bindAction(Controls.Action.PAUSE, game.navigation::togglePause, null);
+
+        // AUTOPILOT on / off (once it is fitted in the hangar)
+        bindAction(Controls.Action.AUTOPILOT, () -> {
+            if (game.currentState == GamePanel.GameState.PLAYING) {
+                game.autopilot.toggle();
+            }
+        }, null);
 
         // MUTE / unmute everything
         bindAction(Controls.Action.MUTE, () -> {

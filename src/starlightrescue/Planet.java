@@ -59,6 +59,7 @@ final class Planet {
     final double hueShift;          // how far this planet's colours are turned from the biome's
     final int danger;               // 1 (calm) - 5 (deadly)
     final boolean herShip;          // her ship is down there
+    final boolean decoy;            // the Mimic waits down there, wearing her face (see Mimic)
     int signal;                     // how strong her signal looks on the radar: 0 none, 1 faint, 2 clear, 3 strong
     final List<Critter.Kind> roster;
     final long monsterSeed;
@@ -75,9 +76,15 @@ final class Planet {
     private final Map<Integer, BufferedImage> portraits = new HashMap<>();
 
     Planet(long seed, int round, boolean herShip) {
+        this(seed, round, herShip, false);
+    }
+
+    /** A planet; decoy means the Mimic is down there, copying her signal (once in an expedition). */
+    Planet(long seed, int round, boolean herShip, boolean decoy) {
 
         this.seed = seed;
         this.herShip = herShip;
+        this.decoy = decoy && !herShip;
         Random r = new Random(seed);
 
         name = START[r.nextInt(START.length)] + MIDDLE[r.nextInt(MIDDLE.length)]
@@ -118,10 +125,11 @@ final class Planet {
         PlanetBoss.Type[] others = {PlanetBoss.Type.BROOD_MOTHER, PlanetBoss.Type.STORM_RAY, PlanetBoss.Type.SAND_WYRM,
                                     PlanetBoss.Type.CRYSTAL_COLOSSUS, PlanetBoss.Type.SHADE_STALKER,
                                     PlanetBoss.Type.COIL_SERPENT, PlanetBoss.Type.BONE_DRAKE};
-        monsterType = (r.nextInt(100) < 25) ? PlanetBoss.Type.BEHEMOTH : others[r.nextInt(others.length)];
+        PlanetBoss.Type kind = (r.nextInt(100) < 25) ? PlanetBoss.Type.BEHEMOTH : others[r.nextInt(others.length)];
         String adjective = MONSTER_ADJECTIVE[r.nextInt(MONSTER_ADJECTIVE.length)];
         String noun = MONSTER_NOUN[r.nextInt(MONSTER_NOUN.length)];
-        monsterName = "The " + adjective + " " + (monsterType == PlanetBoss.Type.BEHEMOTH ? noun : monsterType.title);
+        monsterType = this.decoy ? PlanetBoss.Type.MIMIC : kind;         // (the same numbers are drawn either way)
+        monsterName = this.decoy ? Mimic.NAME : "The " + adjective + " " + (kind == PlanetBoss.Type.BEHEMOTH ? noun : kind.title);
 
         // Dangers on the surface: none or one early on, up to three far out
         List<Condition> pool = new ArrayList<>(java.util.Arrays.asList(Condition.values()));
@@ -163,6 +171,15 @@ final class Planet {
      * ring (if it has one) and moons. Each size is painted once, then kept.
      */
     void drawPortrait(Graphics2D g, int cx, int cy, int r, int tick) {
+        drawPortrait(g, cx, cy, r, tick, false);
+    }
+
+    /** The same, turning slowly on its axis as the ticks go by (behind the flights). */
+    void drawTurning(Graphics2D g, int cx, int cy, int r, int tick) {
+        drawPortrait(g, cx, cy, r, tick, true);
+    }
+
+    private void drawPortrait(Graphics2D g, int cx, int cy, int r, int tick, boolean turning) {
 
         if (rings) {
             drawRing(g, cx, cy, r, true);
@@ -171,7 +188,7 @@ final class Planet {
         if (portraits.size() > 24) {
             portraits.clear();                  // (a planet drawn at many sizes, as it flies past)
         }
-        BufferedImage disc = portraits.computeIfAbsent(r, this::paintDisc);
+        BufferedImage disc = turning ? turningDisc(r, tick) : portraits.computeIfAbsent(r, size -> paintDisc(size, 0));
         Graphics2D d = (Graphics2D) g.create();
         d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         d.drawImage(disc, cx - r, cy - r, r * 2, r * 2, null);
@@ -219,7 +236,29 @@ final class Planet {
     }
 
     /** The globe at low resolution (2 x 2 pixels each), coloured by its biome and lit from the upper left. */
-    private BufferedImage paintDisc(int r) {
+    // The turning picture (see drawTurning): its size, and how far round it shows
+    private BufferedImage turned;
+    private int turnedSize = -1;
+    private int turnedStep = -1;
+
+    /**
+     * The globe turned as far as it has got by this tick. It turns in steps of one of its
+     * pixels at the middle, so it is only painted again when it has moved that far.
+     */
+    private BufferedImage turningDisc(int r, int tick) {
+
+        double step = 2.0 / Math.max(8, r);
+        int steps = (int) (tick * (2 * Math.PI / SpaceBackground.TURN_TICKS) / step);   // (its surface never repeats, so no seam)
+        if (turned == null || r != turnedSize || steps != turnedStep) {
+            turned = paintDisc(r, steps * step);
+            turnedSize = r;
+            turnedStep = steps;
+        }
+        return turned;
+    }
+
+    /** Paints the globe, turned by spin (in radians: its surface moves left to right as it grows). */
+    private BufferedImage paintDisc(int r, double spin) {
 
         int n = Math.max(8, r);                 // the low-resolution picture is r pixels across (r = half of 2r)
         BufferedImage img = new BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB);
@@ -239,7 +278,7 @@ final class Planet {
                 double dz = Math.sqrt(1 - d2);
 
                 // Surface: banded for dunes and storms, patchy for the others
-                double u = Math.atan2(dx, dz) + 3.0;
+                double u = Math.atan2(dx, dz) + 3.0 - spin;
                 double v = dy;
                 double pattern = (biome == Biome.DUNE || biome == Biome.EMBER)
                     ? noise(v * 6 + noise(u * 2, v * 2) * 0.8, u * 0.7)

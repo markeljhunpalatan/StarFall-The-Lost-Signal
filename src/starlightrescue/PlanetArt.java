@@ -37,6 +37,11 @@ final class PlanetArt {
     private static int[] surface;   // the whole planet's map, made the first time it is needed
     private static final Map<Integer, BufferedImage> discs = new HashMap<>();
     private static final Map<Integer, BufferedImage> glows = new HashMap<>();
+    private static final Map<Integer, Globe> globes = new HashMap<>();
+
+    /** The sizes of the turning Earth behind the battles: close by at the start, and further off. */
+    static final int NEAR_RADIUS = 210;
+    static final int FAR_RADIUS = 72;
 
     private PlanetArt() { }
 
@@ -60,6 +65,17 @@ final class PlanetArt {
             disc(r);
             glow(r);
         }
+        globe(NEAR_RADIUS);                      // and the turning Earth behind the battles
+        globe(FAR_RADIUS);
+    }
+
+    /**
+     * The Earth at radius r as a globe that turns on its axis (behind the battles; see Globe),
+     * lit the same way as the still pictures. Kept once it is made.
+     */
+    static synchronized Globe globe(int r) {
+        return globes.computeIfAbsent(r, k -> new Globe(surface(), MAP_WIDTH, MAP_HEIGHT, k,
+                                                        LIGHT_X, -LIGHT_Y, LIGHT_Z, 0.07, 0.8, 0));
     }
 
     /** The soft blue glow round the planet at one of SIZES, kept once it is made. It is centred, a bit wider than the planet. */

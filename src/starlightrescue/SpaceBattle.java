@@ -125,11 +125,13 @@ final class SpaceBattle {
     /** True while nothing can hurt the player (just hit, boosting, or a boss is exploding). */
     boolean invulnerable() {
 
-        return game.damageCooldown > 0 || game.player.isBoosting() || game.bossDeathTimer > 0 || game.overdriveTimer > 0;
+        return game.damageCooldown > 0 || game.player.isBoosting() || game.bossDeathTimer > 0 || game.overdriveTimer > 0
+            || (game.boss != null && game.boss.isEntering());          // nothing can hurt you during a boss's entrance
     }
 
     void updateGame() {
 
+        game.autopilot.update();            // (it only steers while it is fitted and switched on)
         game.player.update();
 
         // ----- Count down timers -----
@@ -137,8 +139,9 @@ final class SpaceBattle {
         if (game.shotCooldown > 0)       game.shotCooldown--;
         if (game.rapidTimer > 0)         game.rapidTimer--;
         if (game.shieldTimer > 0)        game.shieldTimer--;
-        if (game.bannerTimer > 0 && game.warningTimer == 0) game.bannerTimer--;   // a banner waits while a boss's warning shows
+        if (game.bannerTimer > 0 && game.warningTimer == 0 && game.bossIncoming == 0) game.bannerTimer--;   // a banner waits while a boss's warning shows
         if (game.warningTimer > 0)       game.warningTimer--;
+        if (game.bossFlash > 0)          game.bossFlash--;
         if (game.radioTimer > 0)         game.radioTimer--;
         if (game.pickupTimer > 0)        game.pickupTimer--;
         if (game.shakeTimer > 0)         game.shakeTimer--;
@@ -297,7 +300,8 @@ final class SpaceBattle {
             game.spawnCooldown--;
         }
 
-        boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0;
+        // (and none come during the alarm before a boss: a moment to get ready)
+        boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.bossIncoming > 0;
 
         if (game.spawnCooldown == 0 && !bossBusy) {
             game.enemies.add(game.spawner.createEnemy());
@@ -848,7 +852,8 @@ final class SpaceBattle {
             case LASER:
                 game.laserTimer = Math.max(game.laserTimer, GamePanel.LASER_TICKS);
                 game.orbKills = 0;
-                game.pickupText = "LASER BEAM!  HOLD " + game.controls.keyName(Controls.Action.FIRE).toUpperCase() + " TO FIRE";
+                game.pickupText = "LASER BEAM!  HOLD " + game.controls.keyName(Controls.Action.FIRE).toUpperCase() + " TO FIRE,  "
+                                + game.controls.keyName(Controls.Action.SWITCH_WEAPON).toUpperCase() + " TO PUT IT AWAY";
                 game.progression.unlock(Achievement.LIT_UP);
                 break;
 

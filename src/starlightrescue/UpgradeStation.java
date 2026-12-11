@@ -304,6 +304,55 @@ final class UpgradeStation {
         game.saves.saveProgress();
     }
 
+    /** Buys the AUTOPILOT (key 7): only once every track is maxed and the pilot is at the top level. */
+    void buyAutopilot() {
+
+        Upgrades ship = game.hangar;
+        if (game.gear.showing()) {
+            return;
+        }
+        if (ship.hasAutopilot()) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage("THE AUTOPILOT IS ALREADY FITTED", false);
+        } else if (!ship.isFullyUpgraded()) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage("AUTOPILOT: MAX OUT ALL SIX UPGRADES FIRST", false);
+        } else if (!ship.isTopLevel()) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage("AUTOPILOT: REACH PLAYER LEVEL " + Upgrades.MAX_PLAYER_LEVEL + " FIRST", false);
+        } else if (!ship.canBuyAutopilot()) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage("NOT ENOUGH CREDITS - YOU NEED " + ship.autopilotCost(), false);
+        } else {
+            pushUndo("AUTOPILOT");
+            ship.buyAutopilot();
+            game.sound.play(SoundManager.Sfx.UPGRADE);
+            game.bay.install(Upgrades.ENGINES, "AUTOPILOT");
+            showUpgradeMessage("AUTOPILOT FITTED: PRESS " + game.controls.keyName(Controls.Action.AUTOPILOT).toUpperCase() + " IN BATTLE", true);
+            game.saves.saveProgress();
+        }
+    }
+
+    /** Sells the AUTOPILOT back (Shift + 7). */
+    void sellAutopilot() {
+
+        if (game.gear.showing()) {
+            return;
+        }
+        if (!game.hangar.hasAutopilot()) {
+            game.sound.play(SoundManager.Sfx.EMPTY);
+            showUpgradeMessage("NO AUTOPILOT TO REFUND", false);
+            return;
+        }
+        int value = game.hangar.autopilotRefund();
+        pushUndo("AUTOPILOT REFUND");
+        game.hangar.refundAutopilot();
+        game.autopilotOn = false;
+        game.sound.play(SoundManager.Sfx.REFUND);
+        showUpgradeMessage("AUTOPILOT REFUNDED  +" + value + " CREDITS", true);
+        game.saves.saveProgress();
+    }
+
     /** Fully repairs all ship parts, if you can pay for it. */
     void repairAllParts() {
 

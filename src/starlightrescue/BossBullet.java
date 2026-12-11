@@ -1,17 +1,23 @@
 package starlightrescue;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Polygon;
+import java.awt.RadialGradientPaint;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
+import java.util.EnumMap;
+import java.util.Map;
 
 /**
  * An enemy shot. There are five kinds:
  *
- * BOSS    - a big red energy shot
- * ALIEN   - a small orange shot from an armed alien
- * RING    - a violet orb from the Mothership's energy ring
+ * BOSS    - a big crimson star that spins, with a fiery trail
+ * ALIEN   - a small hot-pink plasma dart from an armed alien, pointing the way it flies
+ * RING    - a violet crystal from the Mothership's energy ring, turning as it goes
  * MISSILE - a homing missile from the Warship. It steers toward you, but you
  *           can shoot it down. It fizzles out after a few seconds.
  * FIST    - the golem's rocket fist. It works exactly like a missile.
@@ -49,11 +55,14 @@ public class BossBullet {
         this(x, y, vx, vy, scale, scale < 1.0 ? Style.ALIEN : Style.BOSS);
     }
 
+    /** Every enemy and boss shot flies at this share of the speed it is fired at, so there is time to dodge. */
+    static final double PACE = 0.85;
+
     private BossBullet(double x, double y, double vx, double vy, double scale, Style style) {
         this.x = x;
         this.y = y;
-        this.vx = vx;
-        this.vy = vy;
+        this.vx = vx * PACE;
+        this.vy = vy * PACE;
         this.width = (int) Math.round(20 * scale);
         this.height = (int) Math.round(12 * scale);
         this.style = style;
@@ -83,7 +92,7 @@ public class BossBullet {
     public static BossBullet soul(double cx, double cy, double angle) {
 
         BossBullet s = homing(cx - 8, cy - 5, angle, Style.SOUL);
-        s.speed = 2.5;
+        s.speed = 2.5 * PACE;
         s.life = 420;
         s.vx = Math.cos(angle) * s.speed;
         s.vy = Math.sin(angle) * s.speed;
@@ -94,7 +103,7 @@ public class BossBullet {
 
         BossBullet m = new BossBullet(x, y, 0, 0, 0.8, style);
         m.angle = angle;
-        m.speed = 3.4;
+        m.speed = 3.4 * PACE;
         m.life = 330;
         m.vx = Math.cos(angle) * m.speed;
         m.vy = Math.sin(angle) * m.speed;
@@ -155,6 +164,11 @@ public class BossBullet {
         return style;
     }
 
+    /** How fast it is moving left (negative) or right (positive). */
+    public double getVx() {
+        return vx;
+    }
+
     /** How fast it is moving up (negative) or down (positive). */
     public double getVy() {
         return vy;
@@ -170,25 +184,12 @@ public class BossBullet {
 
     // ---------- Pictures (the fire bullets in resources/sprites/enemy-bullets) ----------
 
-    /** The picture for a kind of shot, or null if the art is missing (the shapes are drawn instead). */
-    private static BufferedImage picture(Style style) {
-        switch (style) {
-            case ALIEN:   return Sprites.get("enemy-bullets/alien_orb.png");
-            case RING:    return Sprites.get("enemy-bullets/ring_orb.png");
-            case MISSILE: return Sprites.get("enemy-bullets/missile.png");
-            default:      return Sprites.get("enemy-bullets/boss_orb.png");
-        }
+    /** The missile's picture, or null if the art is missing (it is drawn with shapes instead). */
+    private static BufferedImage missilePicture() {
+        return Sprites.get("enemy-bullets/missile.png");
     }
 
-    /** How big the picture is drawn: boss shots are the biggest, alien shots the smallest. */
-    private int pictureSize() {
-        switch (style) {
-            case ALIEN:  return 16;
-            case RING:   return 18;
-            case MISSILE: return 18;
-            default:     return 26;
-        }
-    }
+    private static final int MISSILE_SIZE = 18;
 
     /** The burst played when a shot hits something or is shot down. */
     public static BufferedImage[] burstFrames() {
@@ -217,47 +218,142 @@ public class BossBullet {
             return;
         }
 
-        BufferedImage picture = picture(style);
+        drawEnergyShot(g2);
+    }
 
-        if (picture != null) {
-            Graphics2D g = (Graphics2D) g2.create();
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            int size = pictureSize();
-            g.drawImage(picture, getCenterX() - size / 2, getCenterY() - size / 2, size, size, null);
-            g.dispose();
-            return;
+    // ---------- The energy shots (BOSS, ALIEN, RING): drawn once into small pictures, then reused ----------
+
+    private static final int SHOT_FRAMES = 6;
+    private static final Map<Style, BufferedImage[]> SHOT_ART = new EnumMap<>(Style.class);
+
+    /** A kind of shot's colours: the glow around it, its body, and its white-hot core. */
+    private static Color[] palette(Style style) {
+        switch (style) {
+            case ALIEN: return new Color[]{new Color(255, 50, 160), new Color(255, 110, 200), new Color(255, 240, 252)};
+            case RING:  return new Color[]{new Color(140, 70, 255), new Color(185, 135, 255), new Color(246, 238, 255)};
+            default:    return new Color[]{new Color(255, 40, 50), new Color(255, 120, 60), new Color(255, 246, 210)};
         }
+    }
 
-        Color glow;
-        Color core;
+    /** One frame of a shot's picture. Alien darts point right (they are turned to face their way). */
+    private static BufferedImage shotFrame(Style style, int frame) {
+
+        BufferedImage[] frames = SHOT_ART.get(style);
+        if (frames == null) {
+            frames = new BufferedImage[SHOT_FRAMES];
+            for (int f = 0; f < SHOT_FRAMES; f++) {
+                frames[f] = makeShotFrame(style, f);
+            }
+            SHOT_ART.put(style, frames);
+        }
+        return frames[frame % SHOT_FRAMES];
+    }
+
+    private static BufferedImage makeShotFrame(Style style, int frame) {
+
+        Color[] c = palette(style);
+        double pulse = 0.5 + 0.5 * Math.sin(frame * 2 * Math.PI / SHOT_FRAMES);
+        int size = (style == Style.ALIEN) ? 30 : (style == Style.RING) ? 26 : 36;
+        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        double m = size / 2.0;
+
+        // A soft glow that breathes in and out
+        float glowR = (float) (m - 1);
+        g.setPaint(new RadialGradientPaint((float) m, (float) m, glowR, new float[]{0f, 0.45f, 1f},
+            new Color[]{UI.alpha(c[0], (int) (120 + 60 * pulse)), UI.alpha(c[0], (int) (45 + 25 * pulse)), UI.alpha(c[0], 0)}));
+        if (style == Style.ALIEN) {
+            g.fill(new Ellipse2D.Double(1, m - 7, size - 2, 14));
+        } else {
+            g.fill(new Ellipse2D.Double(m - glowR, m - glowR, glowR * 2, glowR * 2));
+        }
 
         switch (style) {
-            case ALIEN:
-                glow = new Color(255, 150, 40, 90);
-                core = Color.ORANGE;
+
+            case ALIEN: {
+                // A plasma dart: a sharp tip in front, a forked tail behind
+                Polygon body = new Polygon(new int[]{25, 15, 6, 10, 6, 15}, new int[]{15, 10, 11, 15, 19, 20}, 6);
+                g.setColor(c[1]);
+                g.fill(body);
+                g.setColor(c[0].darker());
+                g.setStroke(new BasicStroke(1f));
+                g.draw(body);
+                g.setColor(c[2]);
+                g.fill(new Polygon(new int[]{23, 15, 11, 15}, new int[]{15, 12, 15, 18}, 4));
                 break;
-            case RING:
-                glow = new Color(190, 90, 255, 100);
-                core = new Color(215, 140, 255);
+            }
+
+            case RING: {
+                // A turning hexagonal crystal
+                Polygon hex = new Polygon();
+                for (int i = 0; i < 6; i++) {
+                    double a = i * Math.PI / 3 + frame * Math.PI / (3 * SHOT_FRAMES);
+                    hex.addPoint((int) Math.round(m + Math.cos(a) * 8), (int) Math.round(m + Math.sin(a) * 8));
+                }
+                g.setColor(c[1]);
+                g.fill(hex);
+                g.setColor(c[0].darker());
+                g.draw(hex);
+                g.setColor(c[2]);
+                g.fill(new Ellipse2D.Double(m - 3.5, m - 3.5, 7, 7));
                 break;
-            default:
-                glow = new Color(255, 40, 40, 90);
-                core = Color.RED;
+            }
+
+            default: {
+                // A crimson star: four long points and four short ones, spinning, round a hot core
+                Polygon star = new Polygon();
+                double spin = frame * Math.PI / (2 * SHOT_FRAMES);
+                for (int i = 0; i < 16; i++) {
+                    double a = spin + i * Math.PI / 8;
+                    double r = (i % 4 == 0) ? 15 : (i % 2 == 0) ? 10 : 6.5;
+                    star.addPoint((int) Math.round(m + Math.cos(a) * r), (int) Math.round(m + Math.sin(a) * r));
+                }
+                g.setColor(c[0]);
+                g.fill(star);
+                g.setColor(c[1]);
+                g.fill(new Ellipse2D.Double(m - 7.5, m - 7.5, 15, 15));
+                g.setColor(c[2]);
+                double core = 4 + pulse;
+                g.fill(new Ellipse2D.Double(m - core, m - core, core * 2, core * 2));
                 break;
+            }
         }
 
-        // Energy glow
-        g2.setColor(glow);
-        g2.fillOval((int) x - 5, (int) y - 5, width + 10, height + 10);
+        g.dispose();
+        return img;
+    }
 
-        // Main projectile
-        g2.setColor(core);
-        g2.fillOval((int) x, (int) y, width, height);
+    /** A boss, alien or ring shot: a fading trail behind, then the shot itself. */
+    private void drawEnergyShot(Graphics2D g0) {
 
-        // Bright center
-        g2.setColor(Color.WHITE);
-        g2.fillOval((int) x + width * 3 / 10, (int) y + height / 4,
-                    width * 35 / 100, height / 2);
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int cx = getCenterX();
+        int cy = getCenterY();
+        Color[] c = palette(style);
+
+        // The trail: a few fading sparks along the way it came
+        double speedNow = Math.hypot(vx, vy);
+        if (speedNow > 0.1) {
+            double ux = -vx / speedNow;
+            double uy = -vy / speedNow;
+            double gap = (style == Style.BOSS) ? 7 : 5;
+            double r0 = (style == Style.BOSS) ? 6 : 3.5;
+            for (int k = 1; k <= 3; k++) {
+                double r = r0 * (1.0 - 0.22 * k);
+                g.setColor(UI.alpha(k == 1 ? c[1] : c[0], 150 - 40 * k));
+                g.fill(new Ellipse2D.Double(cx + ux * gap * k - r, cy + uy * gap * k - r, r * 2, r * 2));
+            }
+        }
+
+        BufferedImage art = shotFrame(style, tick / 4);
+        g.translate(cx, cy);
+        if (style == Style.ALIEN) {
+            g.rotate(Math.atan2(vy, vx));
+        }
+        g.drawImage(art, -art.getWidth() / 2, -art.getHeight() / 2, null);
+        g.dispose();
     }
 
     /** The golem's glowing rocket fist, pointing where it flies. False if its picture is missing. */
@@ -288,7 +384,7 @@ public class BossBullet {
 
     private void drawMissile(Graphics2D g0) {
 
-        BufferedImage picture = picture(Style.MISSILE);
+        BufferedImage picture = missilePicture();
 
         if (picture != null) {
             // The picture points up and to the right, so it is turned by a quarter more than its heading
@@ -296,8 +392,7 @@ public class BossBullet {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             g.translate(getCenterX(), getCenterY());
             g.rotate(angle + Math.PI / 4);
-            int size = pictureSize();
-            g.drawImage(picture, -size / 2, -size / 2, size, size, null);
+            g.drawImage(picture, -MISSILE_SIZE / 2, -MISSILE_SIZE / 2, MISSILE_SIZE, MISSILE_SIZE, null);
             g.dispose();
             return;
         }

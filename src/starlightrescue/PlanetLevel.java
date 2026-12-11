@@ -20,6 +20,9 @@ import java.util.Random;
  * see PlanetBoss). Beat it, and you find what the planet was hiding: her ship (if she
  * is here) or a clue that makes the radar more reliable. Then it is back to your ship.
  *
+ * Once in an expedition the arena holds no monster, only her, waving. It is not her: get
+ * close and the Mimic drops the act (see Mimic, and revealFake).
+ *
  * Many worlds have dangers of their own (see Planet.Condition): meteor showers, endless
  * night, storms that push you about, low gravity, elite creatures and nests.
  *
@@ -72,6 +75,16 @@ final class PlanetLevel {
 
     PlanetBoss monster;
     Phase phase = Phase.LANDING;
+    // The Mimic's world (planet.decoy): "she" waits at the far side of the arena until you come close
+    final double fakeX;                 // where "she" stands (the middle of her)
+    boolean fakeInArena;                // you are in the arena with "her", and the act is still on
+    int revealTimer = -1;               // ticks since the act dropped (-1 before)
+    int fakeWait;                       // ticks you have been in the arena with "her"
+    static final int REVEAL_TICKS = 80;
+
+    boolean briefing;                   // the controls card after touching down: everything waits until it is closed
+    static final boolean NO_BRIEFING = Boolean.getBoolean("starfall.nobriefing");     // tests can skip the card
+    int briefingTicks;
     double wind;                                // pushes the pilot along (storms, and the Storm Ray's wings)
     private double gust;
     private int gustTimer;
@@ -154,6 +167,7 @@ final class PlanetLevel {
 
         // Her ship, if she is here, lies wrecked at the far side of the arena
         pod = new Rectangle(terrain.arenaX + Terrain.ARENA_WIDTH - 170, Terrain.ARENA_FLOOR - 54, 120, 54);
+        fakeX = terrain.arenaX + Terrain.ARENA_WIDTH - 150;
 
         // The scenery: two layers of hills, and stars if the sky is dark
         farHills = hills(0.010, 120, 300);
@@ -187,6 +201,9 @@ final class PlanetLevel {
 
     Critter spawnCritter(Critter.Kind kind, double x) {
         Critter c = new Critter(kind, planet, x, random.nextLong());
+        if (!kind.flies()) {
+            c.x = terrain.safeSpot(c.x, c.w);         // all of it on solid ground: never half in a pool or in a wall
+        }
         c.settle(terrain);
         critters.add(c);
         return c;
@@ -275,7 +292,23 @@ final class PlanetLevel {
     // EVERY TICK
     // ===============================================================
 
+    /** Closes the controls card (after a moment, so a key still held from the landing does not skip it). */
+    boolean closeBriefing() {
+        if (!briefing || briefingTicks < 15) {
+            return false;
+        }
+        briefing = false;
+        explorer.fire = false;
+        return true;
+    }
+
     void update() {
+
+        // The controls card is up: the planet waits for you to read it
+        if (briefing) {
+            briefingTicks++;
+            return;
+        }
 
         tick++;
         if (bannerTimer > 0) {
@@ -299,6 +332,9 @@ final class PlanetLevel {
                 phase = Phase.EXPLORE;
                 explorer.controllable = true;
                 dust(explorer.centerX(), explorer.y + explorer.h, 10);
+                briefing = !NO_BRIEFING;            // before anything moves: how to get about on foot
+                briefingTicks = 0;
+                bannerTimer = 0;                    // (the card names the planet, so its banner does not come back after it)
             }
         }
 
@@ -318,6 +354,9 @@ final class PlanetLevel {
 
         if (phase == Phase.EXPLORE && explorer.x > terrain.arenaX + 70) {
             enterArena();
+        }
+        if (fakeInArena || revealTimer >= 0) {
+            revealFake();
         }
 
         // The wind: a storm's, and the Storm Ray's wings
@@ -386,6 +425,10 @@ final class PlanetLevel {
             if (planet.herShip) {
                 banner = "HER SHIP!";
                 bannerSub = "It's right there - go to her";
+            } else if (planet.decoy) {
+                pickups.add(new Pickup(monster.centerX(), Terrain.ARENA_FLOOR - 40, 2, 1));
+                banner = "IT WASN'T HER";
+                bannerSub = "Her real signal is still out there";
             } else {
                 pickups.add(new Pickup(monster.centerX(), Terrain.ARENA_FLOOR - 40, 2, 1));
                 banner = "MONSTER DEFEATED";
@@ -419,7 +462,7 @@ final class PlanetLevel {
 
         double x = terrain.safeX(Math.max(terrain.leftLimit + 30, explorer.x - 80));
         explorer.revive(x, -60);
-        phase = monsterSlain ? Phase.AFTERMATH : (monster != null ? Phase.ARENA : Phase.EXPLORE);
+        phase = monsterSlain ? Phase.AFTERMATH : (monster != null || fakeInArena || revealTimer >= 0 ? Phase.ARENA : Phase.EXPLORE);
         shots.removeIf(s -> !s.friendly);
         banner = "SPARE SUIT";
         bannerSub = sparesLeft == 0 ? "This is your last one" : sparesLeft + (sparesLeft == 1 ? " spare suit left" : " spare suits left");
@@ -431,11 +474,89 @@ final class PlanetLevel {
         phase = Phase.ARENA;
         terrain.leftLimit = terrain.arenaX + 4;
         critters.removeIf(c -> c.centerX() < terrain.arenaX);
+
+        // The Mimic's world: no monster comes - only "her", waving
+        if (planet.decoy) {
+            critters.clear();
+            fakeInArena = true;
+            fakeWait = 0;
+            banner = "IT'S HER!";
+            bannerSub = "She's waving to you - go to her";
+            bannerTimer = 170;
+            sound(SoundManager.Sfx.UPGRADE);
+            return;
+        }
+
         monster = PlanetBoss.create(planet, terrain.arenaX + 470, blasterTotal);
         banner = planet.monsterName.toUpperCase();
         bannerSub = planet.monsterType.about;
         bannerTimer = 200;
         sound(SoundManager.Sfx.WARNING);
+    }
+
+    /**
+     * The Mimic's world: "she" waves from the far side of the arena. Come close (or wait too
+     * long) and she freezes, flickers, and tears apart into the Mimic, and the fight is on.
+     */
+    private void revealFake() {
+
+        if (revealTimer < 0) {
+            fakeWait++;
+            boolean close = explorer.centerX() > fakeX - 170;
+            if (!close && fakeWait < 7 * 60) {
+                return;
+            }
+            revealTimer = 0;
+            fakeInArena = false;
+            sound(SoundManager.Sfx.TELEPORT);
+            shake(8);
+        }
+
+        revealTimer++;
+        if (revealTimer % 12 == 0 && revealTimer < REVEAL_TICKS) {
+            puff(fakeX + random.nextInt(30) - 15, Terrain.ARENA_FLOOR - 20 - random.nextInt(30), new Color(60, 30, 96), 4);
+        }
+        if (revealTimer == 34) {
+            banner = "IT'S NOT HER!";
+            bannerSub = "A shapeshifter, wearing her face!";
+            bannerTimer = 190;
+            sound(SoundManager.Sfx.WARNING);
+            shake(30);
+        }
+        if (revealTimer == REVEAL_TICKS) {
+            monster = PlanetBoss.create(planet, fakeX - 17, blasterTotal);
+            burst(fakeX, Terrain.ARENA_FLOOR - 40, new Color(60, 30, 96), 30);
+            burst(fakeX, Terrain.ARENA_FLOOR - 40, new Color(170, 255, 190), 14);
+            sound(SoundManager.Sfx.BIG_EXPLODE);
+            shake(20);
+            revealTimer = -2;                   // done (and never again)
+        }
+    }
+
+    /** "Her" at the far side of the arena on the Mimic's world: waving, then glitching apart. */
+    private void drawFake(Graphics2D g) {
+
+        if (monster != null || monsterSlain || revealTimer == -2) {
+            return;
+        }
+        int sx = (int) Math.round(fakeX) - camX;
+        if (sx < -60 || sx > VIEW + 60) {
+            return;
+        }
+        int frame;
+        boolean glitching = false;
+        if (revealTimer < 0) {
+            frame = (tick / 10) % 2 == 0 ? 3 : 4;           // waving
+        } else {
+            frame = 0;                                     // she freezes...
+            glitching = revealTimer > 12 && (revealTimer / 3) % 3 != 0;
+        }
+        BufferedImage img = herFrames()[frame];
+        int scale = (revealTimer > 50) ? 3 : HER_SCALE;    // ...and grows into it
+        Mimic.drawFigure(g, img, scale, sx, Terrain.ARENA_FLOOR, false, 1f, glitching, tick);
+        if (revealTimer < 0 && (tick / 15) % 2 == 0 && phase == Phase.ARENA) {
+            UI.icon(g, UI.Icon.HEART, sx, Terrain.ARENA_FLOOR - img.getHeight() * HER_SCALE - 14, 16, UI.RED);
+        }
     }
 
     /** Shots meet what they hit: your bolts the creatures and the monster, theirs you and your allies. */
@@ -746,6 +867,9 @@ final class PlanetLevel {
         drawDecor(g);
         if (planet.herShip) {
             drawPod(g);
+        }
+        if (planet.decoy && !cinematic) {
+            drawFake(g);
         }
         if (!cinematic) {
             drawPickups(g);
@@ -1097,7 +1221,7 @@ final class PlanetLevel {
     static final int HER_SCALE = 2;
     private static BufferedImage[] herFrames;      // standing, stride, passing, wave A, wave B
 
-    private static BufferedImage[] herFrames() {
+    static BufferedImage[] herFrames() {
         if (herFrames == null) {
             String[] h = HER_HEAD;
             String[] waveA = join(java.util.Arrays.copyOfRange(h, 0, 6), HER_WAVE_HEAD_A, HER_WAVE_BODY, HER_LEGS);

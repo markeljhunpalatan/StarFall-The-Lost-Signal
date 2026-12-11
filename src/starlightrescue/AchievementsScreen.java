@@ -223,7 +223,11 @@ final class AchievementsScreen extends Screen {
         int w = 340;
         int h = 72;
         int x = (int) Math.round(W + 4 - (w + 14) * shown);
-        int y = 458;
+        // On the results screens it slides in at the top, clear of their buttons
+        boolean results = game.currentState == GamePanel.GameState.MISSION_COMPLETE
+                       || game.currentState == GamePanel.GameState.GAME_OVER
+                       || game.currentState == GamePanel.GameState.VICTORY;
+        int y = results ? 14 : 458;
 
         Graphics2D t = (Graphics2D) g.create();
         UI.glass(t, x, y, w, h, 18, metal);

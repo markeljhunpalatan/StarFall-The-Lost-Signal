@@ -15,6 +15,10 @@ import java.util.Random;
  * moves on, up to two sectors further out. Everything comes from one random seed, so
  * every expedition is different.
  *
+ * Once in an expedition, in a sector before hers, one world sounds just like her: the Mimic
+ * is down there, copying her signal and wearing her face (see Mimic). Beat it for a clue;
+ * her real signal is still out there.
+ *
  * The way gets harder too: later sectors have more dangers on the planets (see
  * Planet.Condition), and warships and asteroid fields on the way there.
  */
@@ -31,6 +35,13 @@ final class Expedition {
     int planetsLanded = 0;
     int monstersSlain = 0;
     boolean found = false;
+
+    // The Mimic: the sector it waits in, and on which of its worlds (from its own numbers,
+    // so the planets themselves come out the same as without it)
+    final int fakeRound;
+    private final int fakeIndex;
+    boolean fakeUnmasked;           // you beat it: the radar says so next sector
+    int unmaskedRound = -1;
 
     // Totals for the whole expedition (for the results)
     int aliensDestroyed = 0;        // in the space battles
@@ -64,6 +75,14 @@ final class Expedition {
         this.seed = seed;
         random = new Random(seed);
         herRound = 2 + random.nextInt(5);
+        Random fake = new Random(seed * 31 + 11);
+        fakeRound = 1 + fake.nextInt(herRound - 1);
+        fakeIndex = fake.nextInt(CHOICES);
+    }
+
+    /** True when one of this sector's worlds is the Mimic's. */
+    boolean fakeInRange() {
+        return round == fakeRound && !herInRange() && !fakeUnmasked;
     }
 
     /** True when one of this sector's planets is hers. */
@@ -90,9 +109,10 @@ final class Expedition {
         boolean inRange = herInRange();
         int herIndex = inRange ? random.nextInt(CHOICES) : -1;
 
+        boolean fake = fakeInRange();
         choices = new Planet[CHOICES];
         for (int i = 0; i < CHOICES; i++) {
-            choices[i] = new Planet(random.nextLong(), round, i == herIndex);
+            choices[i] = new Planet(random.nextLong(), round, i == herIndex, fake && i == fakeIndex);
         }
 
         for (Planet p : choices) {
@@ -113,6 +133,13 @@ final class Expedition {
             }
         }
 
+        // The Mimic copies her signal: on the radar it looks as strong as hers
+        for (Planet p : choices) {
+            if (p.decoy) {
+                p.signal = 3;
+            }
+        }
+
         selected = 0;
         current = null;
     }
@@ -125,6 +152,12 @@ final class Expedition {
     String radarHint() {
 
         if (!herInRange()) {
+            if (fakeUnmasked && round == unmaskedRound + 1) {
+                return "That shapeshifter was copying her. Her real signal is still out there - keep searching!";
+            }
+            if (fakeInRange()) {
+                return "Her signal?! One of these worlds is calling... but it sounds strange.";
+            }
             if (herMoved) {
                 return "Her signal has moved on - it faded from the last sector. Keep searching!";
             }

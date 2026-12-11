@@ -331,6 +331,23 @@ final class WeaponSystem {
     }
 
     /**
+     * Puts the laser beam away early (the switch or reload key while it lasts), so the
+     * guns are back. Returns true if there was a beam to put away.
+     */
+    boolean dropLaser() {
+
+        if (game.currentState != GamePanel.GameState.PLAYING || game.laserTimer <= 0) {
+            return false;
+        }
+        game.laserTimer = 0;
+        game.shotCooldown = Math.max(game.shotCooldown, 6);
+        game.sound.play(SoundManager.Sfx.RELOAD_DONE);
+        game.pickupText = "LASER OFF: BACK TO YOUR GUNS";
+        game.pickupTimer = 80;
+        return true;
+    }
+
+    /**
      * Switches the max weapon (C in battle, or SWITCH on the Cannons card in the hangar).
      * It only works once CANNONS is fully upgraded; the choice is saved with the ship.
      */

@@ -176,22 +176,151 @@ final class BattleScreen extends Screen {
 
         boolean inPlay = game.currentState == GamePanel.GameState.PLAYING || game.currentState == GamePanel.GameState.PAUSED;
         if (flare != null && inPlay) {
-            flare.drawWarning(g, game.frame);
+            flare.drawWarning(g, game.frame, game.flares.counterTip());
+        } else if (inPlay && game.flares.forecasting()) {
+            drawFlareForecast(g);
         }
         if (nebula != null && inPlay && (game.nebulae.inside || nebula.justArrived())) {
             nebula.drawNotice(g, game.nebulae.inside, game.frame);
         }
 
         if (game.currentState != GamePanel.GameState.PAUSED) {
-            if (game.warningTimer <= 0) {
+            if (game.warningTimer <= 0 && game.bossIncoming <= 0) {
                 drawBanner(g);              // (it waits until a boss's warning has gone)
             }
             drawBossWarning(g);
         }
 
+        drawAutopilotChip(g);
+        drawBossCinematic(g);
         drawMoveWarning(g);
         drawRadio(g);
         drawToasts(g);
+    }
+
+    /**
+     * The forecast a few seconds before a solar flare: which star, what it will knock out,
+     * and how to beat it with what the ship has.
+     */
+    private void drawFlareForecast(Graphics2D g) {
+
+        SolarFlare.Star star = game.flares.nextStar;
+        int w = 268;
+        int x = W / 2 - w / 2;
+        int y = 64;
+        int h = 58;
+        int shown = 230;
+        g.setColor(new Color(10, 8, 20, Math.min(200, shown)));
+        UI.pixelFill(g, x, y, w, h, 12);
+        g.setStroke(new BasicStroke(1.2f));
+        g.setColor(UI.alpha(star.color, Math.min(170, shown)));
+        UI.pixelDraw(g, x, y, w, h, 12);
+
+        UI.icon(g, UI.Icon.STAR, x + 18, y + 16, 12, star.color);
+        String title = "SOLAR FLARE IN " + game.flares.forecastSeconds() + "s";
+        g.setFont(UI.bold(12f));
+        g.setColor(star.color);
+        g.drawString(title, x + 32, y + 20);
+
+        String what = star.title + ": " + star.hitsText().toLowerCase() + " offline for " + star.outageSeconds + "s";
+        UI.fit(g, what, false, 10f, w - 44);
+        g.setColor(UI.TEXT);
+        g.drawString(what, x + 32, y + 34);
+
+        String tip = "Counter: " + game.flares.counterTip();
+        UI.fit(g, tip, false, 10f, w - 44);
+        g.setColor(UI.GREEN);
+        g.drawString(tip, x + 32, y + 48);
+    }
+
+    /** While the autopilot flies the ship: a chip at the bottom right, its light blinking. */
+    private void drawAutopilotChip(Graphics2D g) {
+
+        if (!game.autopilot.active()) {
+            return;
+        }
+        int w = 150;
+        int x = W - w - 14;
+        int y = GamePanel.PLAY_BOTTOM - 34;
+        g.setColor(new Color(8, 14, 30, 200));
+        UI.pixelFill(g, x, y, w, 24, 10);
+        g.setStroke(new BasicStroke(1.4f));
+        g.setColor(UI.alpha(UI.GREEN, 200));
+        UI.pixelDraw(g, x, y, w, 24, 10);
+        g.setColor((game.frame / 15) % 2 == 0 ? UI.GREEN : UI.alpha(UI.GREEN, 70));
+        UI.pixelOval(g, x + 9, y + 8, 8, 8, true);
+        g.setFont(UI.bold(11f));
+        g.setColor(Color.WHITE);
+        g.drawString("AUTOPILOT", x + 24, y + 16);
+        g.setFont(UI.plain(10f));
+        g.setColor(UI.MUTED);
+        UI.right(g, game.controls.keyName(Controls.Action.AUTOPILOT) + " off", x + w - 8, y + 16);
+    }
+
+    /**
+     * A boss's entrance, like a film: black bars close in from the top and bottom, the light
+     * falls on the boss as it slides in, it lands with a flash, and its name is shown.
+     */
+    private void drawBossCinematic(Graphics2D g) {
+
+        Boss boss = game.boss;
+        if (boss == null || game.bossDeathTimer > 0) {
+            return;
+        }
+        double share = boss.introShare();
+        if (share >= 1.0 && game.bossFlash <= 0) {
+            return;
+        }
+        Rectangle b = boss.getBounds();
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+
+        if (share < 1.0) {
+            // How far the bars have closed in: in at the start, out again at the very end
+            double bars = (share < 0) ? 1.0 : Math.min(1.0, (1.0 - share) * 5);
+            int bar = (int) Math.round(58 * bars);
+
+            // The light on the boss: everything else dims
+            float cx = (float) b.getCenterX();
+            float cy = (float) b.getCenterY();
+            float radius = (float) Math.max(b.width, b.height) * 1.6f + 60;
+            d.setPaint(new java.awt.RadialGradientPaint(cx, cy, radius, new float[]{0f, 0.55f, 1f},
+                new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, (int) (40 * bars)), new Color(0, 0, 0, (int) (130 * bars))}));
+            d.fillRect(0, 0, W, H);
+
+            d.setColor(Color.BLACK);
+            d.fillRect(0, 0, W, bar);
+            d.fillRect(0, H - bar, W, bar);
+
+            // Its name, once it has landed: the letters spread out as it holds still
+            if (share >= 0) {
+                double in = Math.min(1.0, share * 4);
+                double out = Math.min(1.0, (1.0 - share) * 6);
+                int a = (int) (255 * Math.min(in, out));
+                int slide = (int) Math.round((1 - in) * -60);
+                int tx = Math.max(150, (b.x - 30) / 2) + slide;
+                String name = boss.getName().toUpperCase();
+                d.setFont(UI.bold(13f));
+                d.setColor(UI.alpha(new Color(255, 120, 120), a));
+                UI.tracked(d, "- BOSS -", tx, 238, 6f);
+                d.setFont(UI.bold(30f));
+                UI.fit(d, name, true, 30f, Math.max(200, b.x - 40 - 5 * name.length()));
+                UI.title(d, name, tx, 282, (float) (2 + 3 * in), UI.alpha(Color.WHITE, a), UI.alpha(new Color(220, 40, 60), a), 3);
+                d.setColor(UI.alpha(new Color(220, 40, 60), a));
+                int lw = (int) Math.round(240 * in);
+                d.fillRect(tx - lw / 2, 296, lw, 2);
+                d.setFont(UI.bold(11f));
+                d.setColor(UI.alpha(UI.CYAN, a));
+                UI.center(d, boss.abilityText(), tx, 318);
+            }
+        }
+
+        // The flash as it lands
+        if (game.bossFlash > 0) {
+            d.setColor(new Color(255, 255, 255, Math.min(150, game.bossFlash * 12)));
+            d.fillRect(0, 0, W, H);
+        }
+        d.dispose();
     }
 
     /** The Omega orbs' shockwaves: golden rings that grow and fade. */
@@ -604,7 +733,7 @@ final class BattleScreen extends Screen {
 
             double left = game.laserTimer / (double) GamePanel.LASER_TICKS;
 
-            hudLabel(g, "Laser", 20, 563);
+            hudLabel(g, "Laser  " + game.controls.keyName(Controls.Action.SWITCH_WEAPON) + " off", 20, 563);
             g.setFont(UI.bold(12f));
             g.setColor(UI.MAGENTA);
             UI.right(g, "Beam " + (int) Math.ceil(game.laserTimer / (double) GamePanel.TICKS_PER_SECOND) + "s", 168, 563);
@@ -845,42 +974,59 @@ final class BattleScreen extends Screen {
         UI.center(g, capitalizeWords(game.bannerSubtitle), W / 2, 296);
     }
 
+    /** The alarm before a boss: red at the edges of the screen, a warning band, and a countdown. */
     private void drawBossWarning(Graphics2D g) {
 
-        if (game.warningTimer <= 0) {
+        if (game.bossIncoming <= 0) {
             return;
         }
 
-        int a = Math.min(255, game.warningTimer * 5);
+        int shown = GamePanel.BOSS_ALARM_TICKS - game.bossIncoming;
+        int a = Math.min(255, Math.min(shown, game.bossIncoming) * 12);
+        double pulse = 0.5 + 0.5 * Math.sin(game.frame * 0.16);
+
+        // Red light pulsing in from the edges of the screen
+        Graphics2D v = (Graphics2D) g.create();
+        int edge = (int) (90 * pulse * a / 255);
+        for (int k = 0; k < 6; k++) {
+            int alpha = Math.max(0, edge - k * 15);
+            v.setColor(new Color(220, 20, 40, alpha));
+            int inset = k * 10;
+            v.fillRect(inset, inset, W - 2 * inset, 10);
+            v.fillRect(inset, H - inset - 10, W - 2 * inset, 10);
+            v.fillRect(inset, inset + 10, 10, H - 2 * inset - 20);
+            v.fillRect(W - inset - 10, inset + 10, 10, H - 2 * inset - 20);
+        }
+        v.dispose();
 
         // A red band with moving hazard stripes
-        g.setColor(new Color(120, 10, 25, Math.min(170, a)));
+        g.setColor(new Color(120, 10, 25, Math.min(180, a)));
         g.fillRect(0, 150, W, 56);
-
         int offset = (game.frame * 2) % 28;
-        g.setColor(new Color(255, 70, 80, Math.min(200, a)));
-
+        g.setColor(new Color(255, 70, 80, Math.min(210, a)));
         for (int x = -28 + offset; x < W; x += 28) {
             g.fillPolygon(new int[]{x, x + 12, x + 20, x + 8}, new int[]{150, 150, 158, 158}, 4);
             g.fillPolygon(new int[]{x, x + 12, x + 20, x + 8}, new int[]{198, 198, 206, 206}, 4);
         }
-
-        if ((game.warningTimer / 10) % 2 == 0) {
+        if ((game.bossIncoming / 10) % 2 == 0) {
             g.setFont(UI.bold(26f));
             g.setColor(UI.alpha(Color.WHITE, a));
             UI.tracked(g, "WARNING", W / 2, 186, 10f);
         }
 
-        if (game.boss != null) {
-            g.setFont(UI.bold(13f));
-            g.setColor(UI.alpha(new Color(255, 190, 190), a));
-            UI.center(g, capitalizeWords(game.boss.getName()) + " approaching", W / 2, 226);
+        g.setFont(UI.bold(14f));
+        g.setColor(UI.alpha(new Color(255, 190, 190), a));
+        UI.center(g, "BOSS APPROACHING:  " + game.bossIncomingName.toUpperCase(), W / 2, 228);
 
-            // What it brings this time (it is scaled to your ship)
-            g.setFont(UI.bold(11f));
-            g.setColor(UI.alpha(UI.CYAN, a));
-            UI.center(g, game.boss.abilityText(), W / 2, 244);
-        }
+        // The countdown, each number popping in
+        int seconds = (int) Math.ceil(game.bossIncoming / (double) GamePanel.TICKS_PER_SECOND);
+        double pop = 1.0 + 0.5 * Math.max(0, (game.bossIncoming % GamePanel.TICKS_PER_SECOND) - 45) / 15.0;
+        g.setFont(UI.bold((float) (34 * pop)));
+        g.setColor(UI.alpha(UI.ORANGE, a));
+        UI.center(g, String.valueOf(seconds), W / 2, 274);
+        g.setFont(UI.plain(11f));
+        g.setColor(UI.alpha(UI.TEXT, a));
+        UI.center(g, "Reload, repair and grab what you can: it brings escorts", W / 2, 298);
     }
 
     private void drawMoveWarning(Graphics2D g) {

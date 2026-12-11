@@ -471,15 +471,17 @@ final class SkyArt {
         }
 
         switch (scene) {
-            case EARTH:
-                g.drawImage(moon(), (int) (560 - 90 * progress) - 36, 150 - 36, null);
-                break;
-            case DEEP_SPACE: {
-                int size = (int) (70 + 45 * progress);
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-                g.drawImage(ringedGiant(), (int) (W + 60 - 260 * progress) - size * 2, 300 - size, size * 4, size * 2, null);
+            case EARTH: {
+                // The Moon turns slowly, on a long slow loop across the sky
+                int mx = SpaceBackground.orbitX(tick, 520, 60, 120 * 60, 0.6);
+                int my = SpaceBackground.orbitY(tick, 150, 20, 120 * 60, 0.6);
+                g.drawImage(moon().image(Globe.turn(tick, MOON_TURN)), mx - MOON_RADIUS, my - MOON_RADIUS, null);
                 break;
             }
+            case DEEP_SPACE:
+                drawGiant(g, SpaceBackground.orbitX(tick, W - 150, 34, 110 * 60, 1.0),
+                             SpaceBackground.orbitY(tick, 300, 12, 110 * 60, 1.0), 88, tick);
+                break;
             case MOTHERSHIP:
                 drawFleet(g, tick);
                 break;
@@ -488,78 +490,98 @@ final class SkyArt {
         }
     }
 
-    private static BufferedImage moonPicture;
-    private static BufferedImage giantPicture;
+    // The Moon and the ringed giant: globes that turn (see Globe), made the first time they are needed
+    private static Globe moonGlobe;
+    private static Globe giantGlobe;
+    private static BufferedImage ringsFar;
+    private static BufferedImage ringsNear;
 
-    /** The Moon: grey, cratered, lit from the Sun at the top right. */
-    private static synchronized BufferedImage moon() {
-        if (moonPicture == null) {
-            int r = 36;
-            moonPicture = new BufferedImage(r * 2, r * 2, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < r * 2; y++) {
-                for (int x = 0; x < r * 2; x++) {
-                    double dx = (x + 0.5 - r) / r;
-                    double dy = (y + 0.5 - r) / r;
-                    double d = dx * dx + dy * dy;
-                    if (d > 1) {
-                        continue;
-                    }
-                    double z = Math.sqrt(1 - d);
-                    double lightDot = Math.max(0, dx * 0.6 - dy * 0.5 + z * 0.62);
-                    double maria = PlanetArt.fbm(x / 72.0, y / 72.0, 3, 5, 404);
-                    double craters = PlanetArt.fbm(x / 72.0, y / 72.0, 9, 3, 505);
-                    double base = 150 + 70 * smooth(0.42, 0.62, maria) - 30 * smooth(0.6, 0.75, craters);
-                    double v = base * (0.08 + 0.92 * lightDot);
-                    int c = (int) Math.max(0, Math.min(255, v));
-                    int a = (int) (255 * Math.min(1, (1 - d) * 20));
-                    moonPicture.setRGB(x, y, (a << 24) | (c << 16) | (c << 8) | Math.min(255, c + 8));
+    static final int MOON_RADIUS = 36;
+    static final int GIANT_RADIUS = 100;
+    private static final int MOON_TURN = 160 * 60;          // ticks for one turn of the Moon
+    private static final int GIANT_TURN = 100 * 60;         // and of the giant, which spins faster
+
+    /** The Moon: grey, cratered, lit from the Sun at the top right. Its map wraps round, so it can turn. */
+    private static synchronized Globe moon() {
+
+        if (moonGlobe == null) {
+            int w = 256;
+            int h = 128;
+            int[] map = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    double u = x / (double) w;                  // once round the Moon
+                    double v = y / (double) h * 0.5;
+                    double maria = PlanetArt.fbm(u, v, 6, 5, 404);
+                    double craters = PlanetArt.fbm(u, v, 18, 3, 505);
+                    int c = (int) Math.max(0, Math.min(247, 150 + 70 * smooth(0.42, 0.62, maria) - 30 * smooth(0.6, 0.75, craters)));
+                    map[y * w + x] = (c << 16) | (c << 8) | (c + 8);
                 }
             }
+            moonGlobe = new Globe(map, w, h, MOON_RADIUS, 0.6, -0.5, 0.62, 0.08, 1.0, 20);
         }
-        return moonPicture;
+        return moonGlobe;
     }
 
-    /** A ringed giant planet: banded, lit from the left, its rings passing behind and in front of it. */
-    private static synchronized BufferedImage ringedGiant() {
+    /**
+     * A ringed giant planet: banded, lit from the left, with a great storm that comes round
+     * as it turns, and its rings passing behind and in front of it.
+     */
+    private static synchronized Globe giant() {
 
-        if (giantPicture == null) {
-            int r = 100;
-            int w = r * 4;
-            int h = r * 2;
-            giantPicture = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = giantPicture.createGraphics();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int cx = w / 2;
-            int cy = h / 2;
+        if (giantGlobe == null) {
+            int r = GIANT_RADIUS;
+            ringsFar = new BufferedImage(r * 4, r * 2, BufferedImage.TYPE_INT_ARGB);
+            ringsNear = new BufferedImage(r * 4, r * 2, BufferedImage.TYPE_INT_ARGB);
+            for (BufferedImage half : new BufferedImage[]{ringsFar, ringsNear}) {
+                Graphics2D g = half.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                ring(g, r * 2, r, r, half == ringsFar);
+                g.dispose();
+            }
 
-            ring(g, cx, cy, r, true);
-
-            BufferedImage disc = new BufferedImage(r * 2, r * 2, BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < r * 2; y++) {
-                for (int x = 0; x < r * 2; x++) {
-                    double dx = (x + 0.5 - r) / r;
-                    double dy = (y + 0.5 - r) / r;
-                    double d = dx * dx + dy * dy;
-                    if (d > 1) {
-                        continue;
-                    }
-                    double z = Math.sqrt(1 - d);
-                    double light = Math.max(0, -dx * 0.7 - dy * 0.2 + z * 0.65);
-                    double lat = dy + 0.08 * (PlanetArt.fbm(x / 200.0, y / 200.0, 4, 4, 606) - 0.5);
+            int w = 512;
+            int h = 256;
+            int[] map = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                double latitude = ((y + 0.5) / h - 0.5) * Math.PI;
+                for (int x = 0; x < w; x++) {
+                    double u = x / (double) w;
+                    double lat = Math.sin(latitude) + 0.08 * (PlanetArt.fbm(u, y / (double) h * 0.5, 8, 4, 606) - 0.5);
                     double bands = 0.5 + 0.5 * Math.sin(lat * 15);
-                    int red = (int) ((196 + 40 * bands) * (0.1 + 0.9 * light));
-                    int green = (int) ((150 + 40 * bands) * (0.1 + 0.9 * light));
-                    int blue = (int) ((110 + 30 * bands) * (0.1 + 0.9 * light));
-                    int a = (int) (255 * Math.min(1, (1 - d) * 30));
-                    disc.setRGB(x, y, (a << 24) | (Math.min(255, red) << 16) | (Math.min(255, green) << 8) | Math.min(255, blue));
+                    double red = 196 + 40 * bands;
+                    double green = 150 + 40 * bands;
+                    double blue = 110 + 30 * bands;
+
+                    // The great storm: a swirl of rust in the northern bands, above the rings
+                    double du = (u - 0.3) - Math.rint(u - 0.3);
+                    double across = du * 2 * Math.PI * Math.cos(latitude) / 0.34;
+                    double down = (latitude + 0.36) / 0.13;
+                    double e = across * across + down * down;
+                    if (e < 1) {
+                        double k = (1 - e) * (0.75 + 0.25 * Math.sin(Math.sqrt(e) * 14 + Math.atan2(down, across) * 2));
+                        red += (214 - red) * k;
+                        green += (104 - green) * k;
+                        blue += (70 - blue) * k;
+                    }
+                    map[y * w + x] = (Math.min(255, (int) red) << 16) | (Math.min(255, (int) green) << 8) | Math.min(255, (int) blue);
                 }
             }
-            g.drawImage(disc, cx - r, cy - r, null);
-
-            ring(g, cx, cy, r, false);
-            g.dispose();
+            giantGlobe = new Globe(map, w, h, r, -0.7, -0.2, 0.65, 0.1, 1.0, 30);
         }
-        return giantPicture;
+        return giantGlobe;
+    }
+
+    /** The giant at (cx, cy), radius size, turned to this tick: far rings, the globe, near rings. */
+    private static void drawGiant(Graphics2D g, int cx, int cy, int size, int tick) {
+
+        Globe globe = giant();
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        d.drawImage(ringsFar, cx - size * 2, cy - size, size * 4, size * 2, null);
+        d.drawImage(globe.image(Globe.turn(tick, GIANT_TURN)), cx - size, cy - size, size * 2, size * 2, null);
+        d.drawImage(ringsNear, cx - size * 2, cy - size, size * 4, size * 2, null);
+        d.dispose();
     }
 
     /** Half the rings: the far half (above the planet's middle) or the near half (below, over the planet). */

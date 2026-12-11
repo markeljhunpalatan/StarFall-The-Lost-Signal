@@ -70,12 +70,13 @@ final class SpawnDirector {
             speed = game.baseSpeed * (1.0 + game.speedRamp * game.progress()) * game.rounds.roundBoost(GamePanel.ROUND_SPEED, GamePanel.ROUND_SPEED_MAX);
         }
 
+        speed *= GamePanel.EASE_SPEED;
         return game.maxLevelRun ? speed * GamePanel.MAX_LEVEL_SPEED_BOOST : speed;
     }
 
     /** 1 - 8, shown in the HUD. Goes up as the aliens get faster. */
     int threatLevel() {
-        return Math.max(1, Math.min(8, (int) ((enemySpeedFactor() - 0.85) * 6) + 1));
+        return Math.max(1, Math.min(8, (int) ((enemySpeedFactor() / GamePanel.EASE_SPEED - 0.85) * 6) + 1));
     }
 
     /**
@@ -86,7 +87,7 @@ final class SpawnDirector {
      */
     int spawnInterval() {
 
-        double pace = game.currentEnemySpawnInterval * rushFactor();
+        double pace = game.currentEnemySpawnInterval * rushFactor() * GamePanel.EASE_SPAWN;
 
         if (game.boss != null) {
             pace *= 1.3 - 0.4 * game.bossPower;
@@ -156,6 +157,7 @@ final class SpawnDirector {
                        + (game.rounds.roundBoost(GamePanel.ROUND_AGGRESSION, GamePanel.ROUND_AGGRESSION_MAX) - 1.0);
         }
 
+        aggression *= GamePanel.EASE_AGGRESSION;
         return game.maxLevelRun ? aggression * 1.15 : aggression;
     }
 
@@ -163,10 +165,11 @@ final class SpawnDirector {
     double enemyToughness() {
 
         if (game.selectedMode == GamePanel.GameMode.HARDCORE) {
-            return 1.0 + Math.min(1.0, 0.15 * game.hardcoreBossesDefeated);
+            return (1.0 + Math.min(1.0, 0.15 * game.hardcoreBossesDefeated)) * GamePanel.EASE_TOUGHNESS;
         }
 
-        return ((game.mission != null) ? game.mission.toughness : 1.0) * game.rounds.roundBoost(GamePanel.ROUND_TOUGHNESS, GamePanel.ROUND_TOUGHNESS_MAX);
+        return ((game.mission != null) ? game.mission.toughness : 1.0) * game.rounds.roundBoost(GamePanel.ROUND_TOUGHNESS, GamePanel.ROUND_TOUGHNESS_MAX)
+             * GamePanel.EASE_TOUGHNESS;
     }
 
     /** Near the end of every mission (not Hardcore) the aliens make a last push: a wave of tougher aliens. */

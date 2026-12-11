@@ -139,7 +139,8 @@ final class ExpeditionFlow {
         }
         game.scanTimer++;
         if (game.scanTimer == ExpeditionScreens.SCAN_TICKS) {
-            game.sound.play(game.expedition.current.herShip ? SoundManager.Sfx.VICTORY : SoundManager.Sfx.ALERT);
+            Planet p = game.expedition.current;
+            game.sound.play(p.herShip || p.decoy ? SoundManager.Sfx.VICTORY : SoundManager.Sfx.ALERT);
         } else if (game.scanTimer % 28 == 0) {
             game.sound.play(SoundManager.Sfx.CLICK);         // the scanner's ping
         }
@@ -283,6 +284,12 @@ final class ExpeditionFlow {
         game.hangar.addCredits(salvage);
         game.expedition.creditsEarned += salvage;
         if (lv.clueFound) {
+            game.expedition.addClue();
+        }
+        if (lv.planet.decoy && lv.monsterSlain) {
+            // It was copying her signal: beating it tells the radar what hers really sounds like
+            game.expedition.fakeUnmasked = true;
+            game.expedition.unmaskedRound = game.expedition.round;
             game.expedition.addClue();
         }
         game.progression.gainXp(100 + 20 * lv.planet.danger);

@@ -86,8 +86,17 @@ final class BossDirector {
 
             Mission.BossSpec spec = nextBossSpec();
 
-            if (spec != null) {
+            if (spec == null) {
+                game.bossIncoming = 0;
+            } else if (game.bossIncoming == 0) {
+                // First an alarm and a countdown: a few seconds to reload, repair and get ready
+                game.bossIncoming = GamePanel.BOSS_ALARM_TICKS;
+                game.bossIncomingName = spec.name;
+                game.sound.play(SoundManager.Sfx.ALERT);
+            } else if (--game.bossIncoming == 0) {
                 spawnBoss(spec);
+            } else if (game.bossIncoming % GamePanel.TICKS_PER_SECOND == 0) {
+                game.sound.play(SoundManager.Sfx.ALERT);         // the alarm sounds every second
             }
         }
 
@@ -128,8 +137,20 @@ final class BossDirector {
             game.moveWarningTimer = 80;
         }
 
+        // The end of its entrance: it lands with a flash and a boom, and once its name has shown, the fight is on
+        if (game.boss.consumeArrived()) {
+            game.bossFlash = 14;
+            game.shakeTimer = Math.max(game.shakeTimer, 26);
+            playBossSound(SoundManager.Sfx.BIG_EXPLODE);
+        }
+
         if (game.boss.isEntering()) {
             return;
+        }
+
+        if (!game.bossEscortsWaiting.isEmpty()) {
+            game.enemies.addAll(game.bossEscortsWaiting);
+            game.bossEscortsWaiting.clear();
         }
 
         updateGuardians();
@@ -330,7 +351,8 @@ final class BossDirector {
         int version = Boss.defaultVersion(spec.design, tier);
         // The boss is scaled to your ship: more health and more abilities the stronger it is
         game.bossPower = shipPower();
-        int health = (int) Math.round(spec.health * bossHealthScale(game.bossPower) * (game.maxLevelRun ? GamePanel.MAX_LEVEL_BOSS_HEALTH : 1.0));
+        int health = (int) Math.round(spec.health * bossHealthScale(game.bossPower) * GamePanel.EASE_BOSS_HEALTH
+                                      * (game.maxLevelRun ? GamePanel.MAX_LEVEL_BOSS_HEALTH : 1.0));
         String name = Boss.hasVersions(spec.design) ? spec.name + " - " + Boss.versionName(version) : spec.name;
         game.boss = new Boss(spec.design, health, name, tier, version);
         game.boss.scaleToShip(game.bossPower);
@@ -349,18 +371,20 @@ final class BossDirector {
 
         playBossSound(SoundManager.Sfx.WARNING);
 
-        // The boss's arrival wipes out the small fry
+        // The boss's arrival wipes out the small fry and their shots: the stage is cleared for its entrance
         for (Enemy enemy : game.enemies) {
             game.explosions.add(new Explosion(enemy.getCenterX(), enemy.getCenterY(), 1.0));
         }
         game.enemies.clear();
         game.pendingAliens.clear();
+        game.enemyBullets.clear();
 
-        // ...and it brings its own allies: more of them, and tougher ones, against a stronger ship
+        // ...and it brings its own allies (more, and tougher, against a stronger ship), once its entrance is over
         int escorts = bossEscorts(game.bossPower);
         Enemy.Type[] kinds = {Enemy.Type.GUNNER, Enemy.Type.LOOPER, Enemy.Type.DIVER, Enemy.Type.ZIGZAG, Enemy.Type.DASHER};
+        game.bossEscortsWaiting.clear();
         for (int i = 0; i < escorts; i++) {
-            game.enemies.add(game.spawner.makeAlien(kinds[i % kinds.length]));
+            game.bossEscortsWaiting.add(game.spawner.makeAlien(kinds[i % kinds.length]));
         }
 
         if (spec.radio != null) {
@@ -387,9 +411,9 @@ final class BossDirector {
         return 0.8 + 0.8 * power;
     }
 
-    /** How many allies arrive with a boss: 2 for the weakest ship, up to 5 for the strongest. */
+    /** How many allies arrive with a boss: 2 for the weakest ship, up to 4 for the strongest. */
     static int bossEscorts(double power) {
-        return 2 + (int) Math.round(3 * power);
+        return 2 + (int) Math.round(2 * power);
     }
 
     void startBossDeath() {

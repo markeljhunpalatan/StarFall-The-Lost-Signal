@@ -242,6 +242,19 @@ final class ExpeditionScreens {
             g.setFont(UI.plain(11f));
             g.setColor(UI.MUTED);
             UI.center(g, "A giant monster prowls near the wreck. Get through it to reach her.", cx, 444);
+        } else if (p.decoy) {
+            // The Mimic's world: it looks like her... nearly
+            int beat = (t % 40 < 6 || (t % 40 > 10 && t % 40 < 16)) ? 2 : 0;
+            g.setColor(UI.alpha(HER, 50));
+            UI.pixelOval(g, cx - r - 10 - beat * 4, cy - r - 10 - beat * 4, (r + 10 + beat * 4) * 2, (r + 10 + beat * 4) * 2, false);
+            g.setFont(UI.bold(30f));
+            UI.title(g, "IS THAT HER?!", cx, 398, 3f, Color.WHITE, HER, 4);
+            g.setFont(UI.plain(13f));
+            g.setColor(UI.TEXT);
+            UI.center(g, "Someone in her flight suit is waving from the surface... but there's no ship.", cx, 424);
+            g.setFont(UI.plain(11f));
+            g.setColor(UI.MUTED);
+            UI.center(g, "Her beacon is on, but it sounds wrong. Land and see - or move on.", cx, 444);
         } else {
             g.setFont(UI.bold(24f));
             UI.title(g, "NO STARSHIPS", cx, 396, 3f, Color.WHITE, UI.MUTED, 0);
@@ -278,6 +291,20 @@ final class ExpeditionScreens {
         g.setColor(UI.MUTED);
         g.drawString("GUARDIAN", r.x + 14, r.y + 22);
 
+        if (p.decoy) {
+            // Nothing shows up on the scan: it is wearing her face
+            g.setFont(UI.bold(48f));
+            g.setColor(UI.alpha(UI.MUTED, 150));
+            UI.center(g, "?", r.x + r.width / 2, r.y + 104);
+            g.setColor(Color.WHITE);
+            UI.fit(g, "No guardian found", true, 14f, r.width - 28);
+            g.drawString("No guardian found", r.x + 14, r.y + 146);
+            g.setFont(UI.plain(10f));
+            g.setColor(UI.alpha(UI.TEXT, 210));
+            paragraph(g, "Every world out here has a monster guarding it. Not this one? Only a figure, waving.",
+                      r.x + 14, r.y + 166, r.width - 28, 13);
+            return;
+        }
         if (portraitFor != p) {
             portraitFor = p;
             portrait = PlanetBoss.create(p, 0, game.blaster.total()).portrait();
@@ -480,7 +507,9 @@ final class ExpeditionScreens {
             g.setColor(UI.TEXT);
             UI.center(g, lv.planet.name + "  ·  " + lv.planet.biome.title, barX + barW / 2, 24);
             String text = lv.monsterSlain ? (lv.planet.herShip ? "Reach her ship" : "Pick up the clue")
-                                          : "The monster's lair ahead";
+                        : lv.fakeInArena ? "Go to her"
+                        : lv.revealTimer > 0 ? "Something is wrong..."
+                        : lv.planet.decoy ? "Her signal: straight ahead" : "The monster's lair ahead";
             UI.bar(g, barX, 31, barW, 15, lv.monsterSlain ? 1.0 : lv.progress(), UI.BLUE, UI.CYAN, text);
         }
 
@@ -539,7 +568,7 @@ final class ExpeditionScreens {
         }
 
         // The controls, until you have had time to learn them
-        if (lv.tick < 520 && lv.phase == PlanetLevel.Phase.EXPLORE) {
+        if (lv.tick < 520 && lv.phase == PlanetLevel.Phase.EXPLORE && !lv.briefing) {
             int alpha = Math.min(220, (520 - lv.tick) * 3);
             g.setColor(new Color(8, 12, 30, alpha * 3 / 4));
             UI.pixelFill(g, 120, 548, 560, 30, 8);
@@ -555,6 +584,76 @@ final class ExpeditionScreens {
         if (lv.phase == PlanetLevel.Phase.DONE && !lv.rescued) {
             drawCleared(g, lv, t);
         }
+        if (lv.briefing) {
+            drawBriefing(g, lv, t);
+        }
+    }
+
+    /** The card after touching down: the keys for getting about on foot, and what this planet holds. */
+    private void drawBriefing(Graphics2D g, PlanetLevel lv, int t) {
+
+        double in = Math.min(1.0, lv.briefingTicks / 12.0);
+        g.setColor(new Color(4, 6, 18, (int) (150 * in)));
+        g.fillRect(0, 0, W, 600);
+
+        List<Planet.Condition> conds = lv.planet.conditions;
+        int x = 150;
+        int w = 500;
+        int h = 356 + Math.max(1, conds.size()) * 18;
+        int y = Math.max(66, 316 - h / 2) + (int) Math.round((1 - in) * 30);
+        int rowsTop = y + 82;
+        UI.glass(g, x, y, w, h, 22, lv.planet.hazard());
+
+        g.setFont(UI.bold(22f));
+        UI.title(g, "ON FOOT: " + lv.planet.name.toUpperCase(), W / 2, y + 38, 2f, Color.WHITE, lv.planet.hazard(), 0);
+        g.setFont(UI.plain(12f));
+        g.setColor(UI.MUTED);
+        UI.center(g, "Cross the planet to the monster's lair at the far end, and defeat it", W / 2, y + 60);
+
+        Controls c = game.controls;
+        String[][] rows = {
+            {c.keyName(Controls.Action.LEFT) + "|" + c.keyName(Controls.Action.RIGHT), "Run left and right"},
+            {c.keyName(Controls.Action.UP), "Jump. Press it again in the air to jet up higher"},
+            {c.keyName(Controls.Action.DOWN), "Drop down through a ledge"},
+            {c.keyName(Controls.Action.FIRE) + "|Click", "Shoot. The blaster aims itself at the nearest creature"},
+            {"Mouse", "Point to aim by hand instead"},
+            {c.keyName(Controls.Action.BOOST), "Dash. Nothing can hurt you mid-dash"},
+            {"Esc", "Pause"}
+        };
+        for (int i = 0; i < rows.length; i++) {
+            int ry = rowsTop + i * 30;
+            int kx = x + 34;
+            String[] keys = rows[i][0].split("\\|");
+            for (int k = 0; k < keys.length; k++) {
+                kx += UI.keycap(g, keys[k], kx, ry - 15) + 6;
+            }
+            g.setFont(UI.plain(12f));
+            g.setColor(UI.TEXT);
+            g.drawString(rows[i][1], x + 160, ry);
+        }
+
+        // What waits on this planet
+        int cy = rowsTop + rows.length * 30 + 4;
+        g.setFont(UI.bold(10f));
+        g.setColor(lv.planet.hazard());
+        g.drawString(conds.isEmpty() ? "NO SPECIAL DANGERS HERE" : "ON THIS PLANET", x + 34, cy);
+        for (int i = 0; i < conds.size(); i++) {
+            Planet.Condition k = conds.get(i);
+            int ly = cy + 18 + i * 18;
+            UI.icon(g, k.icon, x + 42, ly - 4, 11, lv.planet.hazard());
+            g.setFont(UI.bold(11f));
+            g.setColor(Color.WHITE);
+            g.drawString(k.title, x + 56, ly);
+            g.setFont(UI.plain(11f));
+            g.setColor(UI.MUTED);
+            g.drawString(k.about, x + 160, ly);
+        }
+
+        // How to close it
+        boolean blink = (t / 24) % 2 == 0;
+        g.setFont(UI.bold(13f));
+        g.setColor(blink ? Color.WHITE : UI.alpha(Color.WHITE, 150));
+        UI.center(g, "PRESS ENTER, " + c.keyName(Controls.Action.FIRE).toUpperCase() + " OR CLICK TO START", W / 2, y + h - 20);
     }
 
     /** The panel when a planet is cleared: what you found, and the way back to the ship. */

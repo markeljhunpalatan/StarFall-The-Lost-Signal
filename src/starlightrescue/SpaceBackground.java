@@ -170,9 +170,26 @@ public class SpaceBackground {
         }
     }
 
+    /** One turn of the Earth (and the alien worlds) behind the battles: 2.5 minutes. */
+    static final int TURN_TICKS = 150 * 60;
+
     /**
-     * @param progress 0.0 - 1.0, how far through the mission we are. The Earth
-     *                 shrinks and the wormhole grows as this increases.
+     * Where something on a slow loop round (x, y) is across now: an ellipse "reach" wide each
+     * side, gone round once every period ticks, starting at phase. (orbitY gives the height.)
+     * The planets in the background drift on loops like this, turning as they go.
+     */
+    static int orbitX(int tick, double x, double reach, int period, double phase) {
+        return (int) Math.round(x + reach * Math.cos(tick * 2 * Math.PI / period + phase));
+    }
+
+    static int orbitY(int tick, double y, double reach, int period, double phase) {
+        return (int) Math.round(y + reach * Math.sin(tick * 2 * Math.PI / period + phase));
+    }
+
+    /**
+     * @param progress 0.0 - 1.0, how far through the mission we are. The wormhole grows and
+     *                 the world ahead comes closer as this increases; the other planets turn
+     *                 and drift on slow loops whatever the progress.
      */
     public void draw(Graphics2D g, double progress) {
 
@@ -195,14 +212,13 @@ public class SpaceBackground {
         switch (scene) {
 
             case EARTH:
-                drawEarth(g, (int) (90 - 50 * progress), height + 50,
-                          (int) (235 - 60 * progress));
+                drawTurningEarth(g, orbitX(tick, 90, 26, 100 * 60, 0), orbitY(tick, height + 50, 10, 100 * 60, 0),
+                                 PlanetArt.NEAR_RADIUS);
                 break;
 
             case DEEP_SPACE:
-                drawEarth(g, (int) (70 - 55 * progress),
-                          (int) (470 - 120 * progress),
-                          Math.max(8, (int) (120 - 92 * progress)));
+                drawTurningEarth(g, orbitX(tick, 56, 28, 80 * 60, 2.0), orbitY(tick, 445, 14, 80 * 60, 2.0),
+                                 PlanetArt.FAR_RADIUS);
                 break;
 
             case MOTHERSHIP:
@@ -250,24 +266,23 @@ public class SpaceBackground {
     }
 
     /**
-     * Expedition flights: the last world you reached shrinks away at the bottom left
-     * (whether you landed on it or not; Earth on your first trip), and the world you
-     * are heading for is in sight from the start, growing at the right as you get closer.
+     * Expedition flights: the last world you reached turns on a slow loop at the bottom left
+     * (whether you landed on it or not; Earth on your first trip), and the world you are
+     * heading for turns at the top right, coming a little closer as you go.
      */
     private void drawAlienSpace(Graphics2D g, double progress) {
 
-        int r = Math.max(8, (int) (120 - 92 * progress)) / 4 * 4;      // in steps of 4, so few sizes are painted
-        int cx = (int) (70 - 55 * progress);
-        int cy = (int) (470 - 120 * progress);
+        int cx = orbitX(tick, 56, 28, 80 * 60, 2.0);
+        int cy = orbitY(tick, 445, 14, 80 * 60, 2.0);
         if (leftBehind == null) {
-            drawEarth(g, cx, cy, r);
+            drawTurningEarth(g, cx, cy, PlanetArt.FAR_RADIUS);
         } else {
-            leftBehind.drawPortrait(g, cx, cy, r, tick);
+            leftBehind.drawTurning(g, cx, cy, PlanetArt.FAR_RADIUS, tick);
         }
 
         if (ahead != null) {
-            int ar = (int) (28 + 72 * progress) / 4 * 4;
-            ahead.drawPortrait(g, (int) (790 - 70 * progress), (int) (120 + 30 * progress), ar, tick);
+            int ar = (int) (44 + 28 * progress) / 4 * 4;                // in steps of 4, so few sizes are painted
+            ahead.drawTurning(g, orbitX(tick, 700, 22, 70 * 60, Math.PI), orbitY(tick, 130, 12, 70 * 60, Math.PI), ar, tick);
         }
     }
 
@@ -441,6 +456,18 @@ public class SpaceBackground {
     // ---------------------------------------------------------------
     // SCENERY
     // ---------------------------------------------------------------
+
+    /** The Earth turning on its axis (one of PlanetArt's globe sizes), with its glow. */
+    void drawTurningEarth(Graphics2D g, int cx, int cy, int r) {
+
+        BufferedImage glow = PlanetArt.glow(PlanetArt.paintedSize(r));
+        int size = (int) Math.round(glow.getWidth() * r / (double) PlanetArt.paintedSize(r));
+        Graphics2D d = (Graphics2D) g.create();
+        d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        d.drawImage(glow, cx - size / 2, cy - size / 2, size, size, null);
+        d.dispose();
+        g.drawImage(PlanetArt.globe(r).image(Globe.turn(tick, TURN_TICKS)), cx - r, cy - r, null);
+    }
 
     /** The Earth. Also used by the story screens, so it is not private. */
     void drawEarth(Graphics2D g, int cx, int cy, int r) {

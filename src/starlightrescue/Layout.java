@@ -133,6 +133,11 @@ final class Layout {
 
     static final Rectangle LAUNCH_BUTTON = new Rectangle(300, 540, 200, 46);
 
+    // The AUTOPILOT, the hardest upgrade: a slim card of its own beside the launch button
+    static final Rectangle AUTOPILOT_CARD = new Rectangle(514, 536, 270, 54);
+
+    static final Rectangle AUTOPILOT_BUY = new Rectangle(514 + 270 - 104, 536 + 15, 94, 26);
+
     // The hangar's profile tabs (main-menu hangar only): one per mode, in this order
     static final Rectangle[] HANGAR_TABS = {
         new Rectangle(32, 80, 68, 28), new Rectangle(106, 80, 68, 28),

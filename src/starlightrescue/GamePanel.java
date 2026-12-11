@@ -234,6 +234,8 @@ public class GamePanel extends JPanel {
     final transient LevelRounds rounds = new LevelRounds(this);
     final transient KeyboardInput keyboard = new KeyboardInput(this);
     final transient Navigation navigation = new Navigation(this);
+    final transient Autopilot autopilot = new Autopilot(this);
+    boolean autopilotOn = false;        // T: the AUTOPILOT flies the ship (once it is fitted, see Upgrades)
     final transient MouseInput mouse = new MouseInput(this);
     final transient ExpeditionFlow expeditionFlow = new ExpeditionFlow(this);
     final transient SpaceBattle battle = new SpaceBattle(this);
@@ -309,7 +311,9 @@ public class GamePanel extends JPanel {
 
     final ArrayList<Bullet> bullets = new ArrayList<>();
     final ArrayList<Enemy> enemies = new ArrayList<>();
-    final ArrayList<Enemy> pendingAliens = new ArrayList<>();   // made this tick (jellets, drones): they join in next tick
+    final ArrayList<Enemy> pendingAliens = new ArrayList<>();
+    final transient ArrayList<Enemy> bossEscortsWaiting = new ArrayList<>();  // a boss's escorts join once its entrance is over
+    int bossFlash = 0;                  // the white flash as a boss arrives   // made this tick (jellets, drones): they join in next tick
     final ArrayList<BossBullet> enemyBullets = new ArrayList<>();
     final ArrayList<PowerUp> powerUps = new ArrayList<>();
     final ArrayList<Explosion> explosions = new ArrayList<>();
@@ -337,6 +341,9 @@ public class GamePanel extends JPanel {
     int bossSupplyTimer = 0;     // next supply drop during a boss fight
     int bannerTimer = 0;
     int warningTimer = 0;
+    int bossIncoming = 0;               // ticks until the next boss arrives: the alarm before it (see BossDirector)
+    String bossIncomingName = "";
+    static final int BOSS_ALARM_TICKS = 4 * TICKS_PER_SECOND;
     int radioTimer = 0;
     int pickupTimer = 0;
     int shakeTimer = 0;
@@ -533,6 +540,13 @@ public class GamePanel extends JPanel {
     static final double ROUND_TOUGHNESS_MAX = 1.0;
     static final double ROUND_SPAWN = 0.08;         // they come 8% sooner per round, down to half the gap
     static final double ROUND_BOSS_HEALTH = 0.4;    // bosses come back with 40% more health per round
+
+    // Every mode is a little gentler than the numbers above and in Mission make it (the planets too)
+    static final double EASE_SPAWN = 1.15;          // regular aliens come 15% less often
+    static final double EASE_SPEED = 0.93;          // and fly 7% slower
+    static final double EASE_AGGRESSION = 0.88;     // they shoot a little less often
+    static final double EASE_TOUGHNESS = 0.88;      // and have a little less health
+    static final double EASE_BOSS_HEALTH = 0.85;    // bosses have 15% less health
     boolean maxLevelRun = false;                        // this mission is at the top player level
     double bossPower = 0.5;                             // the ship's power when the current boss arrived
     SpawnRate spawnRate = SpawnRate.NORMAL;      // how many aliens, ambush aliens and asteroids spawn (Settings)
@@ -775,6 +789,9 @@ public class GamePanel extends JPanel {
         bossSupplyTimer = 0;
         bannerTimer = 0;
         warningTimer = 0;
+        bossIncoming = 0;
+        bossFlash = 0;
+        bossEscortsWaiting.clear();
         radioTimer = 0;
         pickupTimer = 0;
         shakeTimer = 0;
@@ -1107,6 +1124,9 @@ public class GamePanel extends JPanel {
         shieldTimer = 0;
         bossDeathTimer = 0;
         warningTimer = 0;
+        bossIncoming = 0;
+        bossFlash = 0;
+        bossEscortsWaiting.clear();
         radioTimer = 0;
         pickupTimer = 0;
         shakeTimer = 0;

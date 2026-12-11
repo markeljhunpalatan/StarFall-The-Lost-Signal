@@ -65,7 +65,9 @@ final class Navigation {
                 break;
 
             case PLANET:
-                if (game.expeditionFlow.planetCleared()) {
+                if (game.planetLevel != null && game.planetLevel.closeBriefing()) {
+                    game.sound.play(SoundManager.Sfx.CLICK);
+                } else if (game.expeditionFlow.planetCleared()) {
                     game.expeditionFlow.takeOff();
                 }
                 break;

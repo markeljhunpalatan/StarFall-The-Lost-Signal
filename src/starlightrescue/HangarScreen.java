@@ -80,9 +80,13 @@ final class HangarScreen extends Screen {
                 drawGearCard(g, i);
             }
         } else {
+            // The upgrades worth buying next get a thumbs up (armour counts for more when the ship is hurting)
+            boolean hurting = !fromMenu && (game.lives <= 3 || !game.parts.isPerfect());
+            picks = game.hangar.recommended(hurting);
             for (int i = 0; i < Upgrades.TRACKS; i++) {
                 drawUpgradeCard(g, i);
             }
+            drawAutopilotCard(g);
         }
 
         // Launch / back
@@ -108,9 +112,15 @@ final class HangarScreen extends Screen {
         keyHint(g, x + 8, 542, "Sell", "Shift", keys);
         x = keyHint(g, 18, 570, "Undo", "Z");
         if (!fromMenu && game.selectedMode == GamePanel.GameMode.LEVEL && !game.levelStationMidRun) {
-            keyHint(g, x + 8, 570, "Back", "Esc");
+            x = keyHint(g, x + 8, 570, "Back", "Esc");
         } else if (!fromMenu) {
-            keyHint(g, x + 8, 570, "Repair", "R");
+            x = keyHint(g, x + 8, 570, "Repair", "R");
+        }
+        if (!game.gear.showing() && picks.length > 0) {
+            thumbsUp(g, x + 12, 572, 2, UI.GREEN);
+            g.setFont(UI.plain(12f));
+            g.setColor(UI.TEXT);
+            g.drawString("Tip", x + 36, 586);
         }
 
         drawHangarToast(g);
@@ -524,6 +534,97 @@ final class HangarScreen extends Screen {
      * One of the ship's six upgrade cards (a grid of 2 x 3): the name and its hotkey, the
      * level blocks, what it does now and what the next step adds, then BUY and SELL.
      */
+    private int[] picks = new int[0];       // the upgrades the hangar recommends (see Upgrades.recommended)
+
+    private boolean picked(int track) {
+        for (int t : picks) {
+            if (t == track) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A little pixel thumbs up, s pixels to a dot, its top-left at (x, y). */
+    static void thumbsUp(Graphics2D g, int x, int y, int s, Color c) {
+
+        String[] rows = {
+            "....oo.....",
+            "...offo....",
+            "...offo....",
+            "..offfo....",
+            "ooofffooooo",
+            "ofoffffffffo",
+            "ofofffffffo.",
+            "ofoffffffffo",
+            "ofofffffffo.",
+            "ooooooooooo.",
+        };
+        Color edge = UI.mix(c, Color.BLACK, 0.55);
+        for (int row = 0; row < rows.length; row++) {
+            for (int col = 0; col < rows[row].length(); col++) {
+                char ch = rows[row].charAt(col);
+                if (ch == '.') {
+                    continue;
+                }
+                g.setColor(ch == 'o' ? edge : (row < 4 ? UI.mix(c, Color.WHITE, 0.3) : c));
+                g.fillRect(x + col * s, y + row * s, s, s);
+            }
+        }
+    }
+
+    /**
+     * The AUTOPILOT's slim card, beside the launch button: what it needs while it is locked,
+     * its price once every track is maxed at the top level, and how to switch it on once fitted.
+     */
+    private void drawAutopilotCard(Graphics2D g) {
+
+        Upgrades ship = game.hangar;
+        Rectangle r = Layout.AUTOPILOT_CARD;
+        Rectangle buy = Layout.AUTOPILOT_BUY;
+        boolean owned = ship.hasAutopilot();
+        boolean unlocked = ship.autopilotUnlocked();
+        Color accent = owned ? UI.GOLD : unlocked ? UI.GREEN : UI.MUTED;
+
+        UI.glass(g, r.x, r.y, r.width, r.height, 14, hover(buy) ? accent : UI.mix(accent, UI.DARK, 0.45));
+        iconBadge(g, unlocked || owned ? UI.Icon.SHIP : UI.Icon.LOCK, r.x + 22, r.y + 27, 12, accent);
+
+        g.setFont(UI.bold(13f));
+        g.setColor(Color.WHITE);
+        g.drawString("Autopilot", r.x + 40, r.y + 20);
+        int kx = r.x + 40 + UI.width(g, "Autopilot") + 6;
+        UI.badge(g, "HARDEST", kx, r.y + 9, UI.RED);
+
+        String line;
+        if (owned) {
+            line = "Press " + key(Controls.Action.AUTOPILOT) + " in battle";
+        } else if (!ship.isFullyUpgraded()) {
+            line = "Max all 6 upgrades first";
+        } else if (!ship.isTopLevel()) {
+            line = "Reach level " + Upgrades.MAX_PLAYER_LEVEL + " first";
+        } else {
+            line = "Flies and fires itself  (7)";
+        }
+        UI.fit(g, line, false, 10f, buy.x - r.x - 46);
+        g.setColor(UI.MUTED);
+        g.drawString(line, r.x + 40, r.y + 38);
+
+        if (owned) {
+            UI.button(g, buy, "FITTED", UI.GOLD, false, false, game.frame);
+        } else if (!unlocked) {
+            UI.button(g, buy, "LOCKED", UI.MUTED, false, false, game.frame);
+        } else {
+            boolean afford = ship.canBuyAutopilot();
+            UI.button(g, buy, "", UI.GREEN, hover(buy), afford, game.frame);
+            g.setFont(UI.bold(11f));
+            String price = fmt(ship.autopilotCost());
+            int pw = UI.width(g, price);
+            UI.icon(g, UI.Icon.COIN, buy.x + (buy.width - pw) / 2 - 8, buy.y + 12, 10, UI.GOLD);
+            g.setColor(afford ? UI.GOLD : UI.RED);
+            g.drawString(price, buy.x + (buy.width - pw) / 2 + 2, buy.y + 17);
+        }
+    }
+
     private void drawUpgradeCard(Graphics2D g, int track) {
 
         Upgrades ship = game.hangar;
@@ -535,8 +636,14 @@ final class HangarScreen extends Screen {
         boolean maxed = ship.isMaxed(track);
         Color accent = maxed ? UI.GOLD : (phase2 ? UI.VIOLET : UI.CYAN);
         boolean active = hover(buy) || hover(sell);
+        boolean pick = picked(track);
 
-        UI.glass(g, r.x, r.y, r.width, r.height, 16, active ? accent : UI.mix(accent, UI.DARK, 0.45));
+        UI.glass(g, r.x, r.y, r.width, r.height, 16, active ? accent : pick ? UI.GREEN : UI.mix(accent, UI.DARK, 0.45));
+        if (pick) {
+            // Recommended: a thumbs up beside the hotkey, bobbing gently
+            int bob = (int) Math.round(Math.sin(game.frame * 0.12) * 1.5);
+            thumbsUp(g, r.x + r.width - 62, r.y + 9 + bob, 2, UI.GREEN);
+        }
 
         // Name, MK II badge (or "Phase 1") and hotkey
         iconBadge(g, TRACK_ICONS[track], r.x + 24, r.y + 23, 13, accent);

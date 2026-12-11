@@ -265,6 +265,11 @@ final class SolarFlare {
 
     /** The warning under the top bar: which star, what it will hit, and how long until it does. */
     void drawWarning(Graphics2D g, int frame) {
+        drawWarning(g, frame, null);
+    }
+
+    /** The warning, with a line on how to beat it (tip) when one is given. */
+    void drawWarning(Graphics2D g, int frame, String tip) {
 
         if (!warning()) {
             return;
@@ -274,7 +279,7 @@ final class SolarFlare {
         int w = 268;                // narrow enough to clear the quest tracker on the left
         int x = W / 2 - w / 2;
         int y = 64;
-        int h = 60;
+        int h = (tip == null) ? 60 : 74;
         boolean blink = (frame / 10) % 2 == 0;
 
         g.setColor(new Color(10, 8, 20, 215));
@@ -297,6 +302,13 @@ final class SolarFlare {
         g.setFont(UI.bold(10f));
         g.setColor(star.damages() ? UI.ORANGE : UI.MUTED);
         g.drawString(star.damages() ? "AND TAKE " + (int) star.damage + "% DAMAGE" : "A SHUTDOWN ONLY, NO DAMAGE", x + 34, y + 48);
+
+        if (tip != null) {
+            String line = "Counter: " + tip;
+            UI.fit(g, line, false, 10f, w - 46);
+            g.setColor(UI.GREEN);
+            g.drawString(line, x + 34, y + 61);
+        }
 
         // The time left before the wave, running out
         double left = 1.0 - tick / (double) WARN_TICKS;

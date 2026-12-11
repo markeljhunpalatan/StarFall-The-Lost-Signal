@@ -926,7 +926,7 @@ public class Enemy {
     }
 
     /** How much faster every alien's shots are than they used to be. */
-    private static final double SHOT_SPEED = 1.2;
+    private static final double SHOT_SPEED = 1.05;
 
     /** Ticks until the next shot: base plus a random part, shorter for an aggressive alien. */
     private int waitBetweenShots(int base, int spread) {

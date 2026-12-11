@@ -110,6 +110,9 @@ public class Boss {
     private final int tier;
 
     private boolean entering = true;
+    private int introHold;              // after sliding in it holds still while its name is shown (the cinematic entrance)
+    private boolean arrivedNow;         // it has just reached its spot (the game flashes the screen)
+    static final int INTRO_HOLD = 100;
     private int attackCooldown = 80;
     private int patternCounter = 0;
     private int hitFlash = 0;
@@ -328,11 +331,14 @@ public class Boss {
             return;
         }
 
-        // Slide in from the right
+        // The entrance: it slides in from the right, then holds still while its name is shown
         if (entering) {
-            x -= 2.5;
-            if (x <= targetX) {
-                x = targetX;
+            if (x > targetX) {
+                x = Math.max(targetX, x - 2.5);
+                if (x <= targetX) {
+                    arrivedNow = true;
+                }
+            } else if (++introHold >= INTRO_HOLD) {
                 entering = false;
             }
             return;
@@ -1469,6 +1475,21 @@ public class Boss {
 
     public boolean isEntering() {
         return entering;
+    }
+
+    /** True once, the tick it reaches its spot at the end of its entrance. */
+    public boolean consumeArrived() {
+        boolean was = arrivedNow;
+        arrivedNow = false;
+        return was;
+    }
+
+    /** -1 while it is still sliding in; then 0 to 1 as it holds still for its title card. */
+    public double introShare() {
+        if (!entering) {
+            return 1.0;
+        }
+        return (x > targetX) ? -1.0 : introHold / (double) INTRO_HOLD;
     }
 
     public boolean isDefeated() {

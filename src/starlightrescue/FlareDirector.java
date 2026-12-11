@@ -17,6 +17,9 @@ import java.util.Random;
  * Hotter stars also damage the systems they hit. A shield soaks up a flare (and shatters),
  * and the boost dash or overdrive carries the ship through it unharmed.
  *
+ * A few seconds before each flare a forecast shows which star it is, what it will knock out,
+ * and how to beat it with what the ship has (see counterTip).
+ *
  * Systems restart by themselves after a while. A repair kit from the quick shop or a green
  * repair pickup brings them all back at once, and the hull upgrades add AUTO-REPAIR:
  * HULL ARMOR's second level restarts them twice as fast, HULL MK II four times as fast.
@@ -28,6 +31,8 @@ final class FlareDirector {
 
     SolarFlare flare;                                   // the flare on its way, or null
     private int nextIn;                                 // ticks until the next flare's warning
+    SolarFlare.Star nextStar;                           // the star of the next flare, once its forecast is up
+    static final int FORECAST_TICKS = 5 * GamePanel.TICKS_PER_SECOND;
     private final double[] offline = new double[ShipParts.COUNT];   // ticks each system stays down
     private final double[] outage = new double[ShipParts.COUNT];    // how long it was knocked out for
     private final Color[] offlineColor = new Color[ShipParts.COUNT];
@@ -43,6 +48,7 @@ final class FlareDirector {
     /** A new battle: no flare, every system working, and the first flare some time off. */
     void reset() {
         flare = null;
+        nextStar = null;
         Arrays.fill(offline, 0);
         Arrays.fill(outage, 0);
         flash = 0;
@@ -162,18 +168,46 @@ final class FlareDirector {
         }
 
         // Not while a boss is making its entrance or blowing up
-        boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0;
+        boolean bossBusy = (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0 || game.bossIncoming > 0;
         if (bossBusy) {
             return;
         }
 
-        if (--nextIn <= 0) {
-            start(pickStar());
+        // A few seconds ahead, the forecast: the star is picked now, so it can say what is coming
+        if (nextIn <= FORECAST_TICKS && nextStar == null) {
+            nextStar = pickStar();
         }
+        if (--nextIn <= 0) {
+            start(nextStar != null ? nextStar : pickStar());
+        }
+    }
+
+    /** True while the forecast of the next flare shows (before its star starts to swell). */
+    boolean forecasting() {
+        return flare == null && nextStar != null && nextIn > 0;
+    }
+
+    /** Whole seconds until the next flare's warning. */
+    int forecastSeconds() {
+        return (int) Math.ceil(nextIn / (double) GamePanel.TICKS_PER_SECOND);
+    }
+
+    /** How to beat a flare with what the ship has right now. */
+    String counterTip() {
+
+        String boost = game.controls.keyName(Controls.Action.BOOST);
+        if (game.shieldTimer > 0) {
+            return "Your shield will soak it up";
+        }
+        if (game.upgrades.getBoostLevel() > 0) {
+            return "Boost (" + boost + ") as the wave hits you";
+        }
+        return "A Shield from the quick shop soaks it";
     }
 
     /** A flare begins: the star swells at the edge of the screen, and the warning shows. */
     void start(SolarFlare.Star star) {
+        nextStar = null;
         flare = new SolarFlare(star, star.systems(random), random.nextBoolean(), 150 + random.nextInt(250));
         nextIn = interval();
         game.sound.play(SoundManager.Sfx.FLARE_WARN);

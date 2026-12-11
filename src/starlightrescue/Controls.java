@@ -30,7 +30,8 @@ final class Controls {
         NOVA("Nova blast", KeyEvent.VK_Q, KeyEvent.VK_UNDEFINED),
         OVERDRIVE("Overdrive", KeyEvent.VK_E, KeyEvent.VK_UNDEFINED),
         PAUSE("Pause", KeyEvent.VK_P, KeyEvent.VK_UNDEFINED),
-        MUTE("Mute / unmute", KeyEvent.VK_V, KeyEvent.VK_UNDEFINED);
+        MUTE("Mute / unmute", KeyEvent.VK_V, KeyEvent.VK_UNDEFINED),
+        AUTOPILOT("Autopilot on / off", KeyEvent.VK_T, KeyEvent.VK_UNDEFINED);
 
         final String label;
         final int key;          // the default key
@@ -88,6 +89,7 @@ final class Controls {
             case KeyEvent.VK_4:
             case KeyEvent.VK_5:
             case KeyEvent.VK_6:
+            case KeyEvent.VK_7:
                 return true;
             default:
                 return false;

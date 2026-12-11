@@ -80,7 +80,11 @@ final class MouseInput {
                     return;             // the new screen is not shown yet (see Transitions)
                 }
 
-                if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && !game.expeditionFlow.planetCleared()) {
+                if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && game.planetLevel.briefing) {
+                    if (game.planetLevel.closeBriefing()) {
+                        game.sound.play(SoundManager.Sfx.CLICK);    // a click closes the controls card
+                    }
+                } else if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && !game.expeditionFlow.planetCleared()) {
                     aimAt(e);
                     game.planetLevel.explorer.fire = true;          // on a planet the mouse fires the blaster
                 } else if (e.getButton() == MouseEvent.BUTTON1) {
@@ -349,6 +353,8 @@ final class MouseInput {
 
                 if (Layout.UNDO_BUTTON.contains(x, y)) {
                     game.station.undoHangar();
+                } else if (Layout.AUTOPILOT_BUY.contains(x, y) && !game.gear.showing()) {
+                    game.station.buyAutopilot();
                 } else if (Layout.REPAIR_BUTTON.contains(x, y) && !game.hangarFromMenu) {
                     game.station.repairAllParts();
                 } else if (Layout.MENU_RESET_BUTTON.contains(x, y) && game.hangarFromMenu) {
@@ -486,6 +492,9 @@ final class MouseInput {
                     list.add(game.station.sellButtons()[i]);
                 }
                 list.add(Layout.UNDO_BUTTON);
+                if (!game.gear.showing()) {
+                    list.add(Layout.AUTOPILOT_BUY);
+                }
                 if (game.gear.tabsShown()) {
                     list.addAll(java.util.Arrays.asList(game.gear.tabs()));
                 }

@@ -89,7 +89,7 @@ final class WormholeSurges {
             }
         } else if (--nextIn <= 0) {
             boolean busy = game.flares.flare != null
-                || (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0;
+                || (game.boss != null && game.boss.isEntering()) || game.bossDeathTimer > 0 || game.warningTimer > 0 || game.bossIncoming > 0;
             if (busy) {
                 nextIn = GamePanel.TICKS_PER_SECOND;                         // try again in a second
             } else {

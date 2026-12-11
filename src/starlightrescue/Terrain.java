@@ -149,6 +149,39 @@ final class Terrain {
         return false;
     }
 
+    /**
+     * Somewhere a body w wide can stand near x: none of it over a pool, and no wall through
+     * it (the ground under it is level to within a step). Returns its left edge.
+     */
+    int safeSpot(double x, int w) {
+        for (int d = 0; d < width; d += TILE / 2) {
+            for (int side = 1; side >= -1; side -= 2) {
+                double tx = x + side * d;
+                if (tx >= leftLimit && tx + w <= width && standable(tx, w)) {
+                    return (int) Math.round(tx);
+                }
+            }
+        }
+        return safeX(x);
+    }
+
+    /** True if a body w wide at x stands on solid, level-enough ground. */
+    boolean standable(double x, int w) {
+        int low = Integer.MAX_VALUE;
+        int high = Integer.MIN_VALUE;
+        for (double cx = x; ; cx = Math.min(cx + 4, x + w - 1)) {
+            if (poolAt(cx)) {
+                return false;
+            }
+            low = Math.min(low, topAt(cx));
+            high = Math.max(high, topAt(cx));
+            if (cx >= x + w - 1) {
+                break;
+            }
+        }
+        return high - low <= STEP;
+    }
+
     /** Somewhere safe to stand near x: the nearest column that is not a pool. */
     int safeX(double x) {
         int c = col(x);

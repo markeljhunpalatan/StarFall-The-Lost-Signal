@@ -38,6 +38,9 @@ final class Explorer extends GroundUnit {
     boolean aiming;                 // the mouse is pointing somewhere on the planet
     double aimX;                    // where, in world pixels
     double aimY;
+    private GroundUnit autoTarget;  // without the mouse, the blaster locks on to the nearest creature (see lockOn)
+    private double autoAngle;       // where the auto-aim points now (it swings round smoothly)
+    static final double AUTO_AIM_RANGE = 520;
     private boolean wantJump;
     private boolean wantDash;
 
@@ -140,12 +143,80 @@ final class Explorer extends GroundUnit {
         return y + 21;
     }
 
-    /** Where the blaster points: at the mouse, or straight ahead. */
+    /** Where the blaster points: at the mouse, at the creature it has locked on to, or straight ahead. */
     double aimAngle() {
         if (aiming) {
             return Math.atan2(aimY - gunY(), aimX - gunX());
         }
+        if (autoTarget != null && !holstered) {
+            return autoAngle;
+        }
         return facingRight ? 0 : Math.PI;
+    }
+
+    /** The creature the blaster is locked on to, or null (the mouse aims by hand instead). */
+    GroundUnit autoTarget() {
+        return (aiming || holstered) ? null : autoTarget;
+    }
+
+    /**
+     * Auto-aim: without the mouse, the blaster locks on to the nearest creature in range,
+     * preferring the ones in front. Standing still, the pilot turns to face it.
+     */
+    private void lockOn(PlanetLevel level) {
+
+        if (aiming || !controllable) {
+            autoTarget = null;
+            return;
+        }
+
+        GroundUnit ahead = null;
+        GroundUnit any = null;
+        double bestAhead = AUTO_AIM_RANGE;
+        double bestAny = AUTO_AIM_RANGE * 0.6;
+        for (Critter c : level.critters) {
+            if (!c.alive() || c.expired) {
+                continue;
+            }
+            double ddx = c.aimX() - centerX();
+            double d = Math.hypot(ddx, c.aimY() - gunY());
+            boolean inFront = facingRight ? ddx > -10 : ddx < 10;
+            if (inFront && d < bestAhead) {
+                bestAhead = d;
+                ahead = c;
+            }
+            if (d < bestAny) {
+                bestAny = d;
+                any = c;
+            }
+        }
+        PlanetBoss monster = level.monster;
+        if (monster != null && monster.alive() && monster.vulnerable()) {
+            double ddx = monster.aimX() - centerX();
+            double d = Math.hypot(ddx, monster.aimY() - gunY());
+            boolean inFront = facingRight ? ddx > -10 : ddx < 10;
+            if (inFront && d < bestAhead + 60) {
+                ahead = monster;
+            } else if (ahead == null && d < AUTO_AIM_RANGE) {
+                any = monster;
+            }
+        }
+
+        GroundUnit target = (ahead != null) ? ahead : any;
+        if (target != null && ahead == null && !left && !right) {
+            facingRight = target.aimX() >= centerX();       // standing still: turn round to face it
+        }
+        if (target != null && ((target.aimX() >= centerX()) != facingRight) && Math.abs(target.aimX() - centerX()) > 10) {
+            target = null;                                  // running away from it: the blaster points ahead
+        }
+
+        double want = (target == null) ? (facingRight ? 0 : Math.PI) : Math.atan2(target.aimY() - gunY(), target.aimX() - gunX());
+        if (autoTarget == null) {
+            autoAngle = facingRight ? 0 : Math.PI;          // it swings round from straight ahead
+        }
+        double turn = Math.atan2(Math.sin(want - autoAngle), Math.cos(want - autoAngle));
+        autoAngle += turn * 0.35;
+        autoTarget = target;
     }
 
     @Override
@@ -185,6 +256,7 @@ final class Explorer extends GroundUnit {
         } else if (left && !right) {
             facingRight = false;
         }
+        lockOn(level);
 
         // Dash: a quick burst sideways that nothing can hurt
         if (wantDash && dashCooldown == 0 && dashTimer == 0) {
@@ -400,9 +472,10 @@ final class Explorer extends GroundUnit {
         }
         drawFlipped(d, img, sx, sy, sw, sh);
 
-        // The blaster, pointing where you aim
+        // The blaster, pointing where you aim, and the lock-on marks round its auto-aim target
         if (!holstered) {
             drawBlaster(d, camX);
+            drawLockOn(d, camX);
         }
 
         // Caught in a web: pale strands wrapped round the suit
@@ -420,6 +493,32 @@ final class Explorer extends GroundUnit {
             d.fillRect(cx - 1, top, 2, 6);
         }
         d.dispose();
+    }
+
+    /** Four corner marks round the creature the blaster has locked on to, closing in as it locks. */
+    private void drawLockOn(Graphics2D d, int camX) {
+
+        GroundUnit target = autoTarget();
+        if (target == null) {
+            return;
+        }
+        java.awt.Rectangle b = target.bounds();
+        int pad = 5 + (int) Math.round(2 * Math.sin(tick * 0.2));
+        int x0 = b.x - camX - pad;
+        int y0 = b.y - pad;
+        int x1 = b.x + b.width - camX + pad;
+        int y1 = b.y + b.height + pad;
+        int arm = Math.max(5, Math.min(10, b.width / 4));
+        int[][] corners = {{x0, y0, 1, 1}, {x1, y0, -1, 1}, {x0, y1, 1, -1}, {x1, y1, -1, -1}};
+        // A dark edge first, so the marks show on any planet
+        for (int pass = 0; pass < 2; pass++) {
+            d.setColor(pass == 0 ? new java.awt.Color(10, 8, 20, 200) : boltColor().brighter());
+            d.setStroke(new java.awt.BasicStroke(pass == 0 ? 4f : 2f));
+            for (int[] c : corners) {
+                d.drawLine(c[0], c[1], c[0] + c[2] * arm, c[1]);
+                d.drawLine(c[0], c[1], c[0], c[1] + c[3] * arm);
+            }
+        }
     }
 
     /** The blaster in the pilot's hand, pointing where they aim, with a flash when it fires. */

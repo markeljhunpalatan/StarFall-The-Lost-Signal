@@ -79,6 +79,15 @@ public class Upgrades {
         {"SCOUT", "INTERCEPTOR", "VANGUARD", "STARHAWK", "PHOENIX", "NOVA", "CELESTIAL"};
     private static final int[] CLASS_AT = {0, 1, 3, 5, 7, 11, 17};      // purchases needed
 
+    // ---- AUTOPILOT: the last and hardest upgrade, over and above the six tracks ----
+    // It needs every track maxed out and the top player level, and costs more than anything else.
+    // Once fitted, T (see Controls) hands the ship to it: it dodges, lines up and fires by itself.
+    public static final int AUTOPILOT_COST = 6000;
+    private boolean autopilot;
+
+    // How much each track helps, for the hangar's recommendation (see recommended)
+    private static final double[] VALUE = {1.3, 1.0, 0.9, 1.1, 0.85, 0.7};
+
     private final int[] level = START.clone();
     private final int[] base = START.clone();     // the levels this ship came with: a Level ship starts better than brand new
     private double priceScale = 1.0;              // a Level ship's own prices (see Mission.prices)
@@ -529,16 +538,109 @@ public class Upgrades {
         return true;
     }
 
+    // ---------- AUTOPILOT ----------
+
+    public boolean hasAutopilot() {
+        return autopilot;
+    }
+
+    public int autopilotCost() {
+        return scaled(AUTOPILOT_COST);
+    }
+
+    /** It can only be bought once every track is maxed out and the pilot is at the top level. */
+    public boolean autopilotUnlocked() {
+        return isFullyUpgraded() && isTopLevel();
+    }
+
+    public boolean canBuyAutopilot() {
+        return !autopilot && autopilotUnlocked() && credits >= autopilotCost();
+    }
+
+    public boolean buyAutopilot() {
+        if (!canBuyAutopilot()) {
+            return false;
+        }
+        credits -= autopilotCost();
+        autopilot = true;
+        return true;
+    }
+
+    public int autopilotRefund() {
+        return autopilot ? (int) Math.round(autopilotCost() * REFUND_RATE) : 0;
+    }
+
+    public boolean refundAutopilot() {
+        if (!autopilot) {
+            return false;
+        }
+        credits += autopilotRefund();
+        autopilot = false;
+        return true;
+    }
+
+    // ---------- The hangar's recommendation ----------
+
+    /**
+     * The upgrade worth buying next (the hangar gives it a thumbs up), or -1 if there is
+     * none. Each track has a value; tracks behind the others count for more, so the ship
+     * grows evenly; armour counts for more when the ship is hurting; and something you
+     * can buy now beats something you would have to save up for.
+     */
+    public int[] recommended(boolean hurting) {
+
+        int best = -1;
+        int second = -1;
+        double bestScore = 0;
+        double secondScore = 0;
+
+        for (int t = 0; t < TRACKS; t++) {
+            if (isMaxed(t) || !levelMet(t)) {
+                continue;
+            }
+            double share = (level[t] - START[t]) / (double) (MAX[t] - START[t]);
+            double score = VALUE[t] * (1.6 - share);
+            if (hurting && t == HULL) {
+                score *= 1.5;
+            }
+            if (!canAfford(t)) {
+                score *= 0.35;
+            }
+            score /= Math.sqrt(nextCost(t) / 300.0);       // value for money
+            if (score > bestScore) {
+                second = best;
+                secondScore = bestScore;
+                best = t;
+                bestScore = score;
+            } else if (score > secondScore) {
+                second = t;
+                secondScore = score;
+            }
+        }
+
+        if (best < 0) {
+            return new int[0];
+        }
+        // A close second gets a thumbs up too
+        return (second >= 0 && secondScore >= bestScore * 0.85) ? new int[]{best, second} : new int[]{best};
+    }
+
     // ---------- Undo support (the hangar remembers the levels before each action) ----------
 
+    /** The track levels, then 1 or 0 for the autopilot. */
     public int[] levelsSnapshot() {
-        return level.clone();
+        int[] snap = java.util.Arrays.copyOf(level, TRACKS + 1);
+        snap[TRACKS] = autopilot ? 1 : 0;
+        return snap;
     }
 
     public void restoreLevels(int[] saved) {
 
         for (int t = 0; t < TRACKS; t++) {
             level[t] = clampToBase(t, saved[t]);
+        }
+        if (saved.length > TRACKS) {
+            autopilot = saved[TRACKS] == 1;
         }
     }
 
@@ -559,6 +661,7 @@ public class Upgrades {
         for (int t = 0; t < TRACKS; t++) {
             data.setProperty(prefix + "upgrade." + KEYS[t], String.valueOf(level[t]));
         }
+        data.setProperty(prefix + "upgrade.autopilot", autopilot ? "1" : "0");
     }
 
     /** Removes the keys save() writes under this prefix. */
@@ -571,6 +674,7 @@ public class Upgrades {
         for (int t = 0; t < TRACKS; t++) {
             data.remove(prefix + "upgrade." + KEYS[t]);
         }
+        data.remove(prefix + "upgrade.autopilot");
     }
 
     /** True if the save data holds a profile under this prefix. */
@@ -593,6 +697,7 @@ public class Upgrades {
         for (int t = 0; t < TRACKS; t++) {
             level[t] = clampToBase(t, parse(data.getProperty(prefix + "upgrade." + KEYS[t]), base[t]));
         }
+        autopilot = "1".equals(data.getProperty(prefix + "upgrade.autopilot"));
     }
 
     /** True when every track is at its top level (phase 2 maxed out). */
@@ -626,6 +731,9 @@ public class Upgrades {
                 total += scaled(COSTS[t][lvl - START[t]]);
             }
         }
+        if (autopilot) {
+            total += autopilotCost();
+        }
 
         return total;
     }
@@ -641,6 +749,7 @@ public class Upgrades {
         for (int t = 0; t < TRACKS; t++) {
             level[t] = base[t];
         }
+        autopilot = false;
     }
 
     /** Back to a brand new ship and an empty wallet. */
@@ -651,6 +760,7 @@ public class Upgrades {
         playerLevel = 1;
         questProgress = 0;
         maxWeapon = MaxWeapon.OMEGA_CANNON;
+        autopilot = false;
 
         for (int t = 0; t < TRACKS; t++) {
             level[t] = base[t];
