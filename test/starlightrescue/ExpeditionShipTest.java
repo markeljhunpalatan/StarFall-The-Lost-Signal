@@ -37,6 +37,7 @@ public class ExpeditionShipTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = new File(a[0]);
         dir.mkdirs();
 

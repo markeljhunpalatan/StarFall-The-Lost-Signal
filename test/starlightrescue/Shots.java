@@ -11,6 +11,21 @@ public class Shots {
 
     static int fails = 0;
 
+    /**
+     * Every test is started by RunTests (test/run-tests.sh), which gives it a folder for its
+     * pictures and switches saving and sound off. Started any other way (the Run button in an
+     * editor, for example) it would have no folder, and could save over your real progress:
+     * so it says how to play the game or run the tests instead, and stops.
+     */
+    static void requireFolder(String[] args) {
+        if (args.length == 0) {
+            System.out.println("This is one of the game's tests, not the game itself.");
+            System.out.println("  To play: run starlightrescue.SpaceShooter (in VS Code: Run and Debug > \"Play StarFall\", or F5).");
+            System.out.println("  To run the tests: test/run-tests.sh from the project folder (test\\run-tests.bat on Windows).");
+            System.exit(1);
+        }
+    }
+
     static void check(boolean ok, String what) {
         System.out.println((ok ? "  ok   " : "  FAIL ") + what);
         if (!ok) fails++;

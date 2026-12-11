@@ -31,6 +31,7 @@ public class FinaleTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = a[0];
 
         // --- Expedition: find her, then the ending ---

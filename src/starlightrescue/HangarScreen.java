@@ -178,7 +178,7 @@ final class HangarScreen extends Screen {
         if (game.preview.showing()) {
             game.preview.draw(g, HangarBay.LEFT, bayTop, HangarBay.WIDTH, HangarBay.BAY_BOTTOM - bayTop);
         } else {
-            game.bay.draw(g, game.previewPlayer);
+            game.bay.draw(g, game.previewPlayer, ship.isTopLevel() && ship.ascended);    // a level 10 ship keeps its cinematic's gold look
         }
 
         g.setFont(UI.bold(17f));

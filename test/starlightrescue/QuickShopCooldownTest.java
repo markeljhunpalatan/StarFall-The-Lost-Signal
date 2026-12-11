@@ -32,6 +32,7 @@ public class QuickShopCooldownTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         File dir = new File(a[0]);
         dir.mkdirs();
         int sec = GamePanel.TICKS_PER_SECOND;

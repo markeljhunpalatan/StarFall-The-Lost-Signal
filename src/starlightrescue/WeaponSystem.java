@@ -81,7 +81,7 @@ final class WeaponSystem {
 
             // Lightning: it strikes the nearest target ahead, then leaps on (no shot to fly)
             fireTempest(bx, by, GamePanel.TEMPEST_DAMAGE + bonus);
-            game.shotCooldown = (int) Math.round(shotDelay() * 1.2);
+            game.shotCooldown = (int) Math.round(shotDelay() * GamePanel.TEMPEST_DELAY);
             gunSound = ShotSound.Gun.TEMPEST;
 
         } else if (maxed && max == MaxWeapon.NOVA_SWARM) {
@@ -238,7 +238,7 @@ final class WeaponSystem {
                                             0, game.random.nextInt(1 << 20), 0});
         }
 
-        // Mastery: one bolt through all five targets
+        // Mastery: one bolt through every target it can reach (four)
         if (struck.size() >= GamePanel.TEMPEST_LEAPS + 1) {
             masteryStep(MaxWeapon.TEMPEST_CHAIN);
         }

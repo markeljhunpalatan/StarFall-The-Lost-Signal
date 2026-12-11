@@ -65,6 +65,7 @@ public class EndgameTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
 
         // ----- Star ranks: XP past level 10 -----
@@ -273,14 +274,14 @@ public class EndgameTest {
         double bx = m.player.getBulletX();
         for (int i = 0; i < 6; i++) alien(m, bx + 110 + i * 100, Math.max(GamePanel.PLAY_TOP + 90, Math.min(GamePanel.PLAY_BOTTOM - 140, by)) + (i % 2 == 0 ? -20 : 60));
         m.weapons.fireTempest(bx, by, 1);
-        Shots.check(m.upgrades.mastery.progress(MaxWeapon.TEMPEST_CHAIN) == 1, "a bolt through all five counts (" + m.upgrades.mastery.progress(MaxWeapon.TEMPEST_CHAIN) + ")");
+        Shots.check(m.upgrades.mastery.progress(MaxWeapon.TEMPEST_CHAIN) == 1, "a bolt through all four counts (" + m.upgrades.mastery.progress(MaxWeapon.TEMPEST_CHAIN) + ")");
         m.lightning.clear();
         m.upgrades.mastery.set(MaxWeapon.TEMPEST_CHAIN, Mastery.target(MaxWeapon.TEMPEST_CHAIN) - 1);
         m.weapons.fireTempest(bx, by, 1);
         Shots.check(m.upgrades.mastery.mastered(MaxWeapon.TEMPEST_CHAIN) && m.bannerTitle.contains("MASTERED"), "the last one masters it (" + m.bannerTitle + ")");
         m.lightning.clear();
         m.weapons.fireTempest(bx, by, 1);
-        Shots.check(m.lightning.size() == 6, "mastered: it leaps to a sixth target (" + m.lightning.size() + " bolts)");
+        Shots.check(m.lightning.size() == 5, "mastered: it leaps to a fifth target (" + m.lightning.size() + " bolts)");
         Shots.save(Shots.paint(m), dir + "/tempest_mastered.png");
         // Nova: a split counts; mastered, six stars
         m.bullets.clear();

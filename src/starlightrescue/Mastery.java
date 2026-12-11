@@ -8,8 +8,8 @@ import java.util.Properties;
  * Weapon mastery: each max weapon has a challenge of its own. Finishing it masters the
  * weapon on that ship: it turns gold and gains one small extra.
  *
- *   TEMPEST CHAIN   chain one bolt through all five targets, 40 times
- *                   -> gold lightning, and one more leap (six targets)
+ *   TEMPEST CHAIN   chain one bolt through all four targets, 40 times
+ *                   -> gold lightning, and one more leap (five targets)
  *   NOVA SWARM      split stars on a hit 200 times
  *                   -> gold stars, and a sixth star in each volley
  *   STARFALL LANCE  hit three or more aliens with one beam, 30 times
@@ -29,10 +29,10 @@ final class Mastery {
         TARGET.put(MaxWeapon.TEMPEST_CHAIN, 40);
         TARGET.put(MaxWeapon.NOVA_SWARM, 200);
         TARGET.put(MaxWeapon.STARFALL_LANCE, 30);
-        CHALLENGE.put(MaxWeapon.TEMPEST_CHAIN, "Chain one bolt through all 5 targets");
+        CHALLENGE.put(MaxWeapon.TEMPEST_CHAIN, "Chain one bolt through all 4 targets");
         CHALLENGE.put(MaxWeapon.NOVA_SWARM, "Split Nova stars on a hit");
         CHALLENGE.put(MaxWeapon.STARFALL_LANCE, "Hit 3 or more aliens with one beam");
-        REWARD.put(MaxWeapon.TEMPEST_CHAIN, "Gold lightning that leaps to a 6th target");
+        REWARD.put(MaxWeapon.TEMPEST_CHAIN, "Gold lightning that leaps to a 5th target");
         REWARD.put(MaxWeapon.NOVA_SWARM, "Gold stars, and a 6th star in each volley");
         REWARD.put(MaxWeapon.STARFALL_LANCE, "A white-hot beam, 25% wider");
     }

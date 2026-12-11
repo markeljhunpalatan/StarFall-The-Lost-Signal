@@ -71,8 +71,9 @@ abstract class Transition {
             return null;                        // pausing has to be instant
         }
 
-        // The opening story fades to black as the title screen rises out of it
-        if (from == GamePanel.GameState.STORY && to == GamePanel.GameState.OPENING) {
+        // The opening story fades to black as the title screen rises out of it,
+        // and the screen fades to black for the level 10 cinematic (it fades in by itself)
+        if ((from == GamePanel.GameState.STORY && to == GamePanel.GameState.OPENING) || to == GamePanel.GameState.ASCENSION) {
             return new FadeOut();
         }
 

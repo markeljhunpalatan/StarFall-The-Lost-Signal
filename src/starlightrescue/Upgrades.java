@@ -103,6 +103,9 @@ public class Upgrades {
     /** How far through each max weapon's mastery challenge this ship is. */
     final Mastery mastery = new Mastery();
 
+    /** True once this ship has played the level 10 cinematic (see Ascension): it plays only once. */
+    boolean ascended = false;
+
     /**
      * A LEVEL ship (each difficulty has its own) or the Expedition's. It starts with the given levels
      * (cannons, ammo, engines, hull) instead of a brand new ship, and every upgrade
@@ -404,6 +407,11 @@ public class Upgrades {
 
     public boolean isTopLevel() {
         return playerLevel >= MAX_PLAYER_LEVEL;
+    }
+
+    /** True when this ship is at the top level but has not yet played the level 10 cinematic. */
+    public boolean ascensionDue() {
+        return isTopLevel() && !ascended;
     }
 
     /** The XP earned past the top level (0 below it): it counts toward the star ranks. */
@@ -716,6 +724,7 @@ public class Upgrades {
             data.setProperty(prefix + "upgrade." + KEYS[t], String.valueOf(level[t]));
         }
         data.setProperty(prefix + "upgrade.autopilot", autopilot ? "1" : "0");
+        data.setProperty(prefix + "ascended", ascended ? "1" : "0");
         livery.save(data, prefix);
         mastery.save(data, prefix);
     }
@@ -723,7 +732,7 @@ public class Upgrades {
     /** Removes the keys save() writes under this prefix. */
     public static void forget(Properties data, String prefix) {
 
-        for (String key : new String[]{"wallet", "xp", "level", "quest", "maxweapon"}) {
+        for (String key : new String[]{"wallet", "xp", "level", "quest", "maxweapon", "ascended"}) {
             data.remove(prefix + key);
         }
 
@@ -756,6 +765,7 @@ public class Upgrades {
             level[t] = clampToBase(t, parse(data.getProperty(prefix + "upgrade." + KEYS[t]), base[t]));
         }
         autopilot = "1".equals(data.getProperty(prefix + "upgrade.autopilot"));
+        ascended = "1".equals(data.getProperty(prefix + "ascended"));
         livery.load(data, prefix);
         mastery.load(data, prefix);
     }
@@ -821,6 +831,7 @@ public class Upgrades {
         questProgress = 0;
         maxWeapon = MaxWeapon.TEMPEST_CHAIN;
         autopilot = false;
+        ascended = false;
         livery.reset();
         mastery.reset();
 

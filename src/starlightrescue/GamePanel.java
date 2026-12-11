@@ -145,7 +145,8 @@ public class GamePanel extends JPanel {
         RADAR,          // Expedition: the deep-space radar finds three planets (see ExpeditionScreens)
         SCAN,           // Expedition: in orbit, scanning the planet for starships
         OUTFIT,         // Expedition: blaster upgrades and allies
-        PLANET          // Expedition: on foot, on the planet (see PlanetLevel)
+        PLANET,         // Expedition: on foot, on the planet (see PlanetLevel)
+        ASCENSION       // the level 10 cinematic: plays once for each ship, and cannot be skipped (see Ascension)
     }
 
     /**
@@ -251,6 +252,7 @@ public class GamePanel extends JPanel {
     final transient QuickShop quickShop = new QuickShop(this);
     final transient PaintShop paintShop = new PaintShop(this);
     final transient BossRush bossRush = new BossRush(this);
+    final transient Ascension ascension = new Ascension(this);      // the level 10 cinematic
     final transient Bounties bounties = new Bounties(this);
     final transient SpawnDirector spawner = new SpawnDirector(this);
     final transient BossDirector bosses = new BossDirector(this);
@@ -701,6 +703,8 @@ public class GamePanel extends JPanel {
                     battle.updateGame();
                 } else if (currentState == GameState.WARP) {
                     updateWarp();
+                } else if (currentState == GameState.ASCENSION) {
+                    ascension.update();
                 } else if (currentState == GameState.FINALE) {
                     expeditionFlow.updateFinale();
                 } else if (currentState == GameState.TAKEOFF) {
@@ -714,6 +718,7 @@ public class GamePanel extends JPanel {
                 } else if (currentState == GameState.MISSION_COMPLETE) {
                     completeTimer++;
                 }
+                ascension.watchForCalm();       // a ship that reached level 10 in the battle just ended plays its cinematic
             }
 
             if (upgradeMessageTimer > 0) {
@@ -970,6 +975,12 @@ public class GamePanel extends JPanel {
         cardTimer = 0;
         bannerTimer = 0;            // the card says it all: no banner over the battle as well
         shooting = false;
+
+        // A ship flown at the top level for the first time plays the level 10 cinematic first
+        if (ascension.due()) {
+            ascension.start(GameState.TITLE_CARD);
+            return;
+        }
         currentState = GameState.TITLE_CARD;
     }
 
@@ -1533,11 +1544,12 @@ public class GamePanel extends JPanel {
 
     // ---------- The max weapons (CANNONS fully upgraded, see MaxWeapon) ----------
 
-    static final int TEMPEST_DAMAGE = 44;           // the Tempest Chain's first strike (CANNONS MK II adds to it)
-    static final int TEMPEST_LEAPS = 4;             // how many more targets the lightning leaps to
-    static final double TEMPEST_FALLOFF = 0.8;      // each leap does this share of the one before
+    static final int TEMPEST_DAMAGE = 32;           // the Tempest Chain's first strike (CANNONS MK II adds to it)
+    static final double TEMPEST_DELAY = 1.4;        // its guns cool down this much longer than the plain gun's
+    static final int TEMPEST_LEAPS = 3;             // how many more targets the lightning leaps to
+    static final double TEMPEST_FALLOFF = 0.7;      // each leap does this share of the one before
     static final int TEMPEST_REACH = 560;           // how far ahead its first strike can find a target
-    static final int TEMPEST_LEAP = 210;            // how far it can leap from one target to the next
+    static final int TEMPEST_LEAP = 180;            // how far it can leap from one target to the next
     static final int TEMPEST_FLASH = 12;            // ticks a bolt stays on screen
     static final int LANCE_TAP = 10;                // ticks: a shorter press is a tap (a small shot)
     static final int LANCE_FULL = 70;               // ticks of holding fire for a full charge

@@ -6,6 +6,7 @@ import java.awt.image.BufferedImage;
 /** The previews in the shortest bay (the Level tab's two rows of tabs) and the tallest (the station between battles). PreviewHeightsTest <dir> */
 public class PreviewHeightsTest {
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         // Level tab: two rows of tabs over the bay; switching to it while pointing restarts the preview at the new size
         GamePanel p = PreviewTest.hangar();
         PreviewTest.point(p, Upgrades.HULL);

@@ -63,6 +63,7 @@ public class BossTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = a[0];
 
         for (PlanetBoss.Type type : PlanetBoss.Type.values()) {

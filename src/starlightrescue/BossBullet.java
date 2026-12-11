@@ -25,10 +25,15 @@ import java.util.Map;
  *           can't be shot down: dodge it.
  * SOUL    - a lost soul raised by the executioner. A slow missile: it drifts after
  *           you, and one hit destroys it.
+ * BLADE   - a spinning blade from an Assault warship's BLADE STORM. It flies out to
+ *           where you were, slows round you, and loops back to the ship: it passes
+ *           you twice. It can't be shot down.
+ * SHARD   - one of your own shots, bounced back by a Carrier's MIRROR SHIELD: a
+ *           silver dart aimed at you.
  */
 public class BossBullet {
 
-    public enum Style { BOSS, ALIEN, RING, MISSILE, FIST, SCYTHE, SOUL }
+    public enum Style { BOSS, ALIEN, RING, MISSILE, FIST, SCYTHE, SOUL, BLADE, SHARD }
 
     private double x;
     private double y;
@@ -46,6 +51,14 @@ public class BossBullet {
     private int life = 0;
     private int tick = 0;
     private boolean paced = false;      // sped up for how long the game has gone on (see pace)
+
+    // Blades only: the loop they fly, out from home to the apex (near you) and back on the other side
+    private double homeX;
+    private double homeY;
+    private double apexX;
+    private double apexY;
+    private double loop;                // how far to the side of the straight line the loop swings
+    private double period;              // ticks for the whole trip out and back
 
     public BossBullet(int x, int y) {
         this(x, y, -7.0, 0.0, 1.0);
@@ -100,6 +113,43 @@ public class BossBullet {
         return s;
     }
 
+    /**
+     * A blade of the BLADE STORM, thrown from (homeX, homeY). It flies out to (apexX, apexY),
+     * slowing as it gets there, then swings back to where it was thrown on the other side of
+     * its path ("loop" pixels out to the side; negative swings the other way). The trip takes
+     * "period" ticks.
+     */
+    public static BossBullet blade(double homeX, double homeY, double apexX, double apexY, double loop, int period) {
+
+        BossBullet b = new BossBullet(homeX - 10, homeY - 6, 0, 0, 1.0, Style.BLADE);
+        b.homeX = homeX;
+        b.homeY = homeY;
+        b.apexX = apexX;
+        b.apexY = apexY;
+        b.loop = loop;
+        b.period = period;
+        b.life = period;
+        return b;
+    }
+
+    /** One of the player's shots bounced back by a MIRROR SHIELD, from (cx, cy) at "angle". */
+    public static BossBullet shard(double cx, double cy, double angle) {
+        double speed = 5.6;
+        return new BossBullet(cx - 8, cy - 5, Math.cos(angle) * speed, Math.sin(angle) * speed, 0.8, Style.SHARD);
+    }
+
+    /** Where a blade is, "age" ticks after it was thrown (its middle). */
+    double[] bladeAt(double age) {
+
+        double s = Math.max(0, Math.min(1, age / period));
+        double out = Math.sin(Math.PI * s);                 // 0 -> 1 (at the apex) -> 0
+        double side = Math.sin(2 * Math.PI * s) * loop;     // to one side going out, the other coming back
+        double dx = apexX - homeX;
+        double dy = apexY - homeY;
+        double len = Math.max(1, Math.hypot(dx, dy));
+        return new double[]{homeX + dx * out - dy / len * side, homeY + dy * out + dx / len * side};
+    }
+
     private static BossBullet homing(double x, double y, double angle, Style style) {
 
         BossBullet m = new BossBullet(x, y, 0, 0, 0.8, style);
@@ -128,6 +178,13 @@ public class BossBullet {
         }
         paced = true;
 
+        // A blade flies a set loop: faster fire makes the trip shorter
+        if (style == Style.BLADE) {
+            period = Math.max(110, period / Math.min(factor, 1.3));
+            life = (int) Math.round(period);
+            return;
+        }
+
         double now = Math.hypot(vx, vy);
         if (now <= 0) {
             return;
@@ -149,6 +206,17 @@ public class BossBullet {
     public void update(double targetX, double targetY) {
 
         tick++;
+
+        // A blade follows its loop out and back; when it gets home it is caught
+        if (style == Style.BLADE) {
+            double[] at = bladeAt(tick);
+            vx = at[0] - getCenterX();
+            vy = at[1] - getCenterY();
+            x = at[0] - width / 2.0;
+            y = at[1] - height / 2.0;
+            life--;
+            return;
+        }
 
         if (isMissile()) {
 
@@ -180,9 +248,9 @@ public class BossBullet {
         return isMissile();
     }
 
-    /** A missile that ran out of fuel (the game shows a small puff). */
+    /** A missile that ran out of fuel, or a blade back home (the game shows a small puff). */
     public boolean isExpired() {
-        return isMissile() && life <= 0;
+        return (isMissile() || style == Style.BLADE) && life <= 0;
     }
 
     public Style getStyle() {
@@ -238,6 +306,11 @@ public class BossBullet {
             return;
         }
 
+        if (style == Style.BLADE) {
+            drawBlade(g2);
+            return;
+        }
+
         if (isMissile()) {
             drawMissile(g2);
             return;
@@ -256,6 +329,7 @@ public class BossBullet {
         switch (style) {
             case ALIEN: return new Color[]{new Color(255, 50, 160), new Color(255, 110, 200), new Color(255, 240, 252)};
             case RING:  return new Color[]{new Color(140, 70, 255), new Color(185, 135, 255), new Color(246, 238, 255)};
+            case SHARD: return new Color[]{new Color(120, 200, 255), new Color(215, 235, 250), new Color(255, 255, 255)};
             default:    return new Color[]{new Color(255, 40, 50), new Color(255, 120, 60), new Color(255, 246, 210)};
         }
     }
@@ -278,7 +352,8 @@ public class BossBullet {
 
         Color[] c = palette(style);
         double pulse = 0.5 + 0.5 * Math.sin(frame * 2 * Math.PI / SHOT_FRAMES);
-        int size = (style == Style.ALIEN) ? 30 : (style == Style.RING) ? 26 : 36;
+        boolean dart = (style == Style.ALIEN || style == Style.SHARD);
+        int size = dart ? 30 : (style == Style.RING) ? 26 : 36;
         BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -288,7 +363,7 @@ public class BossBullet {
         float glowR = (float) (m - 1);
         g.setPaint(new RadialGradientPaint((float) m, (float) m, glowR, new float[]{0f, 0.45f, 1f},
             new Color[]{UI.alpha(c[0], (int) (120 + 60 * pulse)), UI.alpha(c[0], (int) (45 + 25 * pulse)), UI.alpha(c[0], 0)}));
-        if (style == Style.ALIEN) {
+        if (dart) {
             g.fill(new Ellipse2D.Double(1, m - 7, size - 2, 14));
         } else {
             g.fill(new Ellipse2D.Double(m - glowR, m - glowR, glowR * 2, glowR * 2));
@@ -296,8 +371,9 @@ public class BossBullet {
 
         switch (style) {
 
-            case ALIEN: {
-                // A plasma dart: a sharp tip in front, a forked tail behind
+            case ALIEN:
+            case SHARD: {
+                // A plasma dart: a sharp tip in front, a forked tail behind (a bounced shot: silver)
                 Polygon body = new Polygon(new int[]{25, 15, 6, 10, 6, 15}, new int[]{15, 10, 11, 15, 19, 20}, 6);
                 g.setColor(c[1]);
                 g.fill(body);
@@ -374,10 +450,52 @@ public class BossBullet {
 
         BufferedImage art = shotFrame(style, tick / 4);
         g.translate(cx, cy);
-        if (style == Style.ALIEN) {
+        if (style == Style.ALIEN || style == Style.SHARD) {
             g.rotate(Math.atan2(vy, vx));
         }
         g.drawImage(art, -art.getWidth() / 2, -art.getHeight() / 2, null);
+        g.dispose();
+    }
+
+    /** A BLADE STORM blade: three curved red-hot blades round a hub, spinning, with a faint trail. */
+    private void drawBlade(Graphics2D g0) {
+
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int cx = getCenterX();
+        int cy = getCenterY();
+
+        // A smear of red behind it, the way it came
+        double sp = Math.hypot(vx, vy);
+        if (sp > 0.4) {
+            for (int k = 1; k <= 3; k++) {
+                double r = 9 - k * 2;
+                g.setColor(new Color(255, 70, 40, 90 - 25 * k));
+                g.fill(new Ellipse2D.Double(cx - vx / sp * 6 * k - r, cy - vy / sp * 6 * k - r, r * 2, r * 2));
+            }
+        }
+        g.setColor(new Color(255, 90, 50, 70));
+        g.fill(new Ellipse2D.Double(cx - 15, cy - 15, 30, 30));
+
+        g.translate(cx, cy);
+        g.rotate(-tick * 0.45);
+        for (int b = 0; b < 3; b++) {
+            java.awt.geom.Path2D blade = new java.awt.geom.Path2D.Double();
+            blade.moveTo(2, -3);
+            blade.quadTo(10, -9, 15, -1);           // the curved cutting edge
+            blade.quadTo(9, -2, 3, 3);
+            blade.closePath();
+            g.setColor(new Color(150, 30, 30));
+            g.fill(blade);
+            g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(new Color(255, 200, 120));
+            g.draw(new java.awt.geom.QuadCurve2D.Double(2, -3, 10, -9, 15, -1));
+            g.rotate(Math.PI * 2 / 3);
+        }
+        g.setColor(new Color(70, 20, 20));
+        g.fill(new Ellipse2D.Double(-4.5, -4.5, 9, 9));
+        g.setColor(new Color(255, 240, 200));
+        g.fill(new Ellipse2D.Double(-2, -2, 4, 4));
         g.dispose();
     }
 
@@ -477,6 +595,10 @@ public class BossBullet {
 
         if (style == Style.SOUL) {
             return new Rectangle(getCenterX() - 8, getCenterY() - 10, 16, 20);
+        }
+
+        if (style == Style.BLADE) {
+            return new Rectangle(getCenterX() - 9, getCenterY() - 9, 18, 18);
         }
 
         return new Rectangle((int) x, (int) y, width, height);

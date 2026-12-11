@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Play StarFall",
+            "request": "launch",
+            "mainClass": "starlightrescue.SpaceShooter",
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "java",
+            "name": "Run all tests",
+            "request": "launch",
+            "mainClass": "starlightrescue.RunTests",
+            "cwd": "${workspaceFolder}"
+        }
+    ]
+}

@@ -28,6 +28,7 @@ public class OrbitTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
         Planet[] worlds = {new Planet(11, 2, false), new Planet(23, 3, false), new Planet(37, 1, false)};
 

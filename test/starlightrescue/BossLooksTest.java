@@ -50,6 +50,7 @@ public class BossLooksTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         // ----- Battery: the turrets follow the ship -----
         GamePanel up = fight(1, BATTERY, 0.3);

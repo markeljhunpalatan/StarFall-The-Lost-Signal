@@ -97,6 +97,7 @@ final class Screens {
             // The cut scenes and the Expedition's screens draw themselves
             switch (game.currentState) {
                 case WARP:    WormholeWarp.draw(g, game.warpTick, game.previewPlayer, game.background, game.warpPassenger); break;
+                case ASCENSION: AscensionScene.draw(g, game.ascension, game.previewPlayer); break;
                 case FINALE:  ExpeditionFinale.draw(g, game.finaleTick, game.planetLevel, game.previewPlayer, game.background); break;
                 case TAKEOFF: PlanetTakeoff.draw(g, game.takeoffTick, game.planetLevel, game.takeoffLandX, game.previewPlayer, game.background); break;
                 case RADAR:   game.expeditionScreens.drawRadar(g); break;

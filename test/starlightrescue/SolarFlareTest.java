@@ -67,6 +67,7 @@ public class SolarFlareTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         File dir = new File(a[0]);
         dir.mkdirs();
 

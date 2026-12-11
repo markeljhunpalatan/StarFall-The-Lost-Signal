@@ -38,6 +38,7 @@ public class ControlsTest {
     static void steps(GamePanel p, int n) { for (int i = 0; i < n; i++) p.step(); }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = a[0];
         GamePanel p = new GamePanel();
         p.gameTimer.stop();

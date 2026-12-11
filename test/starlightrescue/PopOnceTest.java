@@ -3,6 +3,7 @@ package starlightrescue;
 /** The hyperspace jump plays once around picking a planet; the planet's banner does not come back after the card. */
 public class PopOnceTest {
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         GamePanel.GameState M = GamePanel.GameState.MENU, R = GamePanel.GameState.RADAR, U = GamePanel.GameState.UPGRADE,
                             T = GamePanel.GameState.TITLE_CARD, MS = GamePanel.GameState.MODE_SELECT;
         Shots.check(Transition.forChange(MS, R) instanceof Transition.Pixelate, "into the radar from the menus: no jump yet");

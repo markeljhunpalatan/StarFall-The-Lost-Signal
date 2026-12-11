@@ -6,6 +6,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.LinearGradientPaint;
 import java.awt.RadialGradientPaint;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
@@ -17,6 +18,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -645,6 +647,132 @@ final class BossArt {
 
         p.closePath();
         return p;
+    }
+
+    /**
+     * Battery, ARTILLERY: each target a red ring closing in with a crosshair (filled in once it
+     * has locked), each shell a glowing round lobbed in an arc from a turret, and each landing
+     * a burst of fire. The shells are {target x, target y, age, from x, from y} (see Boss).
+     */
+    static void drawArtillery(Graphics2D g, List<double[]> shells, int tick) {
+
+        int r = Boss.SHELL_RADIUS;
+        int land = Boss.SHELL_AIM + Boss.SHELL_FLIGHT;
+        g.setStroke(new BasicStroke(2f));
+
+        for (int i = 0; i < shells.size(); i++) {
+
+            double[] s = shells.get(i);
+            double age = s[2];
+            if (age < 0) {
+                continue;
+            }
+            double tx = s[0];
+            double ty = s[1];
+
+            if (age < land) {
+                // The target: a ring closing in, blinking faster as the shell comes
+                double closing = Math.min(1, age / (double) Boss.SHELL_AIM);
+                double ring = r * (1.6 - 0.6 * closing);
+                double speed = (age > Boss.SHELL_AIM) ? 0.9 : 0.35;
+                int a = (int) (120 + 110 * (0.5 + 0.5 * Math.sin(tick * speed)));
+                boolean locked = (i > 0) || age >= Boss.SHELL_LOCK;
+                g.setColor(new Color(255, 60, 60, locked ? 45 : 22));
+                g.fill(new Ellipse2D.Double(tx - r, ty - r, r * 2, r * 2));
+                g.setColor(new Color(255, 70, 70, a));
+                g.draw(new Ellipse2D.Double(tx - ring, ty - ring, ring * 2, ring * 2));
+                for (int k = 0; k < 4; k++) {
+                    double ang = k * Math.PI / 2 + Math.PI / 4;
+                    double c = Math.cos(ang);
+                    double sn = Math.sin(ang);
+                    g.draw(new Line2D.Double(tx + c * (ring - 7), ty + sn * (ring - 7), tx + c * (ring + 6), ty + sn * (ring + 6)));
+                }
+                g.draw(new Line2D.Double(tx - 7, ty, tx + 7, ty));
+                g.draw(new Line2D.Double(tx, ty - 7, tx, ty + 7));
+            }
+
+            if (age >= Boss.SHELL_AIM && age < land) {
+                // The shell, lobbed high and dropping onto its target
+                double t = (age - Boss.SHELL_AIM) / Boss.SHELL_FLIGHT;
+                for (int k = 3; k >= 0; k--) {
+                    double tk = Math.max(0, t - k * 0.05);
+                    double px = s[3] + (tx - s[3]) * tk;
+                    double py = s[4] + (ty - s[4]) * tk - Math.sin(Math.PI * tk) * 110;
+                    double rad = 7 - k * 1.4;
+                    g.setColor(k == 0 ? new Color(255, 240, 190) : new Color(255, 140, 50, 170 - k * 40));
+                    g.fill(new Ellipse2D.Double(px - rad, py - rad, rad * 2, rad * 2));
+                }
+            } else if (age >= land) {
+                // The blast
+                double b = (age - land) / (double) Boss.SHELL_BLAST;
+                double br = r * (0.65 + 0.55 * b);
+                g.setColor(new Color(255, 120, 40, (int) (200 * (1 - b))));
+                g.fill(new Ellipse2D.Double(tx - br, ty - br, br * 2, br * 2));
+                g.setColor(new Color(255, 230, 160, (int) (230 * (1 - b) * (1 - b))));
+                g.fill(new Ellipse2D.Double(tx - br * 0.55, ty - br * 0.55, br * 1.1, br * 1.1));
+                g.setColor(new Color(255, 200, 120, (int) (180 * (1 - b))));
+                g.draw(new Ellipse2D.Double(tx - br * 1.2, ty - br * 1.2, br * 2.4, br * 2.4));
+            }
+        }
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    /**
+     * Carrier, MIRROR SHIELD: the shield shell turned to silver glass, with bright bands of light
+     * sliding across it and a white rim. "share" is how far it has turned (0 - 1; it flickers
+     * while it is still turning), and "ping" ripples it when a shot bounces off. If the ship
+     * picture is missing, the shell is the box "fallback".
+     */
+    static void drawMirror(Graphics2D g0, Ellipse2D shell, Rectangle fallback, double share, double ping, int tick) {
+
+        if (share <= 0.01) {
+            return;
+        }
+        if (shell == null) {
+            shell = new Ellipse2D.Double(fallback.x, fallback.y, fallback.width, fallback.height);
+        }
+        Graphics2D g = (Graphics2D) g0.create();
+        double a = (share < 1) ? share * (0.6 + 0.4 * Math.sin(tick * 0.9)) : 1.0;
+        Rectangle2D box = shell.getFrame();
+
+        // Silver glass
+        g.setPaint(new LinearGradientPaint((float) box.getMinX(), (float) box.getMinY(), (float) box.getMaxX(), (float) box.getMaxY(),
+                new float[]{0f, 0.5f, 1f},
+                new Color[]{new Color(240, 248, 255, (int) (120 * a)), new Color(150, 170, 200, (int) (70 * a)), new Color(235, 245, 255, (int) (110 * a))}));
+        g.fill(shell);
+
+        // Bands of light sliding across it
+        Shape clip = g.getClip();
+        g.clip(shell);
+        double span = box.getWidth() + box.getHeight() + 80;
+        for (int k = 0; k < 2; k++) {
+            double off = ((tick * 4.5 + k * span / 2) % span) - box.getHeight() - 40;
+            double x0 = box.getMinX() + off;
+            Path2D band = new Path2D.Double();
+            band.moveTo(x0, box.getMaxY());
+            band.lineTo(x0 + 16 + k * 10, box.getMaxY());
+            band.lineTo(x0 + 16 + k * 10 + box.getHeight(), box.getMinY());
+            band.lineTo(x0 + box.getHeight(), box.getMinY());
+            band.closePath();
+            g.setColor(new Color(255, 255, 255, (int) (110 * a)));
+            g.fill(band);
+        }
+        g.setClip(clip);
+
+        // A white rim, and a ripple when a shot bounces off
+        g.setStroke(new BasicStroke(6f));
+        g.setColor(new Color(200, 230, 255, (int) (70 * a)));
+        g.draw(shell);
+        g.setStroke(new BasicStroke(2.2f));
+        g.setColor(new Color(255, 255, 255, (int) (220 * a)));
+        g.draw(shell);
+        if (ping > 0) {
+            double grow = 4 + (1 - ping) * 14;
+            g.setStroke(new BasicStroke(2f));
+            g.setColor(new Color(255, 255, 255, (int) (230 * ping)));
+            g.draw(new Ellipse2D.Double(box.getMinX() - grow, box.getMinY() - grow, box.getWidth() + grow * 2, box.getHeight() + grow * 2));
+        }
+        g.dispose();
     }
 
     /** A faint field over a ship that has an energy shield but no shield shell (Assault, Battery). */

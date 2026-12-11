@@ -80,8 +80,8 @@ final class MouseInput {
             @Override
             public void mousePressed(MouseEvent e) {
 
-                if (game.transitions.covering()) {
-                    return;             // the new screen is not shown yet (see Transitions)
+                if (game.transitions.covering() || game.ascension.playing()) {
+                    return;             // the new screen is not shown yet (see Transitions), or the level 10 cinematic is playing
                 }
 
                 if (e.getButton() == MouseEvent.BUTTON1 && game.currentState == GamePanel.GameState.PLANET && game.planetLevel.briefing) {
@@ -105,6 +105,11 @@ final class MouseInput {
     }
 
     void handleClick(int x, int y) {
+
+        // The level 10 cinematic cannot be skipped: a click does nothing while it plays
+        if (game.ascension.playing()) {
+            return;
+        }
 
         // A click skips the flight through the wormhole, and the Expedition's ending
         if (game.currentState == GamePanel.GameState.WARP) {

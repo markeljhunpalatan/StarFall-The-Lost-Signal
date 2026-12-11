@@ -46,6 +46,7 @@ public class UpgradeSixTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         dir = a[0];
         new File(dir).mkdirs();

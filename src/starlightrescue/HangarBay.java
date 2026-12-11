@@ -399,6 +399,15 @@ final class HangarBay {
     // ---------------------------------------------------------------
 
     void draw(Graphics2D g, Player ship) {
+        draw(g, ship, false);
+    }
+
+    /**
+     * The bay with the ship in its cradle. "ascended" is for a level 10 ship that has played its
+     * cinematic (see Ascension): it keeps the film's look, a gold glow and slow rays of light
+     * behind it, a gentle gold sheen over its paint, and glints of light round it.
+     */
+    void draw(Graphics2D g, Player ship, boolean ascended) {
 
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -424,12 +433,22 @@ final class HangarBay {
         // The ship, held in its cradle
         g2.setColor(new Color(0, 0, 0, 90));
         g2.fill(new Ellipse2D.Double(SHIP_X - 80, top + height - 34, 160, 14));
+        double sy = shipY + Math.sin(tick * 0.05) * 1.2;
+        if (ascended) {
+            Cinematic.glow(g2, SHIP_X, sy, 105 + 8 * Math.sin(tick * 0.04), AscensionScene.GOLD_DEEP, 0.30);
+            Cinematic.rays(g2, SHIP_X, sy, 175, 14, tick * 0.005, AscensionScene.GOLD_HOT, 0.20);
+            Cinematic.goldAura(g2, ship, SHIP_X, sy, SHIP_SCALE, 0.75 + 0.25 * Math.sin(tick * 0.06));
+        }
         Graphics2D sg = (Graphics2D) g2.create();
-        sg.translate(SHIP_X, shipY + Math.sin(tick * 0.05) * 1.2);
+        sg.translate(SHIP_X, sy);
         sg.scale(SHIP_SCALE, SHIP_SCALE);
         ship.placeAt(-30, -20);
         ship.draw(sg);
         sg.dispose();
+        if (ascended) {
+            Cinematic.goldShine(g2, ship, SHIP_X, sy, SHIP_SCALE, (tick % SHINE_EVERY) / (double) SHINE_TICKS);
+            drawGlints(g2, sy);
+        }
         drawClamps(g2);
 
         // A part being carried in (installs) or out (removals)
@@ -462,6 +481,36 @@ final class HangarBay {
 
         drawStatus(g2);
         g2.dispose();
+    }
+
+    private static final int SHINE_EVERY = 200;     // an ascended ship's gold shine sweeps over it this often (ticks)...
+    private static final int SHINE_TICKS = 50;      // ...taking this long
+
+    /** Glints of gold light drifting round an ascended ship, each one twinkling in turn. */
+    private void drawGlints(Graphics2D g, double sy) {
+
+        for (int i = 0; i < 7; i++) {
+            double a = tick * 0.012 + i * Math.PI * 2 / 7;
+            double x = SHIP_X + Math.cos(a) * 92;
+            double y = sy + Math.sin(a) * 34;
+            double twinkle = Math.max(0, Math.sin(tick * 0.08 + i * 1.9));
+            if (twinkle < 0.05) {
+                continue;
+            }
+            double r = 2 + 4 * twinkle;
+            g.setColor(new Color(255, 236, 160, (int) (230 * twinkle)));
+            java.awt.geom.Path2D star = new java.awt.geom.Path2D.Double();      // a four-pointed sparkle
+            star.moveTo(x, y - r);
+            star.lineTo(x + r * 0.28, y - r * 0.28);
+            star.lineTo(x + r, y);
+            star.lineTo(x + r * 0.28, y + r * 0.28);
+            star.lineTo(x, y + r);
+            star.lineTo(x - r * 0.28, y + r * 0.28);
+            star.lineTo(x - r, y);
+            star.lineTo(x - r * 0.28, y - r * 0.28);
+            star.closePath();
+            g.fill(star);
+        }
     }
 
     /** One robot arm: a rail mount, two parts with joints, and a tool head with a light. */

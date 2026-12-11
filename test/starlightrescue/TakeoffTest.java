@@ -62,6 +62,7 @@ public class TakeoffTest {
     }
 
     public static void main(String[] a) {
+        Shots.requireFolder(a);
 
         int latest = 0;
         for (double x : new double[]{140, 400, 660}) {

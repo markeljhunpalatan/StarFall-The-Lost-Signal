@@ -46,6 +46,7 @@ public class SmokeTest {
     }
 
     public static void main(String[] args) {
+        Shots.requireFolder(args);
 
         Random r = new Random(2026);
         String step = "start";

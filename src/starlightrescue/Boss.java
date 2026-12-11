@@ -119,7 +119,31 @@ public class Boss {
     private int tick = 0;
 
     // ---- Special moves ----
-    public enum Move { NONE, CHARGE, MISSILES, RING, DRONES, LASER, SWARM, BLINK, SCYTHE, SPIKES, SOULS }
+    public enum Move { NONE, CHARGE, MISSILES, RING, DRONES, LASER, SWARM, BLINK, SCYTHE, SPIKES, SOULS, BLADES, ARTILLERY, MIRROR }
+
+    // ---- The warships' newer moves (one for each version) ----
+    // Assault, BLADE STORM: its blades glow white-hot, then it hurls a fan of spinning blades
+    // that fly out to you, slow round you and loop back to the ship (see BossBullet.blade)
+    static final int BLADES_WINDUP = 46;
+    static final int BLADE_TRIP = 170;              // ticks for a blade's trip out and back
+    // Battery, ARTILLERY: red targets on the field (the first one follows you, then locks),
+    // then shells lobbed from its turrets land on them and explode. A volley each phase.
+    static final int SHELL_AIM = 56;                // ticks a target shows before its shell is fired
+    static final int SHELL_LOCK = 30;               // the first target stops following you here
+    static final int SHELL_FLIGHT = 28;
+    static final int SHELL_BLAST = 14;
+    static final int SHELL_RADIUS = 40;
+    // Carrier, MIRROR SHIELD: its shell turns to a mirror for a few seconds. It takes no damage,
+    // and your shots bounce back at you (one every few ticks; the rest are soaked up).
+    static final int MIRROR_WARN = 45;
+    static final int MIRROR_TICKS = 200;            // longer in later phases
+    static final int REFLECT_GAP = 8;
+
+    private final List<double[]> shells = new ArrayList<>();   // {target x, target y, age, from x, from y}
+    private int volleysLeft = 0;
+    private boolean blastNow = false;
+    private int mirrorPing = 0;
+    private int reflectCooldown = 0;
 
     // Battery: where each turret points (radians, PI = straight ahead to the left; 0 = top, 1 = underneath),
     // how long since it fired (for the flash and the kick back), and where the player was last seen
@@ -225,6 +249,10 @@ public class Boss {
      */
     double bladeHeat() {
 
+        if (move == Move.BLADES && hasVersions(design)) {
+            return (moveStage == 1) ? Math.min(1.0, moveTimer / (double) BLADES_WINDUP)
+                                    : Math.max(0, 1.0 - moveTimer / 30.0);      // thrown: they cool
+        }
         if (move != Move.CHARGE || !hasVersions(design)) {
             return 0;
         }
@@ -373,6 +401,12 @@ public class Boss {
         }
         if (muzzleFlash > 0) {
             muzzleFlash--;
+        }
+        if (mirrorPing > 0) {
+            mirrorPing--;
+        }
+        if (reflectCooldown > 0) {
+            reflectCooldown--;
         }
         aimTurrets();
 
@@ -682,6 +716,15 @@ public class Boss {
             case SOULS:
                 updateSouls();
                 return false;
+            case BLADES:
+                updateBlades();
+                return false;
+            case ARTILLERY:
+                updateArtillery();
+                return false;
+            case MIRROR:
+                updateMirror();
+                return false;
             default:            // DRONES and SWARM
                 updateLaunch();
                 return false;
@@ -703,14 +746,13 @@ public class Boss {
             return cycle[moveCount % cycle.length];
         }
 
+        Move[] cycle;
         switch (version) {
-            case 0:  return (moveCount % 2 == 0) ? Move.CHARGE : Move.MISSILES;  // Assault: spikes charge
-            case 1:  return (moveCount % 2 == 0) ? Move.RING : Move.LASER;        // Battery: turrets fire
-            default: {                                                           // Carrier: shield launches drones
-                Move[] cycle = {Move.DRONES, Move.BLINK, Move.SWARM};
-                return cycle[moveCount % cycle.length];
-            }
+            case 0:  cycle = new Move[]{Move.CHARGE, Move.BLADES, Move.MISSILES}; break;            // Assault: blades charge and fly
+            case 1:  cycle = new Move[]{Move.RING, Move.ARTILLERY, Move.LASER}; break;              // Battery: turrets fire
+            default: cycle = new Move[]{Move.DRONES, Move.MIRROR, Move.SWARM, Move.BLINK}; break;   // Carrier: the shield launches drones and turns to a mirror
         }
+        return cycle[moveCount % cycle.length];
     }
 
     private void startMove(Move next) {
@@ -750,6 +792,170 @@ public class Boss {
 
     private void clampY(int bottom) {
         y = Math.max(GamePanel.PLAY_TOP + 6, Math.min(bottom - height, y));
+    }
+
+    // BLADE STORM: the blades glow white-hot, then fly out in a fan to around the player and loop back
+    private void updateBlades() {
+
+        if (moveStage == 1 && moveTimer >= BLADES_WINDUP) {
+
+            int count = 3 + getPhase();                     // 4, 5 or 6 blades
+            double homeX = x + width * 0.3;
+            double homeY = y + height / 2.0;
+            double aimX = Math.max(70, seenX + 24);
+            int top = GamePanel.PLAY_TOP + 30;
+            int bottom = GamePanel.PLAY_BOTTOM - 30;
+            for (int i = 0; i < count; i++) {
+                double spread = (i - (count - 1) / 2.0) * 78;   // fanned out round where the player is
+                double apexY = Math.max(top, Math.min(bottom, seenY + spread));
+                double apexX = aimX - 30 + Math.abs(i - (count - 1) / 2.0) * 34;   // the middle ones reach furthest
+                pendingShots.add(BossBullet.blade(homeX, homeY, apexX, apexY, (i % 2 == 0) ? 70 : -70,
+                                                  (int) Math.round(BLADE_TRIP * pace)));
+            }
+            SoundManager.get().playBoss(SoundManager.Sfx.BOOST, design);
+            nextStage();
+
+        } else if (moveStage == 2 && moveTimer >= 60) {
+            endMove();                                      // the blades fly on by themselves
+        }
+    }
+
+    // ARTILLERY: targets on the field, then shells from the turrets that land on them
+    private void updateArtillery() {
+
+        if (moveStage == 1) {
+            if (moveTimer >= 24) {
+                nextStage();
+                volleysLeft = getPhase();
+                aimVolley();
+            }
+            return;
+        }
+
+        for (int i = shells.size() - 1; i >= 0; i--) {
+            double[] s = shells.get(i);
+            s[2]++;
+            if (s[2] == SHELL_AIM) {
+                double[] from = shellFrom(i);
+                s[3] = from[0];
+                s[4] = from[1];
+                SoundManager.get().playBoss(SoundManager.Sfx.MISSILE, design);
+            } else if (s[2] == SHELL_AIM + SHELL_FLIGHT) {
+                blastNow = true;
+                SoundManager.get().playBoss(SoundManager.Sfx.EXPLODE, design);
+            } else if (s[2] > SHELL_AIM + SHELL_FLIGHT + SHELL_BLAST) {
+                shells.remove(i);
+            }
+        }
+
+        // The first target follows the player until it locks on
+        if (!shells.isEmpty() && shells.get(0)[2] >= 0 && shells.get(0)[2] < SHELL_LOCK) {
+            shells.get(0)[0] = seenX + 24;
+            shells.get(0)[1] = seenY;
+        }
+
+        if (shells.isEmpty()) {
+            if (--volleysLeft > 0) {
+                aimVolley();
+            } else {
+                endMove();
+            }
+        }
+    }
+
+    /** One volley: a target on the player, and two or three more round it, landing one after another. */
+    private void aimVolley() {
+
+        int count = (getPhase() >= 3) ? 4 : 3;
+        double px = seenX + 24;
+        double py = seenY;
+        int top = GamePanel.PLAY_TOP + 34;
+        int bottom = GamePanel.PLAY_BOTTOM - 34;
+        double right = Math.max(120, x - 70);
+
+        shells.clear();
+        shells.add(new double[]{px, py, 0, 0, 0});
+        double turn = RANDOM.nextDouble() * Math.PI * 2;
+        for (int i = 1; i < count; i++) {
+            double a = turn + i * Math.PI * 2 / (count - 1);
+            double d = 95 + RANDOM.nextDouble() * 60;
+            double tx = Math.max(40, Math.min(right, px + Math.cos(a) * d));
+            double ty = Math.max(top, Math.min(bottom, py + Math.sin(a) * d));
+            shells.add(new double[]{tx, ty, -i * 7, 0, 0});
+        }
+    }
+
+    /** Where shell i is fired from: its turrets in turn (or the middle of the ship). */
+    private double[] shellFrom(int i) {
+
+        double[] frame = BossArt.frame(design, tier, (int) x, (int) y, width, height, tick);
+        if (frame == null || version != 1) {
+            return new double[]{x + 10, y + height / 2.0};
+        }
+        return BossArt.turretPivot(frame, i % 2);
+    }
+
+    /** True once, the tick a shell lands (the game shakes the screen). */
+    public boolean consumeBlast() {
+        boolean was = blastNow;
+        blastNow = false;
+        return was;
+    }
+
+    /** The artillery's shells: {target x, target y, age, from x, from y}. For drawing and tests. */
+    List<double[]> shells() {
+        return shells;
+    }
+
+    // MIRROR SHIELD: the shell shimmers, turns to a mirror for a few seconds, then fades
+    private void updateMirror() {
+
+        if (moveStage == 1 && moveTimer >= MIRROR_WARN) {
+            nextStage();
+            SoundManager.get().playBoss(SoundManager.Sfx.TELEPORT, design);
+        } else if (moveStage == 2 && moveTimer >= MIRROR_TICKS + 30 * (getPhase() - 1)) {
+            nextStage();
+            SoundManager.get().playBoss(SoundManager.Sfx.POWER_DOWN, design);
+        } else if (moveStage == 3 && moveTimer >= 24) {
+            endMove();
+        }
+    }
+
+    /** True while the mirror is up: no damage gets through, and shots bounce back. */
+    public boolean reflecting() {
+        return move == Move.MIRROR && moveStage == 2 && health > 0;
+    }
+
+    /** How mirrored the shell looks (0 - 1): it shimmers in, holds, and fades. */
+    double mirrorShare() {
+
+        if (move != Move.MIRROR) {
+            return 0;
+        }
+        if (moveStage == 1) {
+            return moveTimer / (double) MIRROR_WARN;
+        }
+        return (moveStage == 2) ? 1.0 : Math.max(0, 1.0 - moveTimer / 24.0);
+    }
+
+    /** 1 just as a shot hits the mirror, falling to 0 (a ripple). */
+    double mirrorPing() {
+        return mirrorPing / 8.0;
+    }
+
+    /**
+     * A player's shot has hit the mirror at (hitX, hitY): it bounces back toward (toX, toY),
+     * or, if one has only just bounced, is soaked up (null).
+     */
+    public BossBullet reflect(double hitX, double hitY, double toX, double toY) {
+
+        mirrorPing = 8;
+        if (reflectCooldown > 0) {
+            return null;
+        }
+        reflectCooldown = REFLECT_GAP;
+        double angle = Math.atan2(toY - hitY, toX - hitX) + (RANDOM.nextDouble() - 0.5) * 0.25;
+        return BossBullet.shard(hitX - 14, hitY, angle);
     }
 
     // CHARGE: line up with the player, shake, then ram across the screen and fly back
@@ -1124,6 +1330,9 @@ public class Boss {
         }
 
         switch (move) {
+            case BLADES:    return "BLADE STORM - THEY COME BACK!";
+            case ARTILLERY: return "ARTILLERY - GET OUT OF THE TARGETS!";
+            case MIRROR:    return "MIRROR SHIELD - HOLD YOUR FIRE!";
             case CHARGE:   return "CHARGE ATTACK - GET OUT OF ITS PATH!";
             case MISSILES: return "HOMING MISSILES - SHOOT THEM DOWN!";
             case RING:     return "ENERGY RING INCOMING!";
@@ -1158,6 +1367,16 @@ public class Boss {
                 zones.add(new Rectangle(tip, lane - SPIKE_HALF + 4, (int) x + 20 - tip, SPIKE_HALF * 2 - 8));
             }
             return zones;
+        }
+
+        // The artillery's shells as they land
+        if (move == Move.ARTILLERY) {
+            int r = (int) Math.round(SHELL_RADIUS * 0.8);
+            for (double[] s : shells) {
+                if (s[2] >= SHELL_AIM + SHELL_FLIGHT && s[2] < SHELL_AIM + SHELL_FLIGHT + SHELL_BLAST) {
+                    zones.add(new Rectangle((int) s[0] - r, (int) s[1] - r, r * 2, r * 2));
+                }
+            }
         }
 
         Rectangle single = singleDangerZone();
@@ -1374,6 +1593,15 @@ public class Boss {
 
         switch (move) {
 
+            case ARTILLERY:
+                BossArt.drawArtillery(g2, shells, tick);
+                break;
+
+            case MIRROR:
+                BossArt.drawMirror(g2, BossArt.barrier(design, tier, bx, by, width, height, tick),
+                                   new Rectangle(bx - 10, by - 6, width + 20, height + 12), mirrorShare(), mirrorPing(), tick);
+                break;
+
             case CHARGE:
                 if (moveStage == 1) {
                     // Arrows pointing at the player, and a red glow (a ship's blades glow instead, see BossArt.drawBlades)
@@ -1503,6 +1731,12 @@ public class Boss {
             return;   // can't be hurt while arriving, blinking or after dying
         }
 
+        // The mirror shield lets nothing through (lightning and beams ripple off it)
+        if (reflecting()) {
+            mirrorPing = 8;
+            return;
+        }
+
         hitFlash = 3;
 
         // The energy shield (against a strong ship) takes the hits first, and stops recharging for a while
@@ -1605,11 +1839,18 @@ public class Boss {
         this.entering = false;
     }
 
+    /** Starts a special move straight away, instead of waiting for its turn (for tests). */
+    void startMoveNow(Move next) {
+        cancelMove();
+        startMove(next);
+    }
+
     /** Freezes the boss mid special move (used when it is defeated). */
     void cancelMove() {
         move = Move.NONE;
         moveStage = 0;
         alpha = 1.0;
+        shells.clear();
         pendingShots.clear();
         pendingSpawns.clear();
     }

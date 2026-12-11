@@ -70,6 +70,7 @@ public class ExpeditionTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = a[0];
 
         GamePanel p = new GamePanel();

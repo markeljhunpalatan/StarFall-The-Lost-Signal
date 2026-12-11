@@ -22,6 +22,7 @@ public class ModeLockTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
         GamePanel p = new GamePanel();
         p.gameTimer.stop();

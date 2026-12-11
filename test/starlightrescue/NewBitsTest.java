@@ -40,6 +40,7 @@ public class NewBitsTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         // ---------- Sound while upgrading ----------
         HangarBay bay = new HangarBay();

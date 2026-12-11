@@ -22,6 +22,7 @@ public class LevelRoundsTest {
     }
 
     public static void main(String[] a) {
+        Shots.requireFolder(a);
 
         int rounds = 10;
         int extraDuringBoss = 9;          // aliens destroyed while each boss is on screen

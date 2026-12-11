@@ -24,6 +24,7 @@ public class KnockoutTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
         GamePanel b = Shots.battle(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);
         AutopilotTest.maxShip(b.upgrades);

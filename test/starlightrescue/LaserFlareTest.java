@@ -6,6 +6,7 @@ import java.lang.reflect.Field;
 public class LaserFlareTest {
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
 
         GamePanel p = Shots.battle(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);

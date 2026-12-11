@@ -64,8 +64,9 @@ final class KeyboardInput {
                 @Override
                 public void actionPerformed(ActionEvent e) {
                     // A key pressed while a transition still hides the new screen would act on a
-                    // screen you cannot see yet, so it is ignored (letting go of a key always counts)
-                    if (!stroke.isOnKeyRelease() && game.transitions.covering()) {
+                    // screen you cannot see yet, so it is ignored (letting go of a key always counts).
+                    // The level 10 cinematic cannot be skipped: no key does anything while it plays.
+                    if (!stroke.isOnKeyRelease() && (game.transitions.covering() || game.ascension.playing())) {
                         return;
                     }
                     for (Runnable r : new ArrayList<>(run)) {

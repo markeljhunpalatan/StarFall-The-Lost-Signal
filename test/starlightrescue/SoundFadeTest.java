@@ -59,6 +59,7 @@ public class SoundFadeTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         voiceClass = Class.forName("starlightrescue.SoundManager$Voice");
         voicesF = f(SoundManager.class, "voices");
         duckF = f(SoundManager.class, "duck");

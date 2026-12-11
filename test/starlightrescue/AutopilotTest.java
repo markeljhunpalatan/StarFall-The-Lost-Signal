@@ -10,6 +10,7 @@ public class AutopilotTest {
         for (int t = 0; t < Upgrades.TRACKS; t++) l[t] = u.getMaxLevel(t);
         u.restoreLevels(l);
         for (int i = 0; i < 200 && !u.isTopLevel(); i++) u.addXpSkippingQuests(5000);
+        u.ascended = true;          // its level 10 cinematic has already played (see AscensionTest)
     }
 
     static void key(GamePanel p, String stroke) {
@@ -19,6 +20,7 @@ public class AutopilotTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
 
         // ----- The station: a thumbs up on the recommended cards, the autopilot locked -----

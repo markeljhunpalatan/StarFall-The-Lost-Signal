@@ -28,6 +28,7 @@ public class NewFoesTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         // --- Scuttler: its raised claws stop shots from the front, not from above or behind ---
         GamePanel p = fresh(40);

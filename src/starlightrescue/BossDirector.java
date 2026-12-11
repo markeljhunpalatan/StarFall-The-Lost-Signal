@@ -137,6 +137,11 @@ final class BossDirector {
             game.shakeTimer = 18;
         }
 
+        // An artillery shell lands: the screen shakes
+        if (game.boss.consumeBlast()) {
+            game.shakeTimer = Math.max(game.shakeTimer, 10);
+        }
+
         if (game.boss.consumeAlliesCalled() && game.moveWarningTimer <= 0) {
             game.moveWarning = "ALLIES INCOMING!";
             game.moveWarningTimer = 80;
@@ -175,6 +180,19 @@ final class BossDirector {
 
             if (hitGuardian(bullet)) {
                 game.bullets.remove(i);
+                continue;
+            }
+
+            // A Carrier's MIRROR SHIELD: the shot bounces back at you (or is soaked up)
+            if (game.boss.reflecting() && bulletBounds.intersects(bossBounds)) {
+
+                game.bullets.remove(i);
+                BossBullet back = game.boss.reflect(bulletBounds.getCenterX(), bulletBounds.getCenterY(),
+                                                    game.player.getCenterX(), game.player.getCenterY());
+                if (back != null) {
+                    game.enemyBullets.add(back);
+                    playBossSound(SoundManager.Sfx.BAY_ZAP);
+                }
                 continue;
             }
 

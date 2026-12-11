@@ -32,6 +32,7 @@ public class TempestTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
 
         // ----- The weapon list -----
@@ -44,7 +45,7 @@ public class TempestTest {
         for (Weapon w : Weapon.values()) if (w.name().contains("OMEGA")) noOmega = false;
         Shots.check(noOmega, "the Omega orb shot is gone");
 
-        // ----- A chain of six aliens: five get struck -----
+        // ----- A chain of six aliens: four get struck -----
         GamePanel p = ready();
         int bx = p.player.getBulletX(), by = p.player.getBulletY();
         double baseY = Math.max(GamePanel.PLAY_TOP + 90, Math.min(GamePanel.PLAY_BOTTOM - 140, by));
@@ -60,12 +61,12 @@ public class TempestTest {
         p.weapons.fireWeapon();
         int struck = 0;
         for (int i = 0; i < 6; i++) if (hurt(chain.get(i), start.get(i))) struck++;
-        Shots.check(struck == 5, "one shot strikes five aliens in a chain (struck " + struck + ")");
-        Shots.check(!hurt(chain.get(5), start.get(5)), "the sixth is left alone (four leaps after the first strike)");
-        Shots.check(p.lightning.size() == 5, "five bolts drawn (" + p.lightning.size() + ")");
+        Shots.check(struck == 4, "one shot strikes four aliens in a chain (struck " + struck + ")");
+        Shots.check(!hurt(chain.get(4), start.get(4)) && !hurt(chain.get(5), start.get(5)), "the fifth and sixth are left alone (three leaps after the first strike)");
+        Shots.check(p.lightning.size() == 4, "four bolts drawn (" + p.lightning.size() + ")");
         int d0 = start.get(0) - chain.get(0).getHealth();
-        int d4 = start.get(4) - chain.get(4).getHealth();
-        Shots.check(d0 > d4 && d4 > 0, "each leap is weaker: first " + d0 + ", fifth " + d4);
+        int d3 = start.get(3) - chain.get(3).getHealth();
+        Shots.check(d0 > d3 * 2 && d3 > 0, "each leap is a good deal weaker: first " + d0 + ", fourth " + d3);
         Shots.check(p.ammo == 29, "it uses one round");
         Shots.check(p.shotCooldown > 0, "then the guns cool down (" + p.shotCooldown + " ticks)");
 

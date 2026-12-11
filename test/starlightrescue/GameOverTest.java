@@ -56,6 +56,7 @@ public class GameOverTest {
     static void key(GamePanel p, String stroke) { p.getActionMap().get(stroke).actionPerformed(null); }
 
     public static void main(String[] args) throws Exception {
+        Shots.requireFolder(args);
 
         // ---------- The ship shatters into pieces of itself ----------
         GamePanel a = battle();

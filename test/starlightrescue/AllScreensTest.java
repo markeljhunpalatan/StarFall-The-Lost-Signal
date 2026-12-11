@@ -31,6 +31,7 @@ public class AllScreensTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         dir = a[0]; pre = a[1];
 
         shot(fresh(GamePanel.GameState.OPENING, 240), "intro");

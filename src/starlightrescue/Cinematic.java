@@ -368,6 +368,87 @@ final class Cinematic {
         sg.dispose();
     }
 
+    /**
+     * The ship at (x, y) turned to gold and laid over it at "alpha": how it glows once it has
+     * risen to the top level (see AscensionScene). Dark parts turn to bronze, light parts to
+     * bright gold, and its outline is kept.
+     */
+    static void goldShip(Graphics2D g, Player ship, double x, double y, double scale, double alpha) {
+
+        if (alpha <= 0.01 || scale <= 0.02) {
+            return;
+        }
+        paintShip(ship);
+        RescaleOp gold = new RescaleOp(new float[]{0.55f, 0.45f, 0.15f, 1f}, new float[]{120f, 90f, 10f, 0f}, null);
+        Graphics2D sg = (Graphics2D) g.create();
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        sg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha)));
+        place(sg, gold.filter(shipBuffer, null), x, y, scale, scale);
+        sg.dispose();
+    }
+
+    /**
+     * A gold outline glowing round the ship at (x, y): its silhouette in gold, drawn a little
+     * out in every direction behind it. Draw it before the ship, which then sits inside it.
+     */
+    static void goldAura(Graphics2D g, Player ship, double x, double y, double scale, double alpha) {
+
+        if (alpha <= 0.01 || scale <= 0.02) {
+            return;
+        }
+        paintShip(ship);
+        BufferedImage shape = silhouette(new Color(255, 196, 70));
+        Graphics2D sg = (Graphics2D) g.create();
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        for (int ring = 2; ring >= 1; ring--) {
+            double out = ring * 1.6 * scale;
+            sg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) Math.min(1, alpha * (ring == 1 ? 0.55 : 0.28))));
+            for (int k = 0; k < 8; k++) {
+                double a = k * Math.PI / 4;
+                place(sg, shape, x + Math.cos(a) * out, y + Math.sin(a) * out, scale, scale);
+            }
+        }
+        sg.dispose();
+    }
+
+    /**
+     * A band of gold light sweeping across the ship at (x, y), front to back: "sweep" 0 - 1 is
+     * where the band is (outside that, nothing is drawn). Draw it after the ship.
+     */
+    static void goldShine(Graphics2D g, Player ship, double x, double y, double scale, double sweep) {
+
+        if (sweep <= 0 || sweep >= 1 || scale <= 0.02) {
+            return;
+        }
+        paintShip(ship);
+        RescaleOp gold = new RescaleOp(new float[]{0.5f, 0.42f, 0.12f, 1f}, new float[]{140f, 105f, 20f, 0f}, null);
+        BufferedImage shine = gold.filter(shipBuffer, null);
+        Graphics2D b = shine.createGraphics();
+        b.setComposite(AlphaComposite.DstIn);         // keep the gold only inside the band
+        float cx = (float) (shine.getWidth() * (1.2 - 1.4 * sweep));
+        b.setPaint(new LinearGradientPaint(cx - 26, 0, cx + 26, 30, new float[]{0f, 0.5f, 1f},
+            new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 255), new Color(0, 0, 0, 0)}));
+        b.fillRect(0, 0, shine.getWidth(), shine.getHeight());
+        b.dispose();
+        Graphics2D sg = (Graphics2D) g.create();
+        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        sg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.85f));
+        place(sg, shine, x, y, scale, scale);
+        sg.dispose();
+    }
+
+    /** The ship's shape (from the buffer) filled with one colour. */
+    private static BufferedImage silhouette(Color c) {
+        BufferedImage out = new BufferedImage(shipBuffer.getWidth(), shipBuffer.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D o = out.createGraphics();
+        o.drawImage(shipBuffer, 0, 0, null);
+        o.setComposite(AlphaComposite.SrcIn);
+        o.setColor(c);
+        o.fillRect(0, 0, out.getWidth(), out.getHeight());
+        o.dispose();
+        return out;
+    }
+
     private static void place(Graphics2D g, BufferedImage img, double x, double y, double sx, double sy) {
         AffineTransform t = new AffineTransform();
         t.translate(x, y);

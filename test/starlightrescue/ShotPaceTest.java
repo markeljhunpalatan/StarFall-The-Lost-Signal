@@ -32,6 +32,7 @@ public class ShotPaceTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         // ----- How fast, by mode -----
         GamePanel h = Shots.battle(GamePanel.GameMode.HARDCORE, GamePanel.Difficulty.MODERATE);

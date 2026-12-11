@@ -237,8 +237,10 @@ final class Autopilot {
         p.setMovingLeft(crowded || px > HOME_X + 30);
         p.setMovingRight(!crowded && px < HOME_X - 30);
 
-        // 4. Fire when something is lined up, and reload when the magazine runs dry
-        game.shooting = !Double.isNaN(targetY) && Math.abs(targetY - py) < 70;
+        // 4. Fire when something is lined up (but never into a Carrier's mirror shield: the
+        //    shots would only bounce back), and reload when the magazine runs dry
+        boolean mirror = game.boss != null && game.boss.reflecting() && game.enemies.isEmpty();
+        game.shooting = !mirror && !Double.isNaN(targetY) && Math.abs(targetY - py) < 70;
         if (game.ammo == 0 && game.reloadTimer == 0 && game.rapidTimer == 0 && game.laserTimer == 0) {
             game.weapons.startManualReload();
         }

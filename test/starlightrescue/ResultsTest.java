@@ -48,6 +48,7 @@ public class ResultsTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
 
         // ---------- What a run counts ----------
         GamePanel c = battle(GamePanel.GameMode.ADVENTURE, GamePanel.Difficulty.MODERATE, 0);

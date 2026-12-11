@@ -6,7 +6,7 @@ package starlightrescue;
  * in the hangar). The choice is saved with each mode's ship.
  *
  *   TEMPEST CHAIN   lightning that strikes the nearest target ahead, then leaps
- *                   to four more, a little weaker each leap (no aiming needed)
+ *                   to three more, a good deal weaker each leap (no aiming needed)
  *   NOVA SWARM      five golden stars a volley, each hunting its own alien, which
  *                   split in two when they hit
  *   STARFALL LANCE  hold fire to charge, let go for a beam across the screen that
@@ -14,7 +14,7 @@ package starlightrescue;
  */
 enum MaxWeapon {
 
-    TEMPEST_CHAIN("Tempest Chain", "chain lightning", "Lightning strikes the nearest alien ahead, then leaps to four more"),
+    TEMPEST_CHAIN("Tempest Chain", "chain lightning", "Lightning strikes the nearest alien ahead, then leaps to three more"),
     NOVA_SWARM("Nova Swarm", "hunting stars", "Five stars each hunt their own alien, and split in two when they hit"),
     STARFALL_LANCE("Starfall Lance", "charge beam", "Hold fire to charge, let go: a beam that pierces everything");
 

@@ -10,6 +10,7 @@ import java.util.List;
 public class BossIntroTest {
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         String dir = a[0];
         List<BufferedImage> frames = new ArrayList<>();
         List<String> labels = new ArrayList<>();

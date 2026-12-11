@@ -25,6 +25,7 @@ public class InvaderTest {
     }
 
     public static void main(String[] a) throws Exception {
+        Shots.requireFolder(a);
         int py = 300;
 
         // ---------- Health and rank ----------
